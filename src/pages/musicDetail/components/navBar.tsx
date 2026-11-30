@@ -51,10 +51,10 @@ export default function NavBar() {
                     try {
                         await Share.open({
                             type: "image/jpeg",
-                            title: "MusicFree-一个插件化的免费音乐播放器",
-                            message: "MusicFree-一个插件化的免费音乐播放器",
+                            title: "FreeTune - 插件化免费音乐播放器",
+                            message: "FreeTune - 插件化免费音乐播放器",
                             url: B64Asset.share,
-                            subject: "MusicFree分享",
+                            subject: "FreeTune 分享",
                         });
                     } catch {}
                 }}

@@ -1,5 +1,5 @@
 {
-  "name": "MusicFree",
+  "name": "freetune-player",
   "version": "0.6.2",
   "private": true,
   "license": "AGPL",
@@ -130,6 +130,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/maotoumao/MusicFree.git"
+    "url": "git+https://github.com/oynana8023/FreeTune-Player.git"
   }
 }

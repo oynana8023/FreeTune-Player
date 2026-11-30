@@ -144,14 +144,14 @@ export default function BackupSetting() {
             password: password,
         });
 
-        if (!(await client.exists("/MusicFree/MusicFreeBackup.json"))) {
+        if (!(await client.exists("/FreeTune/FreeTuneBackup.json"))) {
             Toast.warn(t("toast.backupFileNotFound"));
             return;
         }
 
         try {
             const resumeData = await client.getFileContents(
-                "/MusicFree/MusicFreeBackup.json",
+                "/FreeTune/FreeTuneBackup.json",
                 {
                     format: "text",
                 },
@@ -182,12 +182,12 @@ export default function BackupSetting() {
             });
 
             const raw = Backup.backup();
-            if (!(await client.exists("/MusicFree"))) {
-                await client.createDirectory("/MusicFree");
+            if (!(await client.exists("/FreeTune"))) {
+                await client.createDirectory("/FreeTune");
             }
             // 临时文件
             await client.putFileContents(
-                "/MusicFree/MusicFreeBackup.json",
+                "/FreeTune/FreeTuneBackup.json",
                 raw,
                 {
                     overwrite: true,

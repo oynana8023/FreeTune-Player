@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fun.upup.musicfree">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.freetune.player">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -57,6 +57,9 @@
               <action android:name="android.intent.action.VIEW" />
               <category android:name="android.intent.category.DEFAULT" />
               <category android:name="android.intent.category.BROWSABLE" />
+              <!-- freetune 为本项目自有 scheme；musicfree 作为旧插件安装链接的兼容别名保留 -->
+              <data android:scheme="freetune" android:host="app"/>
+              <data android:scheme="freetune" android:host="install"/>
               <data android:scheme="musicfree" android:host="app"/>
               <data android:scheme="musicfree" android:host="install"/>
           </intent-filter>          

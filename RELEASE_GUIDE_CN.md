@@ -67,7 +67,7 @@
 
 | 项 | 当前值 | 说明 |
 |---|---|---|
-| Android applicationId | `fun.upup.musicfree` | 沿用上游；**若要独立品牌建议改**（见下方警告） |
+| Android applicationId | `com.freetune.player` | 已改为独立包名，与上游包互不影响 |
 | Android versionCode | 由 `appVersionCode` 计算 | 每次上传必须递增 |
 | iOS Bundle ID | 仍为模板值 `org.reactjs.native.example.*` | **必须改成你自己的**，否则无法归档上架 |
 

@@ -35,7 +35,7 @@
 | 来源 | **新建独立仓库**（非 fork）：源码可从上游导出后 `git init` 导入，**不保留上游 commit 历史** |
 | 合规 | ⚠️ 虽非 fork，但**使用 AGPL 代码即须履行 AGPL-3.0 义务**（详见下方"合规说明"），不可因"新项目"而免除 |
 | 声明 | README 顶部注明"基于 maotoumao/MusicFree（AGPL-3.0）的独立社区项目 / 原作者猫头猫 / 非官方" |
-| 命名 | 应用显示名建议 `MusicFree Community`；applicationId 需决策：保留 `fun.upup.musicfree`（升级兼容）或改独立包名（避免冲突/商标），发布前确认 |
+| 命名 | 已定：显示名 `FreeTune`，applicationId / namespace `com.freetune.player`（与上游彻底分离，避免签名冲突与商标风险） |
 | 分支 | `main`（稳定，仓库默认分支）/ `develop`（开发）/ `feature/*`（功能）/ `fix/*`（修复） |
 | 版本 | 从 `0.7.0-community.1` 起，沿用 `package.json` 驱动版本号 |
 | CI | GitHub Actions：ESLint + `tsc --noEmit` + Jest，PR 必过 |
