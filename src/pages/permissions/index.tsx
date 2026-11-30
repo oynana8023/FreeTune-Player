@@ -35,7 +35,6 @@ export default function Permissions() {
         }
         if (!type || type === "fileStorage") {
             const hasPermission = await NativeUtils.checkStoragePermission();
-            console.log("HAS", hasPermission);
             newPermission.fileStorage = hasPermission;
         }
         // if (!type || type === 'background') {

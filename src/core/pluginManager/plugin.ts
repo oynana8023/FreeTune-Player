@@ -693,7 +693,7 @@ class PluginMethodsWrapper implements IPlugin.IPluginInstanceMethods {
             result.forEach(_ => resetMediaItem(_, this.plugin.name));
             return result;
         } catch (e: any) {
-            console.log(e);
+            errorLog("插件操作失败", e);
             devLog("error", "导入歌单失败", e, e?.message);
 
             return [];
@@ -1053,7 +1053,7 @@ const localFilePluginDefine: IPlugin.IPluginDefine = {
             try {
                 rawLrc = await Mp3Util.getLyric(localPath);
             } catch (e) {
-                console.log("读取内嵌歌词失败", e);
+                errorLog("读取内嵌歌词失败", e);
             }
             if (!rawLrc) {
                 // 读取配置歌词

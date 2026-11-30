@@ -1,3 +1,12 @@
+`2026.12.1 社区版`
+1. 【折叠屏】新增铰链能力抽象层（useHinge / useFoldableLayout），支持 iPhone Duo 半折（tabletop）姿态识别；未集成原生模块时自动降级，零副作用
+2. 【折叠屏】提供 iOS 原生参考实现（FTDuoModule.swift/.m）与集成指南 docs/NATIVE_HINGE_MODULE.md
+3. 【UI】播放控制区适配双栏：按钮尺寸随栏宽收缩，主播放按钮改为玻璃圆盘，进度条改为弹性宽度
+4. 【优化】清理 27 处调试日志残留，错误路径统一改用 errorLog，减少生产环境日志噪音与性能损耗
+5. 【合规】移除 Google Play 敏感权限 MANAGE_EXTERNAL_STORAGE，改用媒体权限模型（READ_MEDIA_AUDIO），同步改造权限判断与申请逻辑
+6. 【合规】清理 iOS 空值的定位权限说明（应用无定位功能）
+7. 【文档】新增隐私政策 PRIVACY_POLICY.md（中英双语）与商店合规手册 docs/STORE_COMPLIANCE.md
+
 `2026.11.30 v0.7.0-community.1`（FreeTune Community 社区维护版）
 1. 【架构】rpx 尺寸系统改为响应式，折叠/分屏/旋转后自动重算，不再停留在旧尺寸
 2. 【适配】新增响应式断点（compact/medium/expanded），推荐歌单与搜索结果按屏型显示 3/4/5 列

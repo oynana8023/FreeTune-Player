@@ -63,8 +63,11 @@ const style = StyleSheet.create({
         flexDirection: "row",
     },
     slider: {
-        width: "73%",
+        // 用弹性宽度替代固定 73%：单栏时更舒展，
+        // 双栏（折叠内屏/分屏）半屏宽下也不会被时间标签顶满
+        flex: 1,
         height: rpx(40),
+        marginHorizontal: rpx(8),
     },
     text: {
         fontSize: fontSizeConst.description,

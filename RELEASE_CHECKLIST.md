@@ -25,6 +25,17 @@
 - [x] 评论面板宽屏约束：限制内容宽度并居中
 - [x] Android `targetSdkVersion` 30 → 35（2026-08 起 Play 新规要求 36，需真机升级验证）
 - [x] 确认 track-player 已自带 `foregroundServiceType="mediaPlayback"` 与权限，升 targetSdk 无需手写服务声明
+- [x] **移除调试日志残留**：清理 27 处 `console.log`（含 `playControl` 每次渲染打印、`portal` 组件刷屏），
+      错误路径统一改用项目 `errorLog`，保留 `log.ts` 与 `useLogRerender` 开发工具
+- [x] **播放控制区适配双栏**：`useDualPane` 驱动尺寸收缩 + 主播放按钮玻璃圆盘 + 进度条弹性宽度
+- [x] **铰链能力抽象层**：`src/native/duoHinge`（`useHinge`/`useFoldableLayout`），
+      无原生模块时零副作用降级；`tabletop`（半折）自动退回单栏
+- [x] **原生参考实现**：`native-references/ios/FTDuoModule.swift` + `.m`，附
+      `docs/NATIVE_HINGE_MODULE.md` 集成指南（不参与构建，零风险）
+- [x] **Google Play 敏感权限改造**：移除 `MANAGE_EXTERNAL_STORAGE`，改为
+      `READ_MEDIA_AUDIO`(13+) / `READ_EXTERNAL_STORAGE`(≤12)，并同步修改 `UtilsModule.kt` 权限判断与申请逻辑
+- [x] **iOS 空权限说明清理**：删除值为空的 `NSLocationWhenInUseUsageDescription`（应用无定位代码）
+- [x] **隐私合规文档**：`PRIVACY_POLICY.md`（中英双语）+ `docs/STORE_COMPLIANCE.md`（数据安全表单/隐私标签/敏感权限政策）
 
 ## 三、上架前必做 · Android
 
@@ -39,8 +50,12 @@
 ## 四、上架前必做 · iOS / iPhone Duo
 
 - [ ] **Xcode 27.1 构建归档**（本环境无 Xcode，未执行）
-- [ ] iOS 部署目标现状 15.1；如需 iPhone Duo 原生能力（铰链/Reserved Region/分屏 Scene），
-      必须用 iOS 27.1 SDK 重编译并新增 `UIApplicationSceneManifest`（多 Scene）——
+- [x] **铰链原生模块参考实现已备好**：`native-references/ios/FTDuoModule.swift` + `.m`，
+      按 `docs/NATIVE_HINGE_MODULE.md` 手动加入 target 即可启用半折（tabletop）布局；
+      **未加入 target 时自动降级，零构建风险**
+- [ ] 集成铰链模块后，用 Xcode 27.1 Device Hub 验证开合/半折/帐篷姿态（JS 侧 `useHinge()` 应返回非空）
+- [ ] iOS 部署目标现状 15.1；如需 Reserved Region / 多 Scene 分屏等能力，
+      必须用 iOS 27.1 SDK 重编译并新增 `UIApplicationSceneManifest`——
       **需 Xcode 真机验证，未做以免盲改导致启动崩溃**
 - [ ] 用 Xcode 27.1 Device Hub 测试开合/半折/帐篷/分屏姿态
 - [ ] 2027 年 4 月起：必须上传 iPhone Duo 内屏/外屏专属截图，否则新 App 无法上架、存量无法更新

@@ -58,7 +58,6 @@ export default function BackupSetting() {
                         onReject(reason, hideDialog) {
                             hideDialog();
                             resolve(false);
-                            console.log(reason);
                             Toast.warn(t("toast.backupFail", { reason: reason?.message ?? reason }));
                         },
                     });
@@ -97,7 +96,6 @@ export default function BackupSetting() {
                     onReject(reason, hideDialog) {
                         hideDialog();
                         resolve(false);
-                        console.log(reason);
                         Toast.warn(t("toast.resumeFail", { reason: reason?.message ?? reason }));
                     },
                 });

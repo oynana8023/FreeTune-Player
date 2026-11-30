@@ -10,6 +10,7 @@ import globalStyle from "@/constants/globalStyle.ts";
 import pathConst from "@/constants/pathConst.ts";
 import { fontSizeConst } from "@/constants/uiConst.ts";
 import { useI18N } from "@/core/i18n";
+import { errorLog } from "@/utils/log";
 import MusicSheet from "@/core/musicSheet";
 import useColors from "@/hooks/useColors.ts";
 import { addFileScheme, addRandomHash } from "@/utils/fileUtils.ts";
@@ -42,10 +43,9 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
             if (!uri) {
                 return;
             }
-            console.log(uri);
             setCoverImg(uri);
         } catch (e) {
-            console.log(e);
+            errorLog("歌单信息操作失败", e);
         }
     };
 
@@ -81,7 +81,7 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
                 });
                 await writeFile(newCoverImg, rawImage, "base64");
             } catch (e) {
-                console.log(e);
+                errorLog("歌单信息操作失败", e);
             }
         }
         let _title = title;

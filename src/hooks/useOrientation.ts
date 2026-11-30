@@ -1,6 +1,7 @@
 import { atom, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { useWindowDimensions } from "react-native";
+import { useHinge } from "@/native/duoHinge";
 
 /**
  * 屏幕形态 / 断点系统（FreeTune Community 改造）
@@ -94,4 +95,29 @@ export function useDualPane(): boolean {
     const orientation = useOrientation();
     const breakpoint = useBreakpoint();
     return orientation === "horizontal" || breakpoint !== "compact";
+}
+
+/**
+ * 折叠形态布局建议（综合尺寸类 + 铰链姿态）
+ *
+ *   compact  ：单栏，普通手机 / 折叠外屏
+ *   dualPane ：双栏，折叠内屏展开 / 平板 / 分屏 / 阔直板
+ *   tabletop ：半折（帐篷）模式。此时设备立在桌面，下屏朝下不便阅读，
+ *              可用高度被压缩，稳妥退回单栏，由上层决定上下分区。
+ *
+ * 说明：铰链信息依赖原生模块 FTDuoModule，未集成时 `useHinge()` 恒为 null，
+ * 本函数自动退化为纯尺寸类判断，行为与 `useDualPane()` 一致，零副作用。
+ */
+export type FoldLayout = "compact" | "dualPane" | "tabletop";
+
+export function useFoldableLayout(): FoldLayout {
+    const dualPane = useDualPane();
+    const hinge = useHinge();
+
+    // 部分展开且未接近完全展开 → 视为半折/帐篷姿态
+    if (hinge?.status === "partiallyOpen" && hinge.angle < 160) {
+        return "tabletop";
+    }
+
+    return dualPane ? "dualPane" : "compact";
 }

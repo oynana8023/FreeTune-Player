@@ -8,6 +8,7 @@ import { useI18N } from "@/core/i18n";
 import Theme from "@/core/theme";
 import { CustomizedColors } from "@/hooks/useColors";
 import { grayRate } from "@/utils/colorUtil";
+import { errorLog } from "@/utils/log";
 import rpx from "@/utils/rpx";
 import Slider from "@react-native-community/slider";
 import Color from "color";
@@ -68,14 +69,6 @@ export default function Body() {
             if (primaryGrayRate < -0.4) {
                 const primaryColor = Color(colors.primary!);
 
-                console.log(
-                    colors.primary,
-                    primaryGrayRate,
-                    primaryColor
-                        .whiten(3 * primaryGrayRate)
-                        .hex()
-                        .toString(),
-                );
                 themeColors = {
                     appBar: colors.primary,
                     primary: primaryColor
@@ -119,7 +112,7 @@ export default function Body() {
             //     accent: textHighlight,
             // });
         } catch (e) {
-            console.log(e);
+            errorLog("设置自定义主题失败", e);
         }
     }
 

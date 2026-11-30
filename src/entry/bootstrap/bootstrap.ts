@@ -38,13 +38,7 @@ MusicSheet.injectDependencies(Config);
 
 
 async function bootstrapImpl() {
-    await SplashScreen.preventAutoHideAsync()
-        .then(result =>
-            console.log(
-                `SplashScreen.preventAutoHideAsync() succeeded: ${result}`,
-            ),
-        )
-        .catch(console.warn); // it's good to explicitly catch and inspect any error
+    await SplashScreen.preventAutoHideAsync().catch(console.warn);
     const logger = perfLogger();
     // 1. 检查权限
     if (Platform.OS === "android" && Platform.Version >= 30) {
@@ -251,7 +245,7 @@ async function extraMakeup() {
                         }
                     })
                     .catch(e => {
-                        console.log(e);
+                        errorLog("安装插件失败", e);
                         Toast.warn(e?.message ?? "无法识别此插件");
                     });
             } else if (supportLocalMediaType.some(it => url.endsWith(it))) {
@@ -259,7 +253,6 @@ async function extraMakeup() {
                 const musicItem = await PluginManager.getByHash(
                     localPluginHash,
                 )?.instance?.importMusicItem?.(url);
-                console.log(musicItem);
                 if (musicItem) {
                     TrackPlayer.play(musicItem);
                 }
@@ -324,6 +317,5 @@ export default async function () {
         }
     }
     // 隐藏开屏动画
-    console.log("HIDE");
     await SplashScreen.hideAsync();
 }

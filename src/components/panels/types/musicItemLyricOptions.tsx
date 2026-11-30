@@ -2,6 +2,7 @@ import FastImage from "@/components/base/fastImage";
 import ListItem from "@/components/base/listItem";
 import ThemeText from "@/components/base/themeText";
 import { ImgAsset } from "@/constants/assetsConst";
+import { errorLog } from "@/utils/log";
 import { getMediaUniqueKey } from "@/utils/mediaUtils";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
@@ -147,7 +148,7 @@ export default function MusicItemLyricOptions(
                     Toast.success(t("toast.settingSuccess"));
                     hidePanel();
                 } catch (e: any) {
-                    console.log(e);
+                    errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.settingFail", {
                         reason: e?.message,
                     }));
@@ -172,7 +173,7 @@ export default function MusicItemLyricOptions(
                     Toast.success(t("toast.settingSuccess"));
                     hidePanel();
                 } catch (e: any) {
-                    console.log(e);
+                    errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.settingFail", {
                         reason: e?.message,
                     }));
@@ -187,7 +188,7 @@ export default function MusicItemLyricOptions(
                     lyricManager.removeLocalLyric(musicItem);
                     hidePanel();
                 } catch (e: any) {
-                    console.log(e);
+                    errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.deleteFail", {
                         reason: e?.message,
                     }));

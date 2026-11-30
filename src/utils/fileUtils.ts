@@ -30,7 +30,7 @@ export async function saveToGallery(src: string) {
         try {
             await copyFile(src, fileName);
         } catch (e) {
-            console.log("... ", e);
+            errorLog("文件操作失败", e);
         }
     }
     if (src.startsWith("http")) {
@@ -191,7 +191,7 @@ export async function mkdirR(directory: string) {
         try {
             await mkdir(checkStack[j]);
         } catch (e) {
-            console.log("error", e);
+            errorLog("文件操作失败", e);
         }
     }
 }

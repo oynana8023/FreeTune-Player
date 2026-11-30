@@ -1,6 +1,6 @@
 import StatusBar from "@/components/base/statusBar";
 import globalStyle from "@/constants/globalStyle";
-import { useDualPane } from "@/hooks/useOrientation";
+import { useFoldableLayout } from "@/hooks/useOrientation";
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,7 +14,14 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 
 export default function MusicDetail() {
-    const dualPane = useDualPane();
+    /*
+     * 折叠形态布局：
+     *   dualPane → 双栏（左封面+控制 / 右歌词）
+     *   tabletop → 半折姿态，可用高度被压缩，退回单栏
+     *   compact  → 单栏
+     * 未集成铰链原生模块时，useFoldableLayout 自动退化为纯尺寸类判断。
+     */
+    const dualPane = useFoldableLayout() === "dualPane";
 
     useEffect(() => {
         const needAwake = Config.getConfig("basic.musicDetailAwake");

@@ -8,6 +8,7 @@ import { launchImageLibrary } from "react-native-image-picker";
 import pathConst from "@/constants/pathConst";
 import Image from "@/components/base/image";
 import { addFileScheme, addRandomHash } from "@/utils/fileUtils";
+import { errorLog } from "@/utils/log";
 import Toast from "@/utils/toast";
 import { hideDialog } from "../useDialog";
 import Dialog from "./base";
@@ -40,10 +41,9 @@ export default function EditSheetDetailDialog(props: IEditSheetDetailProps) {
             if (!uri) {
                 return;
             }
-            console.log(uri);
             setCoverImg(uri);
         } catch (e) {
-            console.log(e);
+            errorLog("歌单详情操作失败", e);
         }
     };
 
@@ -76,7 +76,7 @@ export default function EditSheetDetailDialog(props: IEditSheetDetailProps) {
                     to: newCoverImg,
                 });
             } catch (e) {
-                console.log(e);
+                errorLog("歌单详情操作失败", e);
             }
         }
         let _title = title;
