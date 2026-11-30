@@ -1,0 +1,99 @@
+import { ViewStyle, StyleSheet } from "react-native";
+import rpx from "@/utils/rpx";
+
+/**
+ * 设计 Token（FreeTune Community · 概念版风格）
+ *
+ * 参考酷狗概念版的视觉语言：玻璃拟态、通透、圆润、克制、留白。
+ * 目标是把散落在各页面的魔法数字收敛为统一的设计变量，
+ * 让界面更简洁一致，并为折叠屏/阔直板/小屏外屏的响应式留出空间。
+ *
+ * 说明：概念版的“玻璃感”核心是【半透明底色 + 细边框 + 柔和阴影 + 大圆角】。
+ * 本 token 用这些组合模拟玻璃质感，不引入新依赖，保证零构建风险；
+ * 若后续引入 expo-blur，可在 glassSurface 上叠加 BlurView 增强。
+ */
+
+/** 圆角体系 */
+export const radius = {
+    xs: rpx(8),
+    sm: rpx(12),
+    md: rpx(20),
+    lg: rpx(28),
+    xl: rpx(36),
+    pill: rpx(999),
+} as const;
+
+/** 间距体系（基于 4 的倍数，单位 rpx） */
+export const spacing = {
+    xxs: rpx(4),
+    xs: rpx(8),
+    sm: rpx(12),
+    md: rpx(16),
+    lg: rpx(24),
+    xl: rpx(32),
+    xxl: rpx(48),
+} as const;
+
+/** 透明玻璃层级：数值越小越通透 */
+export const glassAlpha = {
+    subtle: 0.06,
+    soft: 0.12,
+    base: 0.18,
+    strong: 0.28,
+} as const;
+
+/**
+ * 玻璃卡片基础样式工厂
+ * @param tint 表面色（浅色模式用 #FFFFFF，深色模式用 #FFFFFF 低透明显得透亮）
+ * @param alpha 透明度，用 glassAlpha 里的层级
+ */
+export function glassSurface(
+    tint: string,
+    alpha: number = glassAlpha.base,
+): ViewStyle {
+    return {
+        backgroundColor: tintAlpha(tint, alpha),
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: "rgba(255,255,255,0.18)",
+        overflow: "hidden",
+    };
+}
+
+/** 柔和阴影（概念版-style，低对比、大扩散） */
+export const softShadow: ViewStyle = {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: rpx(6) },
+    shadowOpacity: 0.08,
+    shadowRadius: rpx(18),
+    elevation: 6,
+};
+
+/** 玻璃卡片 + 阴影的完整组合 */
+export function glassCard(tint: string, alpha?: number): ViewStyle {
+    return { ...glassSurface(tint, alpha), ...softShadow };
+}
+
+/** 把 #RRGGBB 色值转为带透明度的 rgba 字符串 */
+export function tintAlpha(hex: string, alpha: number): string {
+    const clean = hex.replace("#", "");
+    if (clean.length !== 6) return hex;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** 响应式内容最大宽度：折叠屏/平板展开时避免内容过度拉伸 */
+export const MAX_CONTENT_WIDTH = rpx(1200);
+
+export default {
+    radius,
+    spacing,
+    glassAlpha,
+    glassSurface,
+    glassCard,
+    softShadow,
+    tintAlpha,
+    MAX_CONTENT_WIDTH,
+};

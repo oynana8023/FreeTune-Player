@@ -1,33 +1,80 @@
-import { atom, useAtomValue, useSetAtom } from "jotai";
+import { atom, useSetAtom } from "jotai";
 import { useEffect } from "react";
-import { Dimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 
-const orientationAtom = atom<"vertical" | "horizontal">("vertical");
+/**
+ * 屏幕形态 / 断点系统（FreeTune Community 改造）
+ *
+ * 【兼容】default 导出 useOrientation() 仍返回 "vertical" | "horizontal"，
+ *   全项目既有判断（orientation === "horizontal"）零改动继续可用。
+ * 【新增】基于 useWindowDimensions 的响应式断点，为折叠屏 / 阔直板 / 小屏外屏
+ *   提供布局依据，替代“仅凭宽<高判断方向”的粗糙逻辑。
+ *
+ * 断点采用 Material Design 窗口尺寸类：
+ *   compact  < 600dp  ：普通手机竖屏、折叠外屏、小屏外屏
+ *   medium   600~840dp：大屏手机、阔直板、折叠内屏展开、手机横屏
+ *   expanded >= 840dp ：平板、折叠屏完全展开、分屏大窗口
+ */
 
-export function useListenOrientationChange() {
-    const setOrientationAtom = useSetAtom(orientationAtom);
-    useEffect(() => {
-        const windowSize = Dimensions.get("window");
-        const { width, height } = windowSize;
-        if (width < height) {
-            setOrientationAtom("vertical");
-        } else {
-            setOrientationAtom("horizontal");
-        }
-        const subscription = Dimensions.addEventListener("change", e => {
-            if (e.window.width < e.window.height) {
-                setOrientationAtom("vertical");
-            } else {
-                setOrientationAtom("horizontal");
-            }
-        });
+export type Orientation = "vertical" | "horizontal";
+export type Breakpoint = "compact" | "medium" | "expanded";
 
-        return () => {
-            subscription?.remove();
-        };
-    }, []);
+const COMPACT_MAX = 600;
+const MEDIUM_MAX = 840;
+
+/** 横竖屏 atom（保留，供外部读取单次快照 / 兼容既有订阅） */
+const orientationAtom = atom<Orientation>("vertical");
+
+/** 依据宽高得出方向：保持上游语义，同时用断点修正“阔屏竖持”的误判 */
+function resolveOrientation(width: number, height: number): Orientation {
+    // 宽度达到 medium 且宽高比接近 1（折叠内屏/阔直板竖持）时，提供横向布局空间
+    const ratio = width / height;
+    if (width >= MEDIUM_MAX && ratio > 0.75) {
+        return "horizontal";
+    }
+    return width < height ? "vertical" : "horizontal";
 }
 
-export default function useOrientation() {
-    return useAtomValue(orientationAtom);
+/** 依据宽度得出断点 */
+export function resolveBreakpoint(width: number): Breakpoint {
+    if (width < COMPACT_MAX) return "compact";
+    if (width < MEDIUM_MAX) return "medium";
+    return "expanded";
+}
+
+/**
+ * 监听尺寸变化并同步 orientation atom。
+ * 供 BootstrapComponent 在根组件调用一次，保持 atom 与最新尺寸一致。
+ */
+export function useListenOrientationChange() {
+    const { width, height } = useWindowDimensions();
+    const setOrientationAtom = useSetAtom(orientationAtom);
+
+    useEffect(() => {
+        setOrientationAtom(resolveOrientation(width, height));
+    }, [width, height, setOrientationAtom]);
+}
+
+/** 默认导出：当前方向（兼容既有用法），基于 useWindowDimensions 实时计算 */
+export default function useOrientation(): Orientation {
+    const { width, height } = useWindowDimensions();
+    return resolveOrientation(width, height);
+}
+
+/** 当前断点：compact / medium / expanded */
+export function useBreakpoint(): Breakpoint {
+    const { width } = useWindowDimensions();
+    return resolveBreakpoint(width);
+}
+
+/** 是否为折叠/大屏展开形态（medium 及以上） */
+export function useIsWideLayout(): boolean {
+    const bp = useBreakpoint();
+    return bp === "medium" || bp === "expanded";
+}
+
+/** 实时窗口尺寸（响应式） */
+export function useWindowSize() {
+    const { width, height } = useWindowDimensions();
+    return { width, height };
 }
