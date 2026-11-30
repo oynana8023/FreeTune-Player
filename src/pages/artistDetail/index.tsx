@@ -8,6 +8,7 @@ import { initQueryResult, queryResultAtom, scrollToTopAtom } from "./store/atoms
 import { ROUTE_PATH, useNavigate, useParams } from "@/core/router";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import globalStyle from "@/constants/globalStyle";
+import ConceptBackground from "@/components/base/conceptBackground";
 import useOrientation from "@/hooks/useOrientation";
 import AppBar from "@/components/base/appBar";
 import { useI18N } from "@/core/i18n";
@@ -29,6 +30,7 @@ export default function ArtistDetail() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <AppBar
                 withStatusBar
                 menu={[

@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import settingTypes from "./settingTypes";
 import { SafeAreaView } from "react-native-safe-area-context";
 import StatusBar from "@/components/base/statusBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import { useParams } from "@/core/router";
 import HorizontalSafeAreaView from "@/components/base/horizontalSafeAreaView.tsx";
 import AppBar from "@/components/base/appBar";
@@ -16,6 +17,7 @@ export default function Setting() {
 
     return (
         <SafeAreaView edges={["bottom", "top"]} style={style.wrapper}>
+            <ConceptBackground ratio={0.26} />
             <StatusBar />
             {settingItem.showNav === false ? null : (
                 <AppBar>{t(settingItem.i18nKey as any)}</AppBar>

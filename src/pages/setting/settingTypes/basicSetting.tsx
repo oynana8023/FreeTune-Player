@@ -638,11 +638,11 @@ const styles = StyleSheet.create({
         maxWidth: rpx(400),
     },
     sectionHeader: {
-        paddingHorizontal: rpx(24),
-        height: rpx(72),
+        paddingHorizontal: rpx(32),
+        height: rpx(80),
         flexDirection: "row",
         alignItems: "center",
-        marginTop: rpx(20),
+        marginTop: rpx(24),
     },
     headerContainer: {
         height: rpx(80),

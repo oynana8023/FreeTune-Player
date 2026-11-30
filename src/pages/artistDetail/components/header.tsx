@@ -107,28 +107,29 @@ export default function Header(props: IHeaderProps) {
 
 const styles = StyleSheet.create({
     wrapper: {
-        width: rpx(750),
+        // 原来写死 rpx(750)，折叠内屏/平板上右侧会空出来一条；改为跟随容器宽度
+        width: "100%",
         height: headerHeight,
-        backgroundColor: "rgba(28, 28, 28, 0.1)",
         zIndex: 1,
     },
     artist: {
-        width: rpx(144),
-        height: rpx(144),
-        borderRadius: rpx(16),
+        width: rpx(168),
+        height: rpx(168),
+        borderRadius: rpx(84),
     },
     headerWrapper: {
-        width: rpx(750),
+        width: "100%",
         paddingTop: rpx(24),
-        paddingHorizontal: rpx(24),
+        paddingHorizontal: rpx(32),
         height: rpx(240),
         flexDirection: "row",
         alignItems: "center",
     },
     info: {
-        marginLeft: rpx(24),
+        flex: 1,
+        marginLeft: rpx(28),
         justifyContent: "space-around",
-        height: rpx(144),
+        height: rpx(150),
     },
     title: {
         flexDirection: "row",
@@ -136,11 +137,11 @@ const styles = StyleSheet.create({
     },
     titleText: {
         marginRight: rpx(18),
-        maxWidth: rpx(400),
+        maxWidth: rpx(420),
     },
     description: {
-        marginTop: rpx(24),
-        width: rpx(750),
-        paddingHorizontal: rpx(24),
+        marginTop: rpx(16),
+        width: "100%",
+        paddingHorizontal: rpx(32),
     },
 });
