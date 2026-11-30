@@ -1,23 +1,23 @@
 name: Beta 构建 (社区版)
 
-# 触发策略：
-# - 推送到 main / dev：只要改动了代码、原生工程或依赖就构建
-# - 手动触发：Actions 页面点「Run workflow」，选分支即可
-# - 纯文档改动（*.md、docs/）不触发，节省额度
+# 触发策略（当前：仅手动，避免改一行代码就跑一次构建）：
+# - 只在 Actions 页面点「Run workflow」时构建
+# - UI 适配收尾、准备出包验收时，再手动触发一次
+# - 如需恢复「push 即构建」，取消下面 workflow_dispatch 上方的注释即可
 on:
-  push:
-    branches: [main, dev]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - 'native-references/**'
-  pull_request:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   workflow_dispatch:
+    inputs:
+      note:
+        description: '本次构建说明（可选，仅写入构建摘要）'
+        required: false
+        default: ''
+  # push:
+  #   branches: [main, dev]
+  #   paths-ignore:
+  #     - '**.md'
+  #     - 'docs/**'
+  # pull_request:
+  #   branches: [main]
 
 # 最小权限原则：构建只需要读仓库内容
 permissions:
@@ -129,6 +129,9 @@ jobs:
           echo "| 提交 | \`${{ github.sha }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| 签名方式 | \`${{ steps.signing.outputs.mode }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| 触发方式 | \`${{ github.event_name }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${{ inputs.note }}" ]; then
+            echo "| 说明 | ${{ inputs.note }} |" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: 失败摘要
         if: failure()
