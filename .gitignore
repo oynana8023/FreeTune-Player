@@ -86,5 +86,3 @@ scripts/
 .expo
 dist/
 web-build/
-# CI workflow - 待授予 token workflow 权限后单独启用
-.github/workflows/*.yml
