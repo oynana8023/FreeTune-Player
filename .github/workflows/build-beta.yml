@@ -1,51 +1,46 @@
 name: Beta 构建 (社区版)
 
+# 触发策略：
+# - 推送到 main / dev：只要改动了代码、原生工程或依赖就构建
+# - 手动触发：Actions 页面点「Run workflow」，选分支即可
+# - 纯文档改动（*.md、docs/）不触发，节省额度
 on:
   push:
     branches: [main, dev]
-    paths: ['package.json']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'native-references/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
-    inputs:
-      force_build:
-        description: '强制构建 Beta 版本'
-        required: false
-        default: 'false'
-        type: boolean
+
+# 最小权限原则：构建只需要读仓库内容
+permissions:
+  contents: read
+
+# 同一分支的新提交自动取消上一次未跑完的构建
+concurrency:
+  group: beta-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check-version:
-    runs-on: ubuntu-latest
-    outputs:
-      should_build: ${{ steps.version_check.outputs.should_build }}
-      version: ${{ steps.version_check.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Check version format
-        id: version_check
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "Current version: $VERSION"
-
-          # 检查版本是否符合 -beta.xx 格式
-          if [[ $VERSION =~ -beta\.[0-9]{1,2}$ ]]; then
-            echo "✅ Version matches beta format: $VERSION"
-            echo "should_build=true" >> $GITHUB_OUTPUT
-            echo "version=$VERSION" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.force_build }}" == "true" ]]; then
-            echo "🔧 Force build triggered by workflow_dispatch"
-            echo "should_build=true" >> $GITHUB_OUTPUT
-            echo "version=$VERSION" >> $GITHUB_OUTPUT
-          else
-            echo "❌ Version does not match beta format or not forced: $VERSION"
-            echo "should_build=false" >> $GITHUB_OUTPUT
-          fi
-
   build-beta:
-    needs: check-version
-    if: needs.check-version.outputs.should_build == 'true'
+    name: 构建 Beta APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      # 把 secret 映射成 env，才能在 if 条件里安全判断（secrets 上下文不允许出现在 if 中）
+      KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+      KEYSTORE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+      KEYSTORE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+      KEYSTORE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,64 +50,91 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: '20'
 
-      - name: Cache React Native dependencies
+      - name: Cache Gradle
         uses: actions/cache@v4
         with:
           path: |
-            node_modules
             ~/.gradle/caches
             ~/.gradle/wrapper
-            android/.gradle
-          key: ${{ runner.os }}-rn-${{ hashFiles('package-lock.json', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle') }}
           restore-keys: |
-            ${{ runner.os }}-rn-
+            gradle-${{ runner.os }}-
 
-      - name: Install Dependencies
-        run: npm ci --prefer-offline --no-audit
-
-      - name: Setup Keystore (if secrets available)
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+      - name: 安装依赖
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
-          cat > android/keystore.properties << 'EOF'
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: 准备签名配置
+        id: signing
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            cat > android/keystore.properties <<EOF
           RELEASE_STORE_FILE=release.keystore
-          RELEASE_STORE_PASSWORD=${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS=${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD=${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD=$KEYSTORE_STORE_PASSWORD
+          RELEASE_KEY_ALIAS=$KEYSTORE_KEY_ALIAS
+          RELEASE_KEY_PASSWORD=$KEYSTORE_KEY_PASSWORD
           EOF
-          chmod 600 android/keystore.properties android/app/release.keystore
+            chmod 600 android/keystore.properties android/app/release.keystore
+            echo "🎯 已注入 release 签名，构建正式签名包"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          else
+            # 没有配置签名密钥时，退回 debug 签名包，保证产物始终可安装、可测试
+            rm -f android/keystore.properties
+            echo "🔧 未配置 RELEASE_KEYSTORE_BASE64，构建 debug 签名包（可直接安装测试，不可上架）"
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
-
-      - name: Build Beta APK
+      - name: 构建 APK
         run: |
+          set -euo pipefail
+          chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --parallel --build-cache --configure-on-demand
+          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
+            ./gradlew assembleRelease --stacktrace
+          else
+            ./gradlew assembleDebug --stacktrace
+          fi
 
-      - name: List generated APKs
+      - name: 列出产物
         run: |
-          echo "📱 Generated APK files:"
-          find android/app/build/outputs/apk/release -name "*.apk" -exec ls -lh {} \;
+          echo "📱 生成的 APK："
+          find android/app/build/outputs/apk -name "*.apk" -exec ls -lh {} \;
 
-      - name: Upload Beta APKs
+      - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: beta-apks-${{ needs.check-version.outputs.version }}
-          path: android/app/build/outputs/apk/release/*.apk
+          name: freetune-${{ steps.signing.outputs.mode }}-${{ github.run_number }}-${{ github.sha }}
+          path: android/app/build/outputs/apk/**/*.apk
           retention-days: 30
+          if-no-files-found: error
 
-      - name: Build Summary
+      - name: 构建信息
+        if: always()
         run: |
-          echo "🎉 Beta build completed successfully!"
-          echo "📦 Version: ${{ needs.check-version.outputs.version }}"
-          echo "🚀 Triggered by: ${{ github.event_name }}"
-          echo "👤 Actor: ${{ github.actor }}"
+          echo "### Beta 构建结果" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 项目 | 值 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 分支 | \`${{ github.ref_name }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 提交 | \`${{ github.sha }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 签名方式 | \`${{ steps.signing.outputs.mode }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 触发方式 | \`${{ github.event_name }}\` |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 失败摘要
+        if: failure()
+        run: |
+          echo "### ❌ 构建失败" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "请展开上方红色步骤查看具体报错。常见原因：Gradle 依赖下载超时、Node 依赖锁文件不一致、签名密钥配置错误。" >> "$GITHUB_STEP_SUMMARY"
