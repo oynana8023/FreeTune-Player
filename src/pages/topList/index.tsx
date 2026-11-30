@@ -6,12 +6,14 @@ import globalStyle from "@/constants/globalStyle";
 import HorizontalSafeAreaView from "@/components/base/horizontalSafeAreaView.tsx";
 import AppBar from "@/components/base/appBar";
 import { useI18N } from "@/core/i18n";
+import ConceptBackground from "@/components/base/conceptBackground";
 
 export default function TopList() {
     const { t } = useI18N();
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <AppBar withStatusBar>{t("topList.title")}</AppBar>
             <HorizontalSafeAreaView style={globalStyle.flex1}>
                 <TopListBody />

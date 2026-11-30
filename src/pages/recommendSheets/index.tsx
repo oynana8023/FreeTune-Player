@@ -6,12 +6,14 @@ import globalStyle from "@/constants/globalStyle";
 import { useI18N } from "@/core/i18n";
 import React from "react";
 import Body from "./components/body";
+import ConceptBackground from "@/components/base/conceptBackground";
 
 export default function RecommendSheets() {
     const { t } = useI18N();
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <StatusBar />
             <AppBar>{t("recommendSheet.title")}</AppBar>
             <Body />

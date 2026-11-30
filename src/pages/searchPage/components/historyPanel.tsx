@@ -22,6 +22,7 @@ import ThemeText from "@/components/base/themeText";
 import Button from "@/components/base/textButton.tsx";
 import Empty from "@/components/base/empty";
 import { useI18N } from "@/core/i18n";
+import { useConceptPalette } from "@/constants/conceptTokens";
 
 export default function () {
     const [history, setHistory] = useState<string[] | null>(null);
@@ -31,6 +32,7 @@ export default function () {
     const setPageStatus = useSetAtom(pageStatusAtom);
     const setSearchResultsState = useSetAtom(searchResultsAtom);
     const { t } = useI18N();
+    const palette = useConceptPalette();
 
     useEffect(() => {
         getHistory().then(setHistory);
@@ -62,7 +64,15 @@ export default function () {
                             history.map(_ => (
                                 <Chip
                                     key={`search-history-${_}`}
-                                    containerStyle={style.chip}
+                                    containerStyle={[
+                                        style.chip,
+                                        {
+                                            backgroundColor: palette.surface,
+                                            borderWidth:
+                                                StyleSheet.hairlineWidth,
+                                            borderColor: palette.divider,
+                                        },
+                                    ]}
                                     onClose={async () => {
                                         await removeHistory(_);
                                         getHistory().then(setHistory);

@@ -9,6 +9,7 @@ import MusicBar from "@/components/musicBar";
 import AppBar from "@/components/base/appBar";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import { useI18N } from "@/core/i18n";
+import ConceptBackground from "@/components/base/conceptBackground";
 
 export default function History() {
     const musicHistoryList = useMusicHistory();
@@ -18,6 +19,7 @@ export default function History() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <StatusBar />
             <AppBar
                 menu={[

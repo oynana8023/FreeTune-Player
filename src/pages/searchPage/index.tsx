@@ -15,6 +15,7 @@ import MusicBar from "@/components/musicBar";
 import Loading from "@/components/base/loading";
 import { SafeAreaView } from "react-native-safe-area-context";
 import StatusBar from "@/components/base/statusBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import NoPlugin from "../../components/base/noPlugin";
 import { useI18N } from "@/core/i18n";
 
@@ -34,6 +35,7 @@ export default function () {
 
     return (
         <SafeAreaView edges={["bottom", "top"]} style={style.wrapper}>
+            <ConceptBackground ratio={0.3} />
             <StatusBar />
             <NavBar />
             <SafeAreaView edges={["left", "right"]} style={style.wrapper}>
