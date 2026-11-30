@@ -3,6 +3,7 @@ import NavBar from "./components/navBar";
 import MusicBar from "@/components/musicBar";
 import SheetMusicList from "./components/sheetMusicList";
 import StatusBar from "@/components/base/statusBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import globalStyle from "@/constants/globalStyle";
 import VerticalSafeAreaView from "../base/verticalSafeAreaView";
 import { RequestStateCode } from "@/constants/commonConst";
@@ -25,6 +26,7 @@ export default function MusicSheetPage(props: IMusicSheetPageProps) {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.32} />
             <StatusBar />
             <NavBar
                 musicList={musicList ?? sheetInfo?.musicList ?? []}

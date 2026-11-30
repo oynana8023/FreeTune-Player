@@ -3,6 +3,7 @@ import { Keyboard, StyleSheet, View } from "react-native";
 import { useTheme } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
 import { tintAlpha, glassAlpha } from "@/constants/uiTokens";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import { CircularProgressBase } from "react-native-circular-progress-indicator";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -63,6 +64,7 @@ function MusicBar() {
     const [showKeyboard, setKeyboardStatus] = useState(false);
 
     const colors = useColors();
+    const palette = useConceptPalette();
     const { dark } = useTheme();
     const safeAreaInsets = useSafeAreaInsets();
 
@@ -90,32 +92,38 @@ function MusicBar() {
             {musicItem && !showKeyboard && (
                 <View
                     style={[
-                        style.wrapper,
+                        style.outer,
                         {
-                            backgroundColor: glassBg,
-                            paddingRight: safeAreaInsets.right + rpx(24),
+                            paddingLeft: rpx(20),
+                            paddingRight: safeAreaInsets.right + rpx(20),
                         },
-                    ]}
-                    accessible
-                    accessibilityLabel={`歌曲: ${musicItem.title} 歌手: ${musicItem.artist}`}
-                    // onPress={() => {
-                    //     navigate(ROUTE_PATH.MUSIC_DETAIL);
-                    // }}
-                >
-                    <MusicInfo musicItem={musicItem} />
-                    <View style={style.actionGroup}>
-                        <CircularPlayBtn />
-                        <Icon
-                            accessible
-                            accessibilityLabel="播放列表"
-                            name="playlist"
-                            size={rpx(56)}
-                            onPress={() => {
-                                showPanel("PlayList");
-                            }}
-                            color={colors.musicBarText}
-                            style={[style.actionIcon]}
-                        />
+                    ]}>
+                    <View
+                        style={[
+                            style.wrapper,
+                            {
+                                backgroundColor: glassBg,
+                                borderColor: palette.divider,
+                                shadowColor: palette.shadow,
+                            },
+                        ]}
+                        accessible
+                        accessibilityLabel={`歌曲: ${musicItem.title} 歌手: ${musicItem.artist}`}>
+                        <MusicInfo musicItem={musicItem} />
+                        <View style={style.actionGroup}>
+                            <CircularPlayBtn />
+                            <Icon
+                                accessible
+                                accessibilityLabel="播放列表"
+                                name="playlist"
+                                size={rpx(56)}
+                                onPress={() => {
+                                    showPanel("PlayList");
+                                }}
+                                color={colors.musicBarText}
+                                style={[style.actionIcon]}
+                            />
+                        </View>
                     </View>
                 </View>
             )}
@@ -126,19 +134,27 @@ function MusicBar() {
 export default memo(MusicBar, () => true);
 
 const style = StyleSheet.create({
+    /** 外层留白：让播放条成为悬浮胶囊，而不是贴着屏幕底的色块 */
+    outer: {
+        width: "100%",
+        paddingTop: rpx(6),
+        paddingBottom: rpx(10),
+    },
     wrapper: {
         width: "100%",
-        height: rpx(132),
+        maxWidth: rpx(1160),
+        alignSelf: "center",
+        height: rpx(124),
         flexDirection: "row",
         alignItems: "center",
         paddingRight: rpx(24),
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: "rgba(255,255,255,0.12)",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: rpx(-6) },
-        shadowOpacity: 0.08,
-        shadowRadius: rpx(16),
-        elevation: 8,
+        borderRadius: rpx(34),
+        borderWidth: StyleSheet.hairlineWidth,
+        overflow: "hidden",
+        shadowOffset: { width: 0, height: rpx(8) },
+        shadowOpacity: 0.16,
+        shadowRadius: rpx(22),
+        elevation: 10,
     },
     actionGroup: {
         width: rpx(200),
