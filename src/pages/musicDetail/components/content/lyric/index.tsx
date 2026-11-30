@@ -19,8 +19,8 @@ import { IconButtonWithGesture } from "@/components/base/iconButton.tsx";
 import { getMediaExtraProperty } from "@/utils/mediaExtra";
 import lyricManager, { useCurrentLyricItem, useLyricState } from "@/core/lyricManager";
 import { useI18N } from "@/core/i18n";
-
-const ITEM_HEIGHT = rpx(92);
+import { useBreakpoint } from "@/hooks/useOrientation";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 
 interface IItemHeights {
     blankHeight?: number;
@@ -31,15 +31,22 @@ interface IProps {
     onTurnPageClick?: () => void;
 }
 
-const fontSizeMap = {
-    0: rpx(24),
-    1: rpx(30),
-    2: rpx(36),
-    3: rpx(42),
-} as Record<number, number>;
-
 export default function Lyric(props: IProps) {
     const { onTurnPageClick } = props;
+
+    /*
+     * 原实现把 ITEM_HEIGHT 与 fontSizeMap 放在模块顶层，rpx 在模块加载时被
+     * 求值成常量，折叠展开/分屏/旋转后不会更新，导致拖拽定位错位、字号不跟随。
+     * 这里改为在组件内按渲染时求值（组件会随父级尺寸变化重渲染），保证响应式。
+     */
+    const ITEM_HEIGHT = rpx(92);
+    // 直接按当前尺寸求值（rpx 计算极轻），避免 useMemo 空依赖导致的陈旧闭包
+    const fontSizeMap: Record<number, number> = {
+        0: rpx(24),
+        1: rpx(30),
+        2: rpx(36),
+        3: rpx(42),
+    };
 
     const { loading, meta, lyrics, hasTranslation } =
         useLyricState();
@@ -49,17 +56,14 @@ export default function Lyric(props: IProps) {
         false,
     );
     const fontSizeKey = PersistStatus.useValue("lyric.detailFontSize", 1);
-    const fontSizeStyle = useMemo(
-        () => ({
-            fontSize: fontSizeMap[fontSizeKey!],
-        }),
-        [fontSizeKey],
-    );
+    // 同理直接求值，避免窗口尺寸变化后 useMemo 依赖缺失导致的字号不更新
+    const fontSizeStyle = { fontSize: fontSizeMap[fontSizeKey!] };
 
     const [draggingIndex, setDraggingIndex, setDraggingIndexImmi] =
         useDelayFalsy<number | undefined>(undefined, 2000);
     const musicState = useMusicState();
     const { t } = useI18N();
+    const breakpoint = useBreakpoint();
 
     const [layout, setLayout] = useState<LayoutRectangle>();
 
@@ -291,7 +295,17 @@ export default function Lyric(props: IProps) {
                             onMomentumScrollEnd={onScrollEndDrag}
                             onScroll={onScroll}
                             scrollEventThrottle={32}
-                            style={styles.wrapper}
+                            style={[
+                                styles.wrapper,
+                                // 宽屏（折叠内屏/平板/分屏）下限制歌词行宽并居中，
+                                // 避免单行过长导致阅读疲劳
+                                breakpoint !== "compact"
+                                    ? [
+                                        styles.wideWrapper,
+                                        { maxWidth: MAX_CONTENT_WIDTH / 2 },
+                                    ]
+                                    : null,
+                            ]}
                             data={lyrics}
                             initialNumToRender={30}
                             overScrollMode="never"
@@ -339,6 +353,7 @@ export default function Lyric(props: IProps) {
                         <View
                             style={[
                                 styles.draggingTime,
+                                { height: ITEM_HEIGHT },
                                 layout?.height
                                     ? {
                                         top:
@@ -377,6 +392,9 @@ const styles = StyleSheet.create({
         marginVertical: rpx(48),
         flex: 1,
     },
+    wideWrapper: {
+        alignSelf: "center",
+    },
     empty: {
         paddingTop: "70%",
     },
@@ -405,7 +423,6 @@ const styles = StyleSheet.create({
     draggingTime: {
         position: "absolute",
         width: "100%",
-        height: ITEM_HEIGHT,
         top: "40%",
         marginTop: rpx(48),
         paddingHorizontal: rpx(18),

@@ -78,3 +78,20 @@ export function useWindowSize() {
     const { width, height } = useWindowDimensions();
     return { width, height };
 }
+
+/**
+ * 是否采用“播放页双栏”布局。
+ *
+ * 触发条件（任一满足）：
+ *   - 处于横屏（保留上游横屏双栏语义）
+ *   - 宽度达到 medium/expanded 断点（折叠内屏展开、平板、分屏大窗口）
+ *
+ * 说明：折叠屏内屏竖持时，用 useOrientation 判断仍是“竖屏”，
+ * 但可用宽度其实很充裕，双栏能同时呈现封面与歌词，正是折叠屏的价值所在。
+ * 因此这里以“宽度断点”为主判据，而非只看方向。
+ */
+export function useDualPane(): boolean {
+    const orientation = useOrientation();
+    const breakpoint = useBreakpoint();
+    return orientation === "horizontal" || breakpoint !== "compact";
+}

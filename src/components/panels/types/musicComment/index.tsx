@@ -16,6 +16,8 @@ import { RequestStateCode } from "@/constants/commonConst.ts";
 import { useI18N } from "@/core/i18n";
 import ListEmpty from "@/components/base/listEmpty";
 import ListFooter from "@/components/base/listFooter";
+import { useBreakpoint } from "@/hooks/useOrientation";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 
 interface IMusicCommentProps {
     musicItem: IMusic.IMusicItem;
@@ -27,7 +29,19 @@ export default function MusicComment(props: IMusicCommentProps) {
 
     const [reqState, comments, getMusicComments] = useComments(musicItem);
     const { t } = useI18N();
+    const breakpoint = useBreakpoint();
 
+    // 宽屏（折叠内屏/平板/分屏）下限制评论内容宽度并居中，
+    // 避免单行过长、左右大片留白导致的阅读困难。
+    const wideContentStyle =
+        breakpoint !== "compact"
+            ? {
+                width: "100%" as const,
+                maxWidth: MAX_CONTENT_WIDTH,
+                alignSelf: "center" as const,
+                flex: 1,
+            }
+            : globalStyle.fwflex1;
 
     const listBody = <FlashList
         ListFooterComponent={comments?.length ? <ListFooter state={reqState} onRetry={getMusicComments} /> : null}
@@ -49,25 +63,27 @@ export default function MusicComment(props: IMusicCommentProps) {
         <PanelFullscreen>
             <VerticalSafeAreaView style={globalStyle.fwflex1}>
                 <AppBar withStatusBar children={t("common.comment")} onBackPress={hidePanel} />
-                <View style={styles.musicItemContainer}>
-                    <FastImage
-                        style={styles.musicItemArtwork}
-                        source={musicItem?.artwork}
-                        placeholderSource={ImgAsset.albumDefault}
-                    />
-                    <View style={styles.musicItemContent}>
-                        <ThemeText fontSize="subTitle" numberOfLines={1}>
-                            {musicItem.title}
-                        </ThemeText>
-                        <ThemeText
-                            fontSize="description"
-                            numberOfLines={1}
-                            fontColor="textSecondary">
-                            {musicItem.artist}
-                        </ThemeText>
+                <View style={wideContentStyle}>
+                    <View style={styles.musicItemContainer}>
+                        <FastImage
+                            style={styles.musicItemArtwork}
+                            source={musicItem?.artwork}
+                            placeholderSource={ImgAsset.albumDefault}
+                        />
+                        <View style={styles.musicItemContent}>
+                            <ThemeText fontSize="subTitle" numberOfLines={1}>
+                                {musicItem.title}
+                            </ThemeText>
+                            <ThemeText
+                                fontSize="description"
+                                numberOfLines={1}
+                                fontColor="textSecondary">
+                                {musicItem.artist}
+                            </ThemeText>
+                        </View>
                     </View>
+                    {listBody}
                 </View>
-                {listBody}
             </VerticalSafeAreaView>
         </PanelFullscreen>
     );

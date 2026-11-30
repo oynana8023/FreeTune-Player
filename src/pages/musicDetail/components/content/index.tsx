@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import AlbumCover from "./albumCover";
 import Lyric from "./lyric";
-import useOrientation from "@/hooks/useOrientation";
+import { useDualPane } from "@/hooks/useOrientation";
 import Config from "@/core/appConfig";
 import globalStyle from "@/constants/globalStyle";
 
@@ -10,11 +10,13 @@ export default function Content() {
     const [tab, selectTab] = useState<"album" | "lyric">(
         Config.getConfig("basic.musicDetailDefault") || "album",
     );
-    const orientation = useOrientation();
-    const showAlbumCover = tab === "album" || orientation === "horizontal";
+    // 双栏模式（横屏/折叠内屏/平板）下，右栏固定展示歌词，
+    // 左栏固定展示封面，无需再通过点击切换，因此禁用翻页。
+    const dualPane = useDualPane();
+    const showAlbumCover = tab === "album" || dualPane;
 
     const onTurnPageClick = () => {
-        if (orientation === "horizontal") {
+        if (dualPane) {
             return;
         }
         if (tab === "album") {

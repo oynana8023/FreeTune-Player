@@ -3,10 +3,16 @@ buildscript {
         buildToolsVersion = "35.0.0"
         minSdkVersion = 24
         compileSdkVersion = 35
-        // FreeTune Community：从 30 提升到 33（Google Play 上架最低要求）。
-        // 注意：升到 34 还需配套 mediaPlayback 前台服务类型与运行时权限适配，
-        // 需真机验证后再升，详见 RELEASE_CHECKLIST.md。
-        targetSdkVersion = 33
+        // FreeTune Community：targetSdk 由 30 → 33 → 35。
+        // 说明（2026-11 现状）：
+        //  - Google Play 自 2026-08-31 起，新应用/更新须 target API 36（Android 16）。
+        //  - 但升 36 需 compileSdk 36 + AGP 8.9.1+ + Gradle 8.11+，且必须真机回归，
+        //    本环境无 Android SDK，盲改会导致构建失败。故先稳定在 35（与 compileSdk 对齐的
+        //    最大可编译值），把“升 36”列为上传前必做项，详见 RELEASE_GUIDE_CN.md。
+        //  - track-player 已自带 foregroundServiceType="mediaPlayback" 与对应权限，
+        //    升 targetSdk 后前台媒体服务无需再手写声明。
+        //  - Android 15+ 强制 edge-to-edge，需确认 safe-area 适配（RN safe-area-context 已覆盖）。
+        targetSdkVersion = 35
         ndkVersion = "26.1.10909125"
         kotlinVersion = "1.9.24"
     }

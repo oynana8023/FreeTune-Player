@@ -35,6 +35,7 @@
 
 - [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md)：完整开发计划与路线图
 - [`RELEASE_CHECKLIST.md`](./RELEASE_CHECKLIST.md)：上架清单（已完成项 / 上架前必做项，含双商店差异）
+- [`RELEASE_GUIDE_CN.md`](./RELEASE_GUIDE_CN.md)：**中文上架操作手册**（账号、签名、构建、提审、截图规格、拒审对策）
 - [`changelog.md`](./changelog.md)：版本变更记录
 
 > 本项目为社区业余维护，更新频率不保证，请谨慎使用。

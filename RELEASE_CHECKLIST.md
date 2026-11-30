@@ -20,16 +20,19 @@
 - [x] 改动文件 ESLint 无 error
 - [x] 响应式骨架：`rpx` 动态化 + `useOrientation` 断点系统（compact/medium/expanded）
 - [x] 概念版 UI：玻璃拟态 token + 首页顶栏 + 音乐栏 + 列表响应式列数
-- [x] Android `targetSdkVersion` 30 → 33（Play 上架最低要求）
-- [x] 新增 `FOREGROUND_SERVICE_MEDIA_PLAYBACK` 权限声明
+- [x] 播放页双栏：`useDualPane` 驱动，折叠内屏/平板/分屏同时呈现封面+歌词
+- [x] 歌词区响应式：`ITEM_HEIGHT`/字号改为按尺寸求值；宽屏限制行宽
+- [x] 评论面板宽屏约束：限制内容宽度并居中
+- [x] Android `targetSdkVersion` 30 → 35（2026-08 起 Play 新规要求 36，需真机升级验证）
+- [x] 确认 track-player 已自带 `foregroundServiceType="mediaPlayback"` 与权限，升 targetSdk 无需手写服务声明
 
 ## 三、上架前必做 · Android
 
 - [ ] **真机/模拟器构建**：`cd android && ./gradlew assembleRelease`（本环境无 SDK，未执行）
 - [ ] 生成正式签名密钥 `keystore.properties`（**切勿提交到仓库**，已在 .gitignore）
-- [ ] targetSdk 34 适配（若目标 2024+ 新规）：媒体前台服务类型 `mediaPlayback` + `POST_NOTIFICATIONS` 运行时申请，**需真机验证后再升**
-- [ ] 16KB 页面大小兼容（Android 15）：升级 NDK/依赖到支持版本
-- [ ] 折叠屏/阔直板真机测试：展开/折叠/分屏下 UI 不错乱（断点逻辑已在代码中）
+- [ ] **升 targetSdk 到 36**（Play 自 2026-08-31 起强制）：需 compileSdk 36 + AGP 8.9.1+ + Gradle 8.11+，并真机回归 edge-to-edge；详见 RELEASE_GUIDE_CN.md §2.3
+- [ ] 16KB 页面大小兼容（Android 15，2027-02-01 起强制）：升级支持 16KB 的 .so 并真机验证
+- [ ] 折叠屏/阔直板真机测试：展开/折叠/分屏下 UI 不错乱（断点与双栏逻辑已在代码中）
 - [ ] Google Play 开发者账号、隐私政策 URL、数据安全表单
 - [ ] 上传 AAB、填充商店元数据（描述/截图/分类）、分阶段发布
 
