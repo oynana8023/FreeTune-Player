@@ -10,8 +10,10 @@ import { useDualPane } from "@/hooks/useOrientation";
 import { glassAlpha, radius } from "@/constants/uiTokens";
 import delay from "@/utils/delay";
 import { musicIsPaused } from "@/utils/trackUtils";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 export default function () {
+    const fg = usePlayerForeground();
     const repeatMode = useRepeatMode();
     const musicState = useMusicState();
     // 双栏（折叠内屏 / 平板 / 分屏）时左栏只有半屏宽，
@@ -25,7 +27,7 @@ export default function () {
     return (
         <View style={[style.wrapper, dualPane && style.wrapperDualPane]}>
             <Icon
-                color={"white"}
+                color={fg.primary}
                 name={repeatModeConst[repeatMode].icon}
                 size={sideSize}
                 onPress={async () => {
@@ -36,7 +38,7 @@ export default function () {
                 }}
             />
             <Icon
-                color={"white"}
+                color={fg.primary}
                 name={"skip-left"}
                 size={sideSize}
                 onPress={() => {
@@ -54,7 +56,7 @@ export default function () {
                     },
                 ]}>
                 <Icon
-                    color={"white"}
+                    color={fg.primary}
                     name={musicIsPaused(musicState) ? "play" : "pause"}
                     size={mainSize}
                     onPress={() => {
@@ -67,7 +69,7 @@ export default function () {
                 />
             </View>
             <Icon
-                color={"white"}
+                color={fg.primary}
                 name={"skip-right"}
                 size={sideSize}
                 onPress={() => {
@@ -75,7 +77,7 @@ export default function () {
                 }}
             />
             <Icon
-                color={"white"}
+                color={fg.primary}
                 name={"playlist"}
                 size={sideSize}
                 onPress={() => {

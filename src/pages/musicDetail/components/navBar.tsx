@@ -8,10 +8,12 @@ import Share from "react-native-share";
 import { B64Asset } from "@/constants/assetsConst";
 import IconButton from "@/components/base/iconButton";
 import { useCurrentMusic } from "@/core/trackPlayer";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 export default function NavBar() {
     const navigation = useNavigation();
     const musicItem = useCurrentMusic();
+    const fg = usePlayerForeground();
     // const {showShare} = useShare();
 
     return (
@@ -19,32 +21,36 @@ export default function NavBar() {
             <IconButton
                 name="arrow-left"
                 sizeType={"normal"}
-                color="white"
+                color={fg.primary}
                 style={styles.button}
                 onPress={() => {
                     navigation.goBack();
                 }}
             />
             <View style={styles.headerContent}>
-                <Text numberOfLines={1} style={styles.headerTitleText}>
+                <Text
+                    numberOfLines={1}
+                    style={[styles.headerTitleText, { color: fg.primary }]}>
                     {musicItem?.title ?? "--"}
                 </Text>
                 <View style={styles.headerDesc}>
-                    <Text style={styles.headerArtistText} numberOfLines={1}>
+                    <Text
+                        style={[styles.headerArtistText, { color: fg.secondary }]}
+                        numberOfLines={1}>
                         {musicItem?.artist}
                     </Text>
                     {musicItem?.platform ? (
                         <Tag
                             tagName={musicItem.platform}
-                            containerStyle={styles.tagBg}
-                            style={styles.tagText}
+                            containerStyle={{ backgroundColor: fg.dim }}
+                            style={[styles.tagText, { color: fg.primary }]}
                         />
                     ) : null}
                 </View>
             </View>
             <IconButton
                 name="share"
-                color="white"
+                color={fg.primary}
                 sizeType="normal"
                 style={styles.button}
                 onPress={async () => {
@@ -81,7 +87,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     headerTitleText: {
-        color: "white",
         fontWeight: fontWeightConst.semibold,
         fontSize: fontSizeConst.title,
         marginBottom: rpx(12),
@@ -94,14 +99,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: rpx(40),
     },
     headerArtistText: {
-        color: "white",
         fontSize: fontSizeConst.subTitle,
         includeFontPadding: false,
     },
-    tagBg: {
-        backgroundColor: "rgba(255, 255, 255, 0.2)",
-    },
-    tagText: {
-        color: "white",
-    },
+    tagText: {},
 });

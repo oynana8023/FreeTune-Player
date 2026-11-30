@@ -3,9 +3,11 @@ import { iconSizeConst } from "@/constants/uiConst";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import Icon from "@/components/base/icon.tsx";
 import MusicSheet, { useFavorite } from "@/core/musicSheet";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 export default function () {
     const musicItem = useCurrentMusic();
+    const fg = usePlayerForeground();
 
     const isFavorite = useFavorite(musicItem);
 
@@ -25,7 +27,7 @@ export default function () {
         <Icon
             name="heart-outline"
             size={iconSizeConst.normal}
-            color="white"
+            color={fg.primary}
             onPress={() => {
                 if (musicItem) {
                     MusicSheet.addMusic(MusicSheet.defaultSheet.id, musicItem);

@@ -13,6 +13,7 @@ import useOrientation from "@/hooks/useOrientation";
 import HeartIcon from "../heartIcon";
 import Icon from "@/components/base/icon.tsx";
 import lyricManager, { useLyricState } from "@/core/lyricManager";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 interface ILyricOperationsProps {
     scrollToCurrentLrcItem: () => void;
@@ -29,6 +30,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
         false,
     );
     const colors = useColors();
+    const fg = usePlayerForeground();
     const orientation = useOrientation();
 
     return (
@@ -37,7 +39,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
             <Icon
                 name="font-size"
                 size={iconSizeConst.normal}
-                color="white"
+                color={fg.primary}
                 onPress={() => {
                     showPanel("SetFontSize", {
                         defaultSelect: detailFontSize ?? 1,
@@ -51,7 +53,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
             <Icon
                 name="arrows-left-right"
                 size={iconSizeConst.normal}
-                color="white"
+                color={fg.primary}
                 onPress={() => {
                     const currentMusicItem = TrackPlayer.currentMusic;
 
@@ -71,7 +73,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
             <Icon
                 name="magnifying-glass"
                 size={iconSizeConst.normal}
-                color="white"
+                color={fg.primary}
                 onPress={() => {
                     const currentMusic = TrackPlayer.currentMusic;
                     if (!currentMusic) {
@@ -96,7 +98,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
                 height={iconSizeConst.normal}
                 opacity={!hasTranslation ? 0.2 : showTranslation ? 1 : 0.5}
                 color={
-                    showTranslation && hasTranslation ? colors.primary : "white"
+                    showTranslation && hasTranslation ? colors.primary : fg.primary
                 }
                 // style={}
                 onPress={() => {
@@ -115,7 +117,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
             <Icon
                 name="ellipsis-vertical"
                 size={iconSizeConst.normal}
-                color={"white"}
+                color={fg.primary}
                 onPress={() => {
                     const currentMusic = TrackPlayer.currentMusic;
                     if (currentMusic) {

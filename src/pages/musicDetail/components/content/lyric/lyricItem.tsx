@@ -3,6 +3,7 @@ import { StyleSheet, Text } from "react-native";
 import rpx from "@/utils/rpx";
 import useColors from "@/hooks/useColors";
 import { fontSizeConst } from "@/constants/uiConst";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 interface ILyricItemComponentProps {
     // 行号
@@ -23,6 +24,7 @@ function _LyricItemComponent(props: ILyricItemComponentProps) {
     const { light, highlight, text, onLayout, index, fontSize } = props;
 
     const colors = useColors();
+    const fg = usePlayerForeground();
 
     return (
         <Text
@@ -35,6 +37,7 @@ function _LyricItemComponent(props: ILyricItemComponentProps) {
                 lyricStyles.item,
                 {
                     fontSize: fontSize || fontSizeConst.content,
+                    color: fg.primary,
                 },
                 highlight
                     ? [
@@ -68,7 +71,6 @@ const lyricStyles = StyleSheet.create({
         opacity: 1,
     },
     item: {
-        color: "white",
         opacity: 0.6,
         paddingHorizontal: rpx(64),
         paddingVertical: rpx(24),
@@ -78,6 +80,5 @@ const lyricStyles = StyleSheet.create({
     },
     draggingItem: {
         opacity: 0.9,
-        color: "white",
     },
 });

@@ -21,6 +21,7 @@ import lyricManager, { useCurrentLyricItem, useLyricState } from "@/core/lyricMa
 import { useI18N } from "@/core/i18n";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 interface IItemHeights {
     blankHeight?: number;
@@ -33,6 +34,7 @@ interface IProps {
 
 export default function Lyric(props: IProps) {
     const { onTurnPageClick } = props;
+    const fg = usePlayerForeground();
 
     /*
      * 原实现把 ITEM_HEIGHT 与 fontSizeMap 放在模块顶层，rpx 在模块加载时被
@@ -231,7 +233,7 @@ export default function Lyric(props: IProps) {
             <GestureDetector gesture={tapGesture}>
                 <View style={globalStyle.fwflex1}>
                     {loading ? (
-                        <Loading color="white" />
+                        <Loading color={fg.primary} />
                     ) : lyrics?.length ? (
                         <FlatList
                             ref={_ => {
@@ -265,6 +267,7 @@ export default function Lyric(props: IProps) {
                                                     style={[
                                                         styles.lyricMetaText,
                                                         fontSizeStyle,
+                                                        { color: fg.secondary },
                                                     ]}
                                                     ellipsizeMode="middle"
                                                     numberOfLines={1}>
@@ -332,7 +335,12 @@ export default function Lyric(props: IProps) {
                         />
                     ) : (
                         <View style={globalStyle.fullCenter}>
-                            <Text style={[styles.white, fontSizeStyle]}>
+                            <Text
+                                style={[
+                                    styles.white,
+                                    fontSizeStyle,
+                                    { color: fg.secondary },
+                                ]}>
                                 {t("lyric.noLyric")}
                             </Text>
                             <TapGestureHandler
@@ -398,9 +406,7 @@ const styles = StyleSheet.create({
     empty: {
         paddingTop: "70%",
     },
-    white: {
-        color: "white",
-    },
+    white: {},
     lyricMeta: {
         position: "absolute",
         width: "100%",
@@ -412,7 +418,6 @@ const styles = StyleSheet.create({
         bottom: rpx(48),
     },
     lyricMetaText: {
-        color: "white",
         opacity: 0.8,
         maxWidth: "80%",
     },
@@ -432,7 +437,7 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
     },
     draggingTimeText: {
-        color: "#dddddd",
+        color: "#8A9199",
         fontSize: fontSizeConst.description,
         width: rpx(90),
     },
@@ -445,7 +450,6 @@ const styles = StyleSheet.create({
     playIcon: {
         width: rpx(100),
         textAlign: "right",
-        color: "white",
     },
     searchLyric: {
         width: rpx(180),
