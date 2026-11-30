@@ -30,6 +30,7 @@ import ReactNativeTrackPlayer, {
     useProgress,
 } from "react-native-track-player";
 import LocalMusicSheet from "../localMusicSheet";
+import PlayStats from "../playStats";
 
 import { TrackPlayerEvents } from "@/core.defination/trackPlayer";
 import type { IAppConfig } from "@/types/core/config";
@@ -572,6 +573,8 @@ class TrackPlayer extends EventEmitter<{
 
             // 8. 新增历史记录
             this.musicHistoryService.addMusic(musicItem);
+            // 8.1 播放统计（「我的」页听歌时光机）
+            PlayStats.recordPlay(musicItem);
 
             trace("获取音源成功", track);
             // 9. 设置音源
