@@ -71,6 +71,8 @@ export default function ConceptTabBar({ tab, onChange, onPlayPress }: IProps) {
                         styles.disc,
                         {
                             backgroundColor: palette.accent,
+                            shadowColor: palette.accent,
+                            borderColor: palette.tabBarBg,
                             opacity: pressed ? 0.85 : 1,
                         },
                     ]}>
@@ -109,23 +111,30 @@ const styles = StyleSheet.create({
     },
     itemText: {
         fontSize: rpx(20),
-        marginTop: rpx(4),
+        marginTop: rpx(6),
     },
     itemTextActive: {
         fontWeight: "600",
     },
     centerSlot: {
-        width: rpx(140),
+        width: rpx(150),
         alignItems: "center",
         justifyContent: "center",
+        // 唱片向上凸出，形成概念版的悬浮主按钮
+        marginTop: -rpx(34),
     },
     disc: {
-        width: rpx(96),
-        height: rpx(96),
-        borderRadius: rpx(48),
+        width: rpx(104),
+        height: rpx(104),
+        borderRadius: rpx(52),
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
+        borderWidth: rpx(6),
+        shadowOffset: { width: 0, height: rpx(8) },
+        shadowOpacity: 0.32,
+        shadowRadius: rpx(18),
+        elevation: 12,
     },
     discImage: {
         width: "100%",

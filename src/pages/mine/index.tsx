@@ -9,6 +9,7 @@ import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import rpx from "@/utils/rpx";
+import Toast from "@/utils/toast";
 
 /**
  * 「我的」页面（概念版结构）
@@ -154,7 +155,14 @@ export default function Mine() {
                     "bookmark-square",
                     "收藏歌单",
                     starredSheets.length,
-                    () => openSheet(starredSheets?.[0]?.id),
+                    () => {
+                        const first = starredSheets?.[0];
+                        if (first) {
+                            openSheet(first.id);
+                        } else {
+                            Toast.warn("还没有收藏歌单，在插件歌单页点收藏");
+                        }
+                    },
                 )}
                 {renderEntry(
                     "folder-music-outline",
