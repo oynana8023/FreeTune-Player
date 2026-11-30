@@ -90,10 +90,10 @@ jobs:
             echo "🎯 已注入 release 签名，构建正式签名包"
             echo "mode=release" >> "$GITHUB_OUTPUT"
           else
-            # 没有配置签名密钥时，退回 debug 签名包，保证产物始终可安装、可测试
+            # 没有配置签名密钥时，退回 debug 签名（release 变体仍会内嵌 JS bundle，可直接安装运行）
             rm -f android/keystore.properties
-            echo "🔧 未配置 RELEASE_KEYSTORE_BASE64，构建 debug 签名包（可直接安装测试，不可上架）"
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "🔧 未配置 RELEASE_KEYSTORE_BASE64，使用 debug 签名构建 release 变体（可安装测试，不可上架）"
+            echo "mode=debug-signed" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 构建 APK
@@ -101,11 +101,9 @@ jobs:
           set -euo pipefail
           chmod +x android/gradlew
           cd android
-          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
-            ./gradlew assembleRelease --stacktrace
-          else
-            ./gradlew assembleDebug --stacktrace
-          fi
+          # 始终构建 release 变体：内嵌 Hermes JS bundle，装机即用，不依赖 Metro
+          # 未配置密钥时签名回退为 debug keystore（见 android/app/build.gradle）
+          ./gradlew assembleRelease --stacktrace
 
       - name: 列出产物
         run: |
