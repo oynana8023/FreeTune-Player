@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import rpx from "@/utils/rpx";
-import { ImgAsset } from "@/constants/assetsConst";
-import FastImage from "@/components/base/fastImage";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { useCurrentMusic } from "@/core/trackPlayer";
+import {
+    useCurrentMusic,
+    useMusicState,
+} from "@/core/trackPlayer";
+import { musicIsPaused } from "@/utils/trackUtils";
 import globalStyle from "@/constants/globalStyle";
 import { LayoutChangeEvent, View } from "react-native";
 import Operations from "./operations";
+import Vinyl from "./vinyl";
 import { showPanel } from "@/components/panels/usePanel.ts";
 
 interface IProps {
@@ -17,12 +20,13 @@ export default function AlbumCover(props: IProps) {
     const { onTurnPageClick } = props;
 
     const musicItem = useCurrentMusic();
+    const musicState = useMusicState();
 
     /*
-     * 封面尺寸自适应容器：
+     * 唱片尺寸自适应容器：
      * 原实现写死 rpx(500)/rpx(260)，折叠内屏/平板分栏后左栏仅剩半屏宽，
-     * 固定尺寸会溢出或过小。这里改为「取容器实测尺寸的较短边 × 0.82」，
-     * 既在单栏竖屏保持大封面观感，又能在双栏/小屏外屏自动收拢。
+     * 固定尺寸会溢出或过小。这里改为「取容器实测尺寸的较短边 × 比例」，
+     * 既在单栏竖屏保持大唱片观感，又能在双栏/小屏外屏自动收拢。
      * 用 onLayout 实测，天然响应折叠展开与分屏缩放。
      */
     const [containerSize, setContainerSize] = useState<number>(0);
@@ -36,11 +40,7 @@ export default function AlbumCover(props: IProps) {
     };
 
     // 尚未测量时给一个保守初值，避免首帧跳动过大
-    const coverSize = containerSize > 0 ? containerSize * 0.75 : rpx(460);
-    const artworkStyle = {
-        width: coverSize,
-        height: coverSize,
-    };
+    const discSize = containerSize > 0 ? containerSize * 0.86 : rpx(480);
 
     const longPress = Gesture.LongPress()
         .onStart(() => {
@@ -64,10 +64,15 @@ export default function AlbumCover(props: IProps) {
         <>
             <GestureDetector gesture={combineGesture}>
                 <View style={globalStyle.fullCenter} onLayout={onLayout}>
-                    <FastImage
-                        style={artworkStyle}
-                        source={musicItem?.artwork}
-                        placeholderSource={ImgAsset.albumDefault}
+                    <Vinyl
+                        size={discSize}
+                        artwork={
+                            typeof musicItem?.artwork === "string"
+                                ? musicItem.artwork
+                                : undefined
+                        }
+                        spinning={!musicIsPaused(musicState)}
+                        resetKey={musicItem?.id}
                     />
                 </View>
             </GestureDetector>
