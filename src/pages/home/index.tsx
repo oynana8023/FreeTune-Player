@@ -14,13 +14,10 @@ import globalStyle from "@/constants/globalStyle";
 import Theme from "@/core/theme";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import HomeBody from "./components/homeBody";
-import HomeBodyHorizontal from "./components/homeBodyHorizontal";
 import Mine from "@/pages/mine";
-import useOrientation from "@/hooks/useOrientation";
 import usePlayTimeTracker from "@/hooks/usePlayTimeTracker";
 
 function Home() {
-    const orientation = useOrientation();
     const navigate = useNavigate();
     const [tab, setTab] = useState<TConceptTab>("discover");
 
@@ -35,11 +32,8 @@ function Home() {
                 {tab === "discover" ? (
                     <>
                         <NavBar />
-                        {orientation === "vertical" ? (
-                            <HomeBody />
-                        ) : (
-                            <HomeBodyHorizontal />
-                        )}
+                        {/* 新首页本身具备响应式能力，横屏不再走单独分支 */}
+                        <HomeBody />
                     </>
                 ) : (
                     <Mine />
