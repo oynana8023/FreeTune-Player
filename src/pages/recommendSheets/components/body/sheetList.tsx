@@ -3,7 +3,7 @@ import rpx from "@/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import useRecommendSheets from "../../hooks/useRecommendSheets";
 import SheetItem from "@/components/mediaItem/sheetItem";
-import useOrientation from "@/hooks/useOrientation";
+import { useBreakpoint } from "@/hooks/useOrientation";
 import ListEmpty from "@/components/base/listEmpty";
 import ListFooter from "@/components/base/listFooter";
 
@@ -20,7 +20,9 @@ function SheetList(props: ISheetListProps) {
     function renderItem({ item }: { item: IMusic.IMusicSheetItemBase }) {
         return <SheetItem sheetInfo={item} pluginHash={pluginHash} />;
     }
-    const orientation = useOrientation();
+    // 响应式列数：小屏 3 列；折叠内屏/阔直板/横屏 4 列；平板/大屏展开 5 列
+    const breakpoint = useBreakpoint();
+    const numColumns = breakpoint === "expanded" ? 5 : breakpoint === "medium" ? 4 : 3;
 
     const keyExtractor = useCallback(
         (item: any, i: number) => `${i}-${item.platform}-${item.id}`,
@@ -41,7 +43,7 @@ function SheetList(props: ISheetListProps) {
             }}
             onEndReachedThreshold={0.1}
             estimatedItemSize={rpx(306)}
-            numColumns={orientation === "vertical" ? 3 : 4}
+            numColumns={numColumns}
             renderItem={renderItem}
             data={sheets}
             keyExtractor={keyExtractor}

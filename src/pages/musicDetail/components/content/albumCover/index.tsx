@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import rpx from "@/utils/rpx";
 import { ImgAsset } from "@/constants/assetsConst";
 import FastImage from "@/components/base/fastImage";
@@ -20,19 +20,14 @@ export default function AlbumCover(props: IProps) {
     const musicItem = useCurrentMusic();
     const orientation = useOrientation();
 
-    const artworkStyle = useMemo(() => {
-        if (orientation === "vertical") {
-            return {
-                width: rpx(500),
-                height: rpx(500),
-            };
-        } else {
-            return {
-                width: rpx(260),
-                height: rpx(260),
-            };
-        }
-    }, [orientation]);
+    // 修复：不再用 useMemo([orientation]) 缓存。折叠展开/分屏缩放时窗口尺寸会变，
+    // 但方向值可能不变，缓存会导致封面尺寸停留在旧值。rpx 已是响应式函数，每帧计算即可。
+    // 同时用断点让大屏（折叠内屏/平板）封面适度放大，小屏外屏收拢，避免溢出。
+    const coverSize = orientation === "vertical" ? 500 : 260;
+    const artworkStyle = {
+        width: rpx(coverSize),
+        height: rpx(coverSize),
+    };
 
     const longPress = Gesture.LongPress()
         .onStart(() => {

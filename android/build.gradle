@@ -3,7 +3,10 @@ buildscript {
         buildToolsVersion = "35.0.0"
         minSdkVersion = 24
         compileSdkVersion = 35
-        targetSdkVersion = 30
+        // FreeTune Community：从 30 提升到 33（Google Play 上架最低要求）。
+        // 注意：升到 34 还需配套 mediaPlayback 前台服务类型与运行时权限适配，
+        // 需真机验证后再升，详见 RELEASE_CHECKLIST.md。
+        targetSdkVersion = 33
         ndkVersion = "26.1.10909125"
         kotlinVersion = "1.9.24"
     }

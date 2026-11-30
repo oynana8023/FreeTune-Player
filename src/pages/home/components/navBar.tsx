@@ -36,7 +36,7 @@ export default function NavBar() {
             <View
                 style={[
                     styles.content,
-                    isWide && { maxWidth: MAX_CONTENT_WIDTH, alignSelf: "center", width: "100%" },
+                    isWide && styles.wideContent,
                 ]}>
                 <IconButton
                     accessibilityLabel={t("home.openSidebar.a11y")}
@@ -91,6 +91,11 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         flex: 1,
+    },
+    wideContent: {
+        maxWidth: MAX_CONTENT_WIDTH,
+        alignSelf: "center",
+        width: "100%",
     },
     searchBar: {
         flexDirection: "row",

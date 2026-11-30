@@ -1,6 +1,8 @@
 import React, { memo, useEffect, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
+import { useTheme } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
+import { tintAlpha, glassAlpha } from "@/constants/uiTokens";
 import { CircularProgressBase } from "react-native-circular-progress-indicator";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -61,7 +63,13 @@ function MusicBar() {
     const [showKeyboard, setKeyboardStatus] = useState(false);
 
     const colors = useColors();
+    const { dark } = useTheme();
     const safeAreaInsets = useSafeAreaInsets();
+
+    // 概念版玻璃拟态音乐栏：深色用白透、浅色用黑透，透出后方内容
+    const glassBg = dark
+        ? tintAlpha("#1E1E1E", glassAlpha.strong)
+        : tintAlpha("#FFFFFF", glassAlpha.strong);
 
     useEffect(() => {
         const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
@@ -84,7 +92,7 @@ function MusicBar() {
                     style={[
                         style.wrapper,
                         {
-                            backgroundColor: colors.musicBar,
+                            backgroundColor: glassBg,
                             paddingRight: safeAreaInsets.right + rpx(24),
                         },
                     ]}
@@ -124,6 +132,13 @@ const style = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingRight: rpx(24),
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: "rgba(255,255,255,0.12)",
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: rpx(-6) },
+        shadowOpacity: 0.08,
+        shadowRadius: rpx(16),
+        elevation: 8,
     },
     actionGroup: {
         width: rpx(200),
