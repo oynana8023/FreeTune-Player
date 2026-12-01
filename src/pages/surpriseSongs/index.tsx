@@ -11,7 +11,10 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import globalStyle from "@/constants/globalStyle";
 import PluginManager from "@/core/pluginManager";
 import TrackPlayer from "@/core/trackPlayer";
-import { fetchSurpriseSongs } from "@/utils/surpriseSongs";
+import {
+    fetchSurpriseSongs,
+    getBannerSongsSync,
+} from "@/utils/surpriseSongs";
 import rpx from "@/utils/rpx";
 import MusicBar from "@/components/musicBar";
 
@@ -19,17 +22,20 @@ import MusicBar from "@/components/musicBar";
  * 每日惊喜：从所有排行榜随机抽取的 30 首歌。
  *
  * 随机才有惊喜——每次「换一批」重新抽；点单曲即从该曲开始播放整份列表。
- * Banner 顶部的 3 首推荐歌与本页共用一份数据（fetchBannerSongs），
- * 从 Banner 点进来不会「货不对板」。
+ * Banner 顶部的 3 首推荐歌与本页共用同一份持久化缓存，
+ * 从 Banner 点进来不会「货不对板」，且冷启动秒出。
  */
 export default function SurpriseSongs() {
     const palette = useConceptPalette();
 
-    const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(null);
+    // 首屏直接读持久化缓存（最多 30 首），进入页面秒出
+    const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(
+        () => getBannerSongsSync(30),
+    );
     const [noPlugin, setNoPlugin] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async (force = false) => {
         if (!PluginManager.getSortedPluginsWithAbility("getTopLists").length) {
             setNoPlugin(true);
             setSongs([]);
@@ -38,7 +44,7 @@ export default function SurpriseSongs() {
         setNoPlugin(false);
         setRefreshing(true);
         try {
-            const list = await fetchSurpriseSongs(30);
+            const list = await fetchSurpriseSongs(30, force);
             setSongs(list);
         } catch {
             setSongs([]);
@@ -48,7 +54,8 @@ export default function SurpriseSongs() {
     }, []);
 
     useEffect(() => {
-        refresh();
+        // 非强制：命中缓存直接用，仅过期时后台刷新
+        refresh(false);
     }, [refresh]);
 
     const playAll = () => {
@@ -143,7 +150,7 @@ export default function SurpriseSongs() {
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="换一批"
-                        onPress={refresh}
+                        onPress={() => refresh(true)}
                         disabled={refreshing || noPlugin}
                         style={({ pressed }) => [
                             styles.btnGhost,

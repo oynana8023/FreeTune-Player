@@ -5,7 +5,10 @@ import LinearGradient from "react-native-linear-gradient";
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
-import { fetchBannerSongs } from "@/utils/surpriseSongs";
+import {
+    ensureBannerSongs,
+    getBannerSongsSync,
+} from "@/utils/surpriseSongs";
 import rpx from "@/utils/rpx";
 
 /**
@@ -18,11 +21,14 @@ import rpx from "@/utils/rpx";
 export default function Banner() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
-    const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(null);
+    // 首屏直接读持久化缓存，秒出；无缓存时再后台拉取
+    const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(
+        () => getBannerSongsSync(3),
+    );
 
     useEffect(() => {
         let alive = true;
-        fetchBannerSongs(3)
+        ensureBannerSongs(3)
             .then(list => {
                 if (alive && list.length) {
                     setSongs(list);

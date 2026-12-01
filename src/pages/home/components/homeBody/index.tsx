@@ -12,6 +12,12 @@ import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
 import TopListItem from "@/components/mediaItem/topListItem";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import {
+    CACHE_TTL,
+    isFresh,
+    readEnvelope,
+    writeCache,
+} from "@/utils/queryCache";
 
 /**
  * 首页主体（发现页）
@@ -50,25 +56,51 @@ function SheetsSection() {
 
     useEffect(() => {
         let alive = true;
+        const plugins = PluginManager.getSortedPluginsWithAbility(
+            "getRecommendSheetsByTag",
+        );
+        if (!plugins.length) {
+            alive && setNoPlugin(true);
+            return;
+        }
+
+        // 缓存键带上插件指纹，插件变动后自动失效
+        const cacheKey = `discover.recommendSheets.${plugins
+            .map(p => p.hash)
+            .sort()
+            .join(",")}`;
+        const env = readEnvelope<{
+            sheets: IMusic.IMusicSheetItemBase[];
+            hash: string;
+        }>(cacheKey);
+
+        // 命中缓存先秒出
+        if (env?.data?.sheets?.length) {
+            setSheets(env.data.sheets);
+            setPluginHash(env.data.hash);
+        }
+        // 缓存新鲜则不再请求，避免每次冷启动重复拉取
+        if (env?.data?.sheets?.length && isFresh(env.ts, CACHE_TTL.DISCOVER)) {
+            return;
+        }
+
         (async () => {
-            const plugins = PluginManager.getSortedPluginsWithAbility(
-                "getRecommendSheetsByTag",
-            );
-            if (!plugins.length) {
-                alive && setNoPlugin(true);
-                return;
-            }
             try {
                 const res = await plugins[0].methods?.getRecommendSheetsByTag?.(
                     { title: "", id: "" },
                     1,
                 );
                 if (alive && res?.data?.length) {
-                    setPluginHash(plugins[0].hash);
-                    setSheets(res.data.slice(0, 8));
+                    const data = {
+                        sheets: res.data.slice(0, 8),
+                        hash: plugins[0].hash,
+                    };
+                    setPluginHash(data.hash);
+                    setSheets(data.sheets);
+                    writeCache(cacheKey, data);
                 }
             } catch {
-                // 插件失败则保持空态
+                // 插件失败则保留缓存/空态
             }
         })();
         return () => {
@@ -123,25 +155,41 @@ function TopListSection() {
 
     useEffect(() => {
         let alive = true;
+        const plugins =
+            PluginManager.getSortedPluginsWithAbility("getTopLists");
+        if (!plugins.length) {
+            alive && setNoPlugin(true);
+            return;
+        }
+
+        type TopListCache = { item: IMusic.IMusicSheetItemBase; hash: string }[];
+        const cacheKey = `discover.topList.${plugins
+            .map(p => p.hash)
+            .sort()
+            .join(",")}`;
+        const env = readEnvelope<TopListCache>(cacheKey);
+
+        // 命中缓存先秒出
+        if (env?.data?.length) {
+            setItems(env.data);
+        }
+        if (env?.data?.length && isFresh(env.ts, CACHE_TTL.DISCOVER)) {
+            return;
+        }
+
         (async () => {
-            const plugins =
-                PluginManager.getSortedPluginsWithAbility("getTopLists");
-            if (!plugins.length) {
-                alive && setNoPlugin(true);
-                return;
-            }
             // 依次尝试各插件，取到榜单即止
             for (const plugin of plugins) {
                 try {
                     const groups = await plugin.methods?.getTopLists?.();
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
-                        setItems(
-                            flat.slice(0, 4).map(item => ({
-                                item,
-                                hash: plugin.hash,
-                            })),
-                        );
+                        const data = flat.slice(0, 4).map(item => ({
+                            item,
+                            hash: plugin.hash,
+                        }));
+                        setItems(data);
+                        writeCache(cacheKey, data);
                         return;
                     }
                 } catch {
