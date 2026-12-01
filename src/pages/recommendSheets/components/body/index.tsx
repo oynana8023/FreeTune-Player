@@ -5,9 +5,10 @@ import PluginManager from "@/core/pluginManager";
 import useColors from "@/hooks/useColors";
 import rpx, { vw } from "@/utils/rpx";
 import React, { useState } from "react";
-import { Text } from "react-native";
+
 import { TabBar, TabView } from "react-native-tab-view";
 import SheetBody from "./sheetBody";
+import Text from "@/components/base/appText";
 
 export default function Body() {
     const [index, setIndex] = useState(0);

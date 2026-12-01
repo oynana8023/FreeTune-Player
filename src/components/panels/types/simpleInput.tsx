@@ -10,6 +10,7 @@ import PanelBase from "../base/panelBase";
 import { hidePanel } from "../usePanel";
 import PanelHeader from "../base/panelHeader";
 import { useI18N } from "@/core/i18n";
+import { APP_FONT_FAMILY } from "@/constants/font";
 
 interface ISimpleInputProps {
     title?: string;
@@ -70,6 +71,7 @@ export default function SimpleInput(props: ISimpleInputProps) {
                             {
                                 color: colors.text,
                                 backgroundColor: colors.placeholder,
+                                fontFamily: APP_FONT_FAMILY,
                             },
                         ]}
                         placeholderTextColor={colors.textSecondary}

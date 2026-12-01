@@ -5,7 +5,7 @@ import rpx from "@/utils/rpx";
 import { GlobalState } from "@/utils/stateMapper";
 import { nanoid } from "nanoid";
 import React, { useCallback, useEffect } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 import {
     Directions,
     Gesture,
@@ -20,6 +20,7 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 import Icon from "@/components/base/icon.tsx";
+import Text from "@/components/base/appText";
 
 export interface IToastConfig {
     /** 类型 */

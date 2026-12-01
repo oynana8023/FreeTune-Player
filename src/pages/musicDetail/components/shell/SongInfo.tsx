@@ -1,10 +1,11 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 
 import { useCurrentMusic } from "@/core/trackPlayer";
 import { useCurrentLyricItem, useLyricState } from "@/core/lyricManager";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import rpx from "@/utils/rpx";
+import Text from "@/components/base/appText";
 
 interface IProps {
     /** 点整块跳完整歌词页 */

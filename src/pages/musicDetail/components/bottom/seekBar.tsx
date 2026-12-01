@@ -1,11 +1,12 @@
 import React, { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {StyleSheet, View} from "react-native";
 import rpx from "@/utils/rpx";
 import Slider from "@react-native-community/slider";
 import timeformat from "@/utils/timeformat";
 import { fontSizeConst } from "@/constants/uiConst";
 import TrackPlayer, { useProgress } from "@/core/trackPlayer";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import Text from "@/components/base/appText";
 
 interface ITimeLabelProps {
     time: number;

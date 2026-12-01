@@ -1,7 +1,8 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {StyleSheet, View} from "react-native";
 import rpx from "@/utils/rpx";
 import i18n from "@/core/i18n";
+import Text from "@/components/base/appText";
 
 export default function DefaultResults() {
     return (

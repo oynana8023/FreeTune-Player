@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {FlatList, Pressable, StyleSheet, View} from "react-native";
 
 import AppBar from "@/components/base/appBar";
 import ConceptBackground from "@/components/base/conceptBackground";
@@ -18,6 +18,7 @@ import {
 import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import rpx from "@/utils/rpx";
 import MusicBar from "@/components/musicBar";
+import Text from "@/components/base/appText";
 
 /**
  * 每日惊喜：从所有排行榜随机抽取的 30 首歌。

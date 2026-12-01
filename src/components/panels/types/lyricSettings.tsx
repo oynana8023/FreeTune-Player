@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 
 import Icon, { IIconName } from "@/components/base/icon";
 import PanelBase from "@/components/panels/base/panelBase";
@@ -12,6 +12,7 @@ import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
 import PersistStatus from "@/utils/persistStatus";
 import lyricManager from "@/core/lyricManager";
+import Text from "@/components/base/appText";
 
 /**
  * 歌词设置面板（新布局 6 宫格）

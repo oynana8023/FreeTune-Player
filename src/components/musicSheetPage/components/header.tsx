@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 
 import FastImage from "@/components/base/fastImage";
 import PlayAllBar from "@/components/base/playAllBar";
 import { ImgAsset } from "@/constants/assetsConst";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx from "@/utils/rpx";
+import Text from "@/components/base/appText";
 
 interface IHeaderProps {
     musicSheet: IMusic.IMusicSheetItem | null;

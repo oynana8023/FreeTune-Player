@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
+import {InteractionManager, Pressable, StyleSheet, View} from "react-native";
 
 import Icon from "@/components/base/icon";
 import { showPanel } from "@/components/panels/usePanel";
@@ -13,6 +13,7 @@ import rpx from "@/utils/rpx";
 import SeekBar from "../bottom/seekBar";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
+import Text from "@/components/base/appText";
 
 /**
  * 播放器共享底部（新布局）

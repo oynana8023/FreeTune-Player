@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {Pressable, ScrollView, StyleSheet, View} from "react-native";
 
 import ConceptIconButton from "@/components/base/conceptIconButton";
 import FastImage from "@/components/base/fastImage";
@@ -12,6 +12,7 @@ import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
+import Text from "@/components/base/appText";
 
 /**
  * 「我的」页面（概念版结构 · 2026-12 重构）

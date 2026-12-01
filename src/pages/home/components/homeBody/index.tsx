@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, StyleSheet, Text, View } from "react-native";
+import {RefreshControl, StyleSheet, View} from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { useBreakpoint } from "@/hooks/useOrientation";
@@ -24,6 +24,7 @@ import {
     withTimeoutKeepFetching,
 } from "@/utils/asyncUtils";
 import { resolveTopListCover } from "@/utils/topListCover";
+import Text from "@/components/base/appText";
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
 const REQ_TIMEOUT = 6000;

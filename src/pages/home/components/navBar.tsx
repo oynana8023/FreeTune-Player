@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
@@ -8,6 +8,7 @@ import { ROUTE_PATH } from "@/core/router";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
+import Text from "@/components/base/appText";
 
 /**
  * 首页顶栏（概念版）

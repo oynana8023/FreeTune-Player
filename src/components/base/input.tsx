@@ -1,3 +1,4 @@
+import { APP_FONT_FAMILY } from "@/constants/font";
 import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
 import Color from "color";
@@ -17,6 +18,7 @@ export default function Input(props: IInputProps) {
 
     const defaultStyle = {
         color: currentColor,
+        fontFamily: APP_FONT_FAMILY,
     };
 
     return (

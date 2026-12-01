@@ -2,7 +2,7 @@
  * 搜索结果面板 一级页
  */
 import React, { memo, useState } from "react";
-import { Text } from "react-native";
+
 import rpx, { vw } from "@/utils/rpx";
 import { SceneMap, TabBar, TabView } from "react-native-tab-view";
 import ResultSubPanel from "./resultSubPanel";
@@ -11,6 +11,7 @@ import { fontWeightConst } from "@/constants/uiConst";
 import useColors from "@/hooks/useColors";
 import { useI18N } from "@/core/i18n";
 import { useParams } from "@/core/router";
+import Text from "@/components/base/appText";
 
 const routes = results;
 

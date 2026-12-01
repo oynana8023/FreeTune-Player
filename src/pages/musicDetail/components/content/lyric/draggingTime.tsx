@@ -1,10 +1,11 @@
 import React from "react";
-import { StyleSheet, Text } from "react-native";
+import {StyleSheet,} from "react-native";
 import rpx from "@/utils/rpx";
 import timeformat from "@/utils/timeformat";
 import { fontSizeConst } from "@/constants/uiConst";
 import { useProgress } from "@/core/trackPlayer";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import Text from "@/components/base/appText";
 
 export default function DraggingTime(props: { time: number }) {
     const progress = useProgress();

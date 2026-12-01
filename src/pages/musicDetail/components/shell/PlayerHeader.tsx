@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 import { useNavigation } from "@react-navigation/native";
 
 import FastImage from "@/components/base/fastImage";
@@ -9,6 +9,7 @@ import { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import Text from "@/components/base/appText";
 
 interface IProps {
     /** 点右上角方形封面：播放页进歌词页，歌词页返回播放页 */

@@ -15,6 +15,7 @@ import PanelBase from "../base/panelBase";
 import PanelHeader from "../base/panelHeader";
 import { hidePanel } from "../usePanel";
 import { useI18N } from "@/core/i18n";
+import { APP_FONT_FAMILY } from "@/constants/font";
 
 interface INewMusicSheetProps {
     musicItem: IMusic.IMusicItem;
@@ -85,6 +86,7 @@ export default function AssociateLrc(props: INewMusicSheetProps) {
                             {
                                 color: colors.text,
                                 backgroundColor: colors.placeholder,
+                                fontFamily: APP_FONT_FAMILY,
                             },
                         ]}
                         placeholderTextColor={colors.textSecondary}

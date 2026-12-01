@@ -6,12 +6,13 @@ import useColors from "@/hooks/useColors";
 import rpx, { vw } from "@/utils/rpx";
 import { useAtomValue } from "jotai";
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Text } from "react-native";
+
 import { SceneMap, TabBar, TabView } from "react-native-tab-view";
 import { searchResultsAtom } from "../../store/atoms";
 import { renderMap } from "./results";
 import DefaultResults from "./results/defaultResults";
 import ResultWrapper from "./resultWrapper";
+import Text from "@/components/base/appText";
 
 interface IResultSubPanelProps {
     tab: ICommon.SupportMediaType;

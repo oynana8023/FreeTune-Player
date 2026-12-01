@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {Pressable, StyleSheet, View} from "react-native";
 import LinearGradient from "react-native-linear-gradient";
 
 import Icon from "@/components/base/icon";
@@ -10,6 +10,7 @@ import {
 } from "@/utils/surpriseSongs";
 import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import rpx from "@/utils/rpx";
+import Text from "@/components/base/appText";
 
 /**
  * 首页 Banner（暖阳主题 · 随时间变化的天空 · 歌曲推荐版）

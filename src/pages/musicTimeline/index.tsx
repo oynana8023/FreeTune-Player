@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {ScrollView, StyleSheet, View} from "react-native";
 
 import AppBar from "@/components/base/appBar";
 import ConceptBackground from "@/components/base/conceptBackground";
@@ -10,6 +10,7 @@ import globalStyle from "@/constants/globalStyle";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { extractGenres, extractKeywords } from "@/utils/tasteProfile";
 import rpx from "@/utils/rpx";
+import Text from "@/components/base/appText";
 
 /**
  * 音乐时光机 · 听歌统计

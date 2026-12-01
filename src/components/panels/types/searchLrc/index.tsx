@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {StyleSheet, View} from "react-native";
 import rpx, { vmax, vw } from "@/utils/rpx";
 
 import { fontSizeConst, fontWeightConst } from "@/constants/uiConst";
@@ -14,6 +14,8 @@ import LyricList from "./LyricList";
 import globalStyle from "@/constants/globalStyle";
 import NoPlugin from "@/components/base/noPlugin";
 import { useI18N } from "@/core/i18n";
+import Text from "@/components/base/appText";
+import { APP_FONT_FAMILY } from "@/constants/font";
 
 interface INewMusicSheetProps {
     musicItem?: IMusic.IMusicItem | null;
@@ -56,6 +58,7 @@ export default function SearchLrc(props: INewMusicSheetProps) {
                                 {
                                     color: colors.text,
                                     backgroundColor: colors.placeholder,
+                                fontFamily: APP_FONT_FAMILY,
                                 },
                             ]}
                             placeholderTextColor={colors.textSecondary}

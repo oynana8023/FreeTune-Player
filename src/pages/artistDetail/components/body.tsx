@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import {StyleSheet,} from "react-native";
 import rpx from "@/utils/rpx";
 import { SceneMap, TabBar, TabView } from "react-native-tab-view";
 import { fontWeightConst } from "@/constants/uiConst";
@@ -9,6 +9,7 @@ import { queryResultAtom } from "../store/atoms";
 import content from "./content";
 import useColors from "@/hooks/useColors";
 import { useI18N } from "@/core/i18n";
+import Text from "@/components/base/appText";
 
 const sceneMap: Record<string, React.FC> = {
     album: BodyContentWrapper,

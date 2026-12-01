@@ -9,6 +9,7 @@ import { hidePanel } from "../usePanel";
 import { ImgAsset } from "@/constants/assetsConst";
 import PanelHeader from "../base/panelHeader";
 import { useI18N } from "@/core/i18n";
+import { APP_FONT_FAMILY } from "@/constants/font";
 
 interface IColorPickerProps {
     defaultColor?: string;
@@ -435,6 +436,7 @@ const styles = StyleSheet.create({
         top: 0,
     },
     colorInput: {
+        fontFamily: APP_FONT_FAMILY,
         marginLeft: rpx(24),
         minWidth: rpx(150),
         height: rpx(40),

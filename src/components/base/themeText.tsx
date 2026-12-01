@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, TextProps } from "react-native";
+import { APP_FONT_FAMILY } from "@/constants/font";
 import { fontSizeConst, fontWeightConst } from "@/constants/uiConst";
 import useColors, { CustomizedColors } from "@/hooks/useColors";
 
@@ -27,6 +28,7 @@ export default function ThemeText(props: IThemeTextProps) {
         color: color ?? colors[fontColor],
         fontSize: fontSizeConst[fontSize],
         fontWeight: fontWeightConst[fontWeight],
+        fontFamily: APP_FONT_FAMILY,
         includeFontPadding: false,
         opacity,
     };

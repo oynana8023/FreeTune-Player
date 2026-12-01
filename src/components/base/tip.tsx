@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { View, StyleSheet, LayoutRectangle, Text } from "react-native";
+import {View, StyleSheet, LayoutRectangle,} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
     useSharedValue,
@@ -11,6 +11,7 @@ import Portal from "./portal";
 import rpx from "@/utils/rpx";
 import useColors from "@/hooks/useColors";
 import { timingConfig } from "@/constants/commonConst";
+import Text from "@/components/base/appText";
 
 type TipPosition = "top" | "bottom" | "left" | "right";
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {Pressable, ScrollView, StyleSheet, View} from "react-native";
 
 import FastImage from "@/components/base/fastImage";
 import Icon from "@/components/base/icon";
@@ -8,6 +8,7 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
 import { isSameMediaItem } from "@/utils/mediaUtils";
+import Text from "@/components/base/appText";
 
 /**
  * 首页横向卡片流（概念版的核心版式）

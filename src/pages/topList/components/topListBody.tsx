@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import {StyleSheet,} from "react-native";
 import rpx from "@/utils/rpx";
 import PluginManager from "@/core/pluginManager";
 import { TabBar, TabView } from "react-native-tab-view";
@@ -8,6 +8,7 @@ import BoardPanelWrapper from "./boardPanelWrapper";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import NoPlugin from "@/components/base/noPlugin";
 import i18n from "@/core/i18n";
+import Text from "@/components/base/appText";
 
 export default function TopListBody() {
     const routes = PluginManager.getSortedPluginsWithAbility("getTopLists").map(_ => ({

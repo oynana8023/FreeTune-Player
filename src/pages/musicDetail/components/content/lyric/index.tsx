@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutRectangle, StyleSheet, Text, View } from "react-native";
+import {LayoutRectangle, StyleSheet, View} from "react-native";
 import rpx from "@/utils/rpx";
 import useDelayFalsy from "@/hooks/useDelayFalsy";
 import { FlatList, Gesture, GestureDetector, TapGestureHandler } from "react-native-gesture-handler";
@@ -22,6 +22,7 @@ import { useI18N } from "@/core/i18n";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import Text from "@/components/base/appText";
 
 interface IItemHeights {
     blankHeight?: number;

@@ -1,10 +1,11 @@
 import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {Image, Pressable, StyleSheet, View} from "react-native";
 
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
+import Text from "@/components/base/appText";
 
 export type TConceptTab = "discover" | "mine";
 
