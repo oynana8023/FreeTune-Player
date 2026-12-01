@@ -10,6 +10,7 @@ import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import rpx from "@/utils/rpx";
+import { useNavigation } from "@react-navigation/native";
 
 import {
     CardRail,
@@ -26,6 +27,7 @@ import {
 export default function Mine() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
+    const navigation = useNavigation<any>();
 
     // 歌单区页签：我的歌单 / 收藏歌单
     const [activeTab, setActiveTab] = React.useState<"mine" | "starred">(
@@ -139,13 +141,14 @@ export default function Mine() {
                         accessibilityLabel="搜索"
                         onPress={() => navigate(ROUTE_PATH.SEARCH_PAGE)}
                     />
+                    {/* 三横线打开侧边菜单，里面可进设置页；设置只从这里进 */}
                     <ConceptIconButton
-                        name="cog-8-tooth"
-                        accessibilityLabel="设置"
+                        name="bars-3"
+                        accessibilityLabel="菜单"
                         style={styles.headerActionGap}
-                        onPress={() =>
-                            navigate(ROUTE_PATH.SETTING, { type: "basic" })
-                        }
+                        onPress={() => {
+                            navigation?.openDrawer();
+                        }}
                     />
                 </View>
             </View>

@@ -3,11 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import Icon, { IIconName } from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import MusicSheet from "@/core/musicSheet";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import { useMusicHistory } from "@/core/musicHistory";
 import TrackPlayer from "@/core/trackPlayer";
-import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
 
@@ -22,16 +20,10 @@ interface IEntry {
 }
 
 /**
- * 首页圆形快捷入口
+ * 首页圆形快捷入口：个性推荐 / 随便听听 / 排行榜。
  *
- * 前四格对齐「暖阳」设计稿：个性推荐 / 本地音乐 / 随便听听 / 排行榜。
- * - 个性推荐 → 真实推荐歌单页（插件源提供）
- * - 本地音乐 → 真实本地页
- * - 随便听听 → 从播放历史随机起播（真实行为，不造假入口）
- * - 排行榜 → 真实榜单页
- *
- * 后面两格保留「我的喜欢 / 插件」：这是上游的核心能力（收藏 + 开放音源），
- * 设计稿没有对应物，但功能一个不删。
+ * 本地音乐、我的喜欢已收进「我的」页三入口；插件入口在「我的」页右上角
+ * 菜单（抽屉）里，首页不再重复摆放。
  */
 const ENTRIES: IEntry[] = [
     {
@@ -39,12 +31,6 @@ const ENTRIES: IEntry[] = [
         icon: "fire",
         label: "个性推荐",
         onPress: navigate => navigate(ROUTE_PATH.RECOMMEND_SHEETS),
-    },
-    {
-        key: "local",
-        icon: "folder-music-outline",
-        label: "本地音乐",
-        onPress: navigate => navigate(ROUTE_PATH.LOCAL),
     },
     {
         key: "shuffle",
@@ -66,31 +52,14 @@ const ENTRIES: IEntry[] = [
         label: "排行榜",
         onPress: navigate => navigate(ROUTE_PATH.TOP_LIST),
     },
-    {
-        key: "favorite",
-        icon: "heart",
-        label: "我的喜欢",
-        onPress: navigate =>
-            navigate(ROUTE_PATH.LOCAL_SHEET_DETAIL, {
-                id: MusicSheet.defaultSheet.id,
-            }),
-    },
-    {
-        key: "plugin",
-        icon: "code-bracket-square",
-        label: "插件",
-        onPress: navigate => navigate(ROUTE_PATH.SETTING, { type: "plugin" }),
-    },
 ];
 
 export default function QuickEntries() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
-    const breakpoint = useBreakpoint();
     const history = useMusicHistory();
 
-    // 手机竖屏 3 列 × 2 行；折叠内屏 / 阔直板 / 平板一行铺满
-    const columns = breakpoint === "compact" ? 3 : 6;
+    const columns = 3;
     const itemWidth = `${100 / columns}%` as const;
 
     return (

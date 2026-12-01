@@ -2,7 +2,6 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import Icon from "@/components/base/icon";
-import ConceptIconButton from "@/components/base/conceptIconButton";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useI18N } from "@/core/i18n";
 import { ROUTE_PATH } from "@/core/router";
@@ -13,11 +12,9 @@ import { useNavigation } from "@react-navigation/native";
 /**
  * 首页顶栏（概念版）
  *
- * 原型是「问候语 + 大标题 + 右侧圆按钮 + 通栏搜索框」。
- * 上游只有一条搜索栏 + 汉堡菜单，信息层级太平，这里补上标题层级。
- *
- * 汉堡按钮保留：抽屉里有插件管理、主题等入口，是「开放音乐源」的唯一入口，
- * 概念版没有对应物，但不能删。
+ * 原型是「问候语 + 大标题 + 通栏搜索框」。
+ * 顶栏不放任何设置入口：三横线菜单已挪到「我的」页右上角，
+ * 抽屉里可以进设置页，设置只能从「我的」进。
  */
 export default function NavBar() {
     const navigation = useNavigation<any>();
@@ -30,14 +27,6 @@ export default function NavBar() {
         <View style={styles.appbar}>
             <View
                 style={[styles.content, isWide ? styles.wideContent : null]}>
-                <ConceptIconButton
-                    name="bars-3"
-                    accessibilityLabel={t("home.openSidebar.a11y")}
-                    onPress={() => {
-                        navigation?.openDrawer();
-                    }}
-                />
-
                 <View style={styles.titleGroup}>
                     <Text
                         numberOfLines={1}
@@ -54,16 +43,6 @@ export default function NavBar() {
                         发现音乐
                     </Text>
                 </View>
-
-                <ConceptIconButton
-                    name="cog-8-tooth"
-                    accessibilityLabel="设置"
-                    onPress={() =>
-                        navigation.navigate(ROUTE_PATH.SETTING, {
-                            type: "basic",
-                        })
-                    }
-                />
             </View>
 
             <View
