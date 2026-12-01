@@ -1,3 +1,12 @@
+`2026.12.2 v1.0.0 全项目体检`
+1. 【修复·致命】修复 iOS 启动崩溃：LyricUtil 原生模块未注册时被解引用，改为无原生模块时全 no-op 降级（与铰链模块策略一致）
+2. 【修复·高】补齐 iOS 全局字体适配：霞鹜文楷 + OFL 许可证打包进 iOS 工程，注册 Info.plist 的 UIAppFonts 与 pbxproj 资源引用
+3. 【修复】状态栏歌词面板假入口改为跳转基本设置的真实开关；修复抽屉 props 数组展开错误；权限请求补 await
+4. 【优化】清理 128 处格式类 lint 错误、移除误导性的 force 死参数与冗余导入，删除 paragraph/colorBlock 两个死代码组件
+5. 【健壮】设置页路由参数加兜底、SimpleInput 异步回调补未处理拒绝保护
+6. 【质量】ESLint error 从 131 降为 0，tsc / Metro bundle / Hermes 字节码编译全部通过；新增体检报告 docs/HEALTH_CHECK_2026-12-02.md
+7. 【交付】重新构建 v1.0.0 arm64-v8a / universal APK，验签通过、版本号与字体资源核对无误
+
 `2026.12.1 社区版`
 1. 【折叠屏】新增铰链能力抽象层（useHinge / useFoldableLayout），支持 iPhone Duo 半折（tabletop）姿态识别；未集成原生模块时自动降级，零副作用
 2. 【折叠屏】提供 iOS 原生参考实现（FTDuoModule.swift/.m）与集成指南 docs/NATIVE_HINGE_MODULE.md

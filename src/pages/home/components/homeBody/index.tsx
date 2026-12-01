@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {RefreshControl, StyleSheet, View} from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { useBreakpoint } from "@/hooks/useOrientation";

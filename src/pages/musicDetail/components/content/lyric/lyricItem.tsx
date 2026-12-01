@@ -1,5 +1,5 @@
 import React, { memo } from "react";
-import {StyleSheet,} from "react-native";
+import { StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 import useColors from "@/hooks/useColors";
 import { fontSizeConst } from "@/constants/uiConst";

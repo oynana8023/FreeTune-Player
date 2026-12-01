@@ -1,5 +1,5 @@
 import React from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { useCurrentMusic } from "@/core/trackPlayer";
 import { useCurrentLyricItem, useLyricState } from "@/core/lyricManager";

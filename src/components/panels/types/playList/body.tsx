@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import rpx from "@/utils/rpx";
 import Tag from "@/components/base/tag";
 import ThemeText from "@/components/base/themeText";

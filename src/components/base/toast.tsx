@@ -5,7 +5,7 @@ import rpx from "@/utils/rpx";
 import { GlobalState } from "@/utils/stateMapper";
 import { nanoid } from "nanoid";
 import React, { useCallback, useEffect } from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
     Directions,
     Gesture,

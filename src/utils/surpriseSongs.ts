@@ -101,18 +101,17 @@ async function fetchFromNetwork(count: number): Promise<IMusic.IMusicItem[]> {
  * 拉取「每日惊喜」列表（持久化缓存 + 后台静默刷新）。
  *
  * 关键行为（stale-while-revalidate）：
- * - 有缓存（无论是否强制）：立即返回旧数据让前台秒出、转圈马上结束；
- *   同时后台继续慢慢拉取新数据，落地后通过 writeDiscoverCache 通知页面刷新。
- *   因此下拉刷新「不会停在中途」，只是把获取新内容放到后台完成。
+ * - 有缓存：立即返回旧数据让前台秒出、转圈马上结束；
+ *   同时后台继续慢慢拉取新数据（随机洗牌，每次都不同），落地后通过
+ *   writeDiscoverCache 通知页面刷新。因此「换一批」/ 下拉刷新不会停在中途，
+ *   只是把获取新内容放到后台完成。
  * - 无缓存（首次）：必须等一次网络，用 withTimeoutKeepFetching 设前台上限，
  *   超时先放行，但请求仍在后台跑完并落地。
  *
  * @param count 数量
- * @param force 换一批 / 下拉刷新时强制重新抽取
  */
 export async function fetchSurpriseSongs(
     count = 30,
-    force = false,
 ): Promise<IMusic.IMusicItem[]> {
     const key = cacheKey();
     const env = readEnvelope<IMusic.IMusicItem[]>(key);
@@ -175,12 +174,10 @@ export function getBannerSongsSync(
 
 /**
  * 确保有 Banner 数据：无缓存时拉取，有缓存时仅过期才后台刷新。
- * @param force 下拉刷新时强制走网络拉新数据
  */
 export async function ensureBannerSongs(
     n = 3,
-    force = false,
 ): Promise<IMusic.IMusicItem[]> {
-    const list = await fetchSurpriseSongs(30, force);
+    const list = await fetchSurpriseSongs(30);
     return list.slice(0, n);
 }

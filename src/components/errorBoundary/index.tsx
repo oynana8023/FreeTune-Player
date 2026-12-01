@@ -1,5 +1,5 @@
 import React, { Component, ReactNode, useEffect, useState } from "react";
-import {View, StyleSheet, ScrollView, Image, Platform} from "react-native";
+import { View, StyleSheet, ScrollView, Image, Platform } from "react-native";
 import DeviceInfo from "react-native-device-info";
 import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";

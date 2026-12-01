@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import {InteractionManager, Pressable, StyleSheet, View} from "react-native";
+import { InteractionManager, Pressable, StyleSheet, View } from "react-native";
 
 import Icon from "@/components/base/icon";
 import { showPanel } from "@/components/panels/usePanel";

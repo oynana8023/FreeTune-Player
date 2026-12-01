@@ -18,7 +18,8 @@ import { useConceptPalette } from "@/constants/conceptTokens";
  */
 export default function Setting() {
     const { type } = useParams<"setting">();
-    const settingItem = settingTypes[type];
+    // 深链或未带 type 进入时兜底到基本设置，避免 settingItem 为 undefined 崩溃
+    const settingItem = settingTypes[type] ?? settingTypes.basic;
 
     const { t } = useI18N();
     const palette = useConceptPalette();

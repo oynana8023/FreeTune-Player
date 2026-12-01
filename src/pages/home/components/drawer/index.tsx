@@ -83,7 +83,7 @@ function HomeDrawer(props: any) {
     return (
         <>
             <ConceptBackground ratio={0.5} />
-            <DrawerContentScrollView {...[props]} style={style.scrollWrapper}>
+            <DrawerContentScrollView {...props} style={style.scrollWrapper}>
                 <View style={style.header}>
                     <ThemeText fontSize="appbar" fontWeight="bold">
                         {DeviceInfo.getApplicationName()}

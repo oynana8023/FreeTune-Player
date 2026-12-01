@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import FastImage from "@/components/base/fastImage";
 import PlayAllBar from "@/components/base/playAllBar";

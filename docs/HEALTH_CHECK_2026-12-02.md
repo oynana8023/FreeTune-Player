@@ -1,0 +1,75 @@
+# FreeTune 全项目体检报告（2026-12-02）
+
+> 版本基线：`1.0.0`（`versionCode=1000000`），分支 `main`，AGPL-3.0
+> 目标：功能完整性、代码质量、代码结构、UI 完整性与适配的系统性体检与修复
+
+## 一、结论摘要
+
+本次体检覆盖 408 个源码文件（186 tsx / 120 ts）。修复前：`tsc` 零错误，ESLint 131 error / 99 warning；修复后：`tsc` 零错误，ESLint **0 error**，bundle 打包与 Hermes 字节码编译均通过。共修复 7 个确凿缺陷（含 1 个 iOS 启动崩溃、1 个跨平台字体缺失、1 个抽屉 props 传递错误），清理 2 个死代码文件与 128 处格式问题。
+
+| 校验项 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `npx tsc --noEmit` | 0 error | 0 error |
+| ESLint error | 131 | **0** |
+| ESLint warning | 99 | 99（非阻断，见 §五） |
+| Metro bundle 打包 | — | ✅ 通过 |
+| Hermes 字节码编译 | — | ✅ 通过（0 编译错误） |
+| 死代码文件 | 2 | 0 |
+
+## 二、代码质量修复
+
+1. **格式统一（128 处 error）**：全项目 `object-curly-spacing` / `indent` / `comma-dangle` 由 ESLint 自动修复，纯格式改动，零行为影响。
+2. **死参数清理**：`fetchSurpriseSongs(count, force)` / `ensureBannerSongs(n, force)` 的 `force` 参数从未被使用（设计上是「无论是否强制都走 stale-while-revalidate」），移除该误导性参数并同步 3 处调用方；换一批/下拉刷新行为不变（后台随机洗牌后经 `dataVersion` 通知刷新）。
+3. **冗余导入清理**：`lyricSettings.tsx` 未使用的 `useI18N`/`t`、`playList/body.tsx` 未使用的 `Text`。
+4. **死代码删除**：`src/components/base/paragraph.tsx`、`src/components/base/colorBlock.tsx`（全项目零引用，删除后 `tsc` 仍通过）。
+
+## 三、功能完整性修复（按严重程度）
+
+### 致命
+
+**iOS 启动崩溃：`LyricUtil` 原生模块未注册却被解引用**（`src/native/lyricUtil/index.ts`）
+- 原代码 `const LyricUtil = NativeModules.LyricUtil` 后在模块加载时立即读取 `LyricUtil.showStatusBarLyric`。该原生模块仅 Android 注册，iOS 上为 `undefined`，而此模块在启动阶段被同步加载（`bootstrap` → `lyricManager`），导致 iOS 启动即抛 TypeError。
+- 修复：原生模块缺失时提供全 no-op 降级对象（含 `NativeModule` 要求的 `addListener`/`removeListeners`），与项目已有 `duoHinge` 模块降级策略一致，所有调用方无需平台判断。
+
+### 高
+
+**全局字体适配在 iOS 失效**（`ios/`）
+- 霞鹜文楷（LXGW WenKai，SIL OFL 1.1）此前仅打包在 Android assets，iOS 无字体文件、无 `UIAppFonts` 声明。
+- 修复：字体与 OFL 许可证复制至 `ios/MusicFree/Fonts/`，在 `project.pbxproj` 注册 FileReference / Group / Resources build phase，在 `Info.plist` 增加 `UIAppFonts`。plist 合法性、ID 引用配对、括号平衡均已校验。
+
+### 中
+
+1. **状态栏歌词假入口**（`src/components/panels/types/lyricSettings.tsx`）：原点击仅提示「当前版本暂不支持」，但基本设置里已有完整真实开关。改为关闭面板后跳转基本设置页。
+2. **抽屉把数组当 props 展开**（`src/pages/home/components/drawer/index.tsx`）：`<DrawerContentScrollView {...[props]}>` 改为 `{...props}`，使导航 props 正确透传。
+3. **权限请求未 await**（`basicSetting.tsx`）：`requestSystemAlertPermission()` 增加 `await`，使外层 `try/catch` 可捕获拒绝，避免未处理 Promise rejection。
+
+### 低
+
+1. **`simpleInput.tsx` 的 `onOk` 不等待异步回调**：类型改为 `void | Promise<void>`，用 `Promise.resolve(...).catch()` 消费，避免 async 回调 reject 落到全局。
+2. **设置页路由参数无兜底**（`src/pages/setting/index.tsx`）：`settingTypes[type] ?? settingTypes.basic`，避免深链缺参时 `settingItem` 为 undefined 崩溃。
+
+## 四、页面与路由完整性
+
+- `routes.tsx` 注册 23 个路由，与 `ROUTE_PATH` 一一对应，页面入口齐全。
+- `mine/index.tsx` 为首页内 Tab（非独立路由），属正常设计。
+- 全项目 import 路径（含 `@/` 别名与 `.d.ts`）全部可解析，无悬空引用。
+- 业务代码中所有可见 `Text` 均来自 `appText` / `themeText`（已注入全局字体），无直接使用 RN `Text` 显示中文的情况。
+- 尺寸全部经 `rpx()`，`src/utils/rpx.ts` 正确响应 `Dimensions` 变化（折叠/分屏/旋转）。
+- 可点击元素 `onPress` 完整（拖拽列表的 `onTouchStart` 属合理设计）。
+
+## 五、测试覆盖与边界说明
+
+**已执行（静态 + 构建层）**：类型检查、lint、模块解析、Metro bundle、Hermes 字节码编译、iOS 工程配置校验、全项目路由/导入/文案/交互静态审查。
+
+**未执行（环境限制）**：本沙箱无 Android 模拟器/真机、无 `adb`、无 Xcode，无法进行真实的 UI 点击交互测试、视觉回归与真机性能/崩溃监控。项目未集成 Detox/Maestro 等 E2E 框架。建议出包后在真机完成以下冒烟：
+- 首页 → 榜单 / 推荐歌单 / 每日惊喜的进入、下拉刷新、换一批
+- 「我的」→ 歌单新建 / 导入 / 收藏，设置各入口跳转
+- 播放页 → 歌词页切换、封面朦胧背景、状态栏歌词开关跳转
+- 插件管理 → 安装 / 订阅 / 排序，Home Banner 时段变化
+- 小屏 / 折叠 / 横屏下的布局适配
+
+**剩余 99 个 ESLint warning**：均为 `react-hooks/exhaustive-deps`（多为刻意的空依赖，配合防重入）、`react-native/no-inline-styles`（动态主题色）等非阻断项，逐条改动收益低于回归风险，本次不动。
+
+## 六、变更文件清单
+
+代码与配置：`src/utils/surpriseSongs.ts`、`src/pages/home/components/homeBody/banner.tsx`、`src/pages/surpriseSongs/index.tsx`、`src/components/panels/types/lyricSettings.tsx`、`src/components/panels/types/simpleInput.tsx`、`src/components/panels/types/playList/body.tsx`、`src/pages/home/components/drawer/index.tsx`、`src/pages/setting/settingTypes/basicSetting.tsx`、`src/pages/setting/index.tsx`、`src/native/lyricUtil/index.ts`、`ios/MusicFree.xcodeproj/project.pbxproj`、`ios/MusicFree/Info.plist`、`ios/MusicFree/Fonts/*`，以及 ESLint 自动格式化的 20+ 文件。

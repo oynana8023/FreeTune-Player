@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import {StyleSheet,} from "react-native";
+import { StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 import PluginManager from "@/core/pluginManager";
 import { TabBar, TabView } from "react-native-tab-view";

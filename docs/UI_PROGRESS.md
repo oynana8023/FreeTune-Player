@@ -47,8 +47,11 @@
 ## 四、验证状态
 
 - `npx tsc --noEmit`：零错误
-- 改动文件 `eslint`：0 error（剩余 warning 均为上游原有代码）
-- 未做真机编译与视觉回归：沙箱无 Android SDK / Xcode，需在本地或 CI 出包后验收
+- 全项目 `eslint`：**0 error**（99 个非阻断 warning，多为刻意的空依赖与动态主题内联样式）
+- Metro bundle 打包 + Hermes 字节码编译：均通过（0 编译错误）
+- Android release APK（arm64-v8a / universal）编译、验签通过，版本 `1.0.0`（`versionCode=1000000`）
+- 更完整的体检与测试边界见 [`HEALTH_CHECK_2026-12-02.md`](./HEALTH_CHECK_2026-12-02.md)
+- 未做真机 UI 交互与视觉回归：沙箱无模拟器 / adb / Xcode，需在真机完成冒烟验收（清单见体检报告 §五）
 
 ## 五、下一批（按需）
 

@@ -1,5 +1,5 @@
 import React from "react";
-import {Pressable, ScrollView, StyleSheet, View} from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import ConceptIconButton from "@/components/base/conceptIconButton";
 import FastImage from "@/components/base/fastImage";

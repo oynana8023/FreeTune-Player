@@ -39,6 +39,8 @@
 - [`PRIVACY_POLICY.md`](./PRIVACY_POLICY.md)：**隐私政策**（中英双语，可直接发布为商店所需 URL）
 - [`docs/STORE_COMPLIANCE.md`](./docs/STORE_COMPLIANCE.md)：**商店合规手册**（数据安全表单、隐私营养标签、敏感权限政策）
 - [`docs/NATIVE_HINGE_MODULE.md`](./docs/NATIVE_HINGE_MODULE.md)：iPhone Duo 铰链原生模块集成指南
+- [`docs/HEALTH_CHECK_2026-12-02.md`](./docs/HEALTH_CHECK_2026-12-02.md)：**全项目体检报告**（代码质量、功能完整性、测试覆盖与边界说明）
+- [`docs/UI_PROGRESS.md`](./docs/UI_PROGRESS.md)：UI 改造进度与跨设备适配状态
 - [`native-references/`](./native-references/)：原生能力参考实现（不参与构建，需手动集成）
 - [`changelog.md`](./changelog.md)：版本变更记录
 

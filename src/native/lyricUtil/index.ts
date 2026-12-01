@@ -44,7 +44,33 @@ interface ILyricUtil extends NativeModule {
     requestSystemAlertPermission: () => Promise<boolean>;
 }
 
-const LyricUtil: ILyricUtil = NativeModules.LyricUtil;
+/**
+ * 优雅降级：状态栏歌词是 Android 专属能力（悬浮窗），iOS 工程未注册该原生模块。
+ * 模块在启动阶段就会被同步加载，若直接解引用 undefined 会导致 iOS 启动崩溃。
+ * 这里在原生模块缺失时提供一个全 no-op 的实现，所有调用方无需平台判断即可安全调用。
+ */
+const NativeLyricUtil = NativeModules.LyricUtil as ILyricUtil | undefined;
+
+const noopAsync = async () => undefined;
+const noopAsyncBoolean = async () => false;
+
+const fallbackLyricUtil: ILyricUtil = {
+    showStatusBarLyric: noopAsync,
+    hideStatusBarLyric: noopAsync,
+    setStatusBarLyricText: noopAsync,
+    setStatusBarLyricTop: noopAsync,
+    setStatusBarLyricLeft: noopAsync,
+    setStatusBarLyricWidth: noopAsync,
+    setStatusBarLyricFontSize: noopAsync,
+    setStatusBarLyricAlign: noopAsync,
+    setStatusBarColors: noopAsync,
+    checkSystemAlertPermission: noopAsyncBoolean,
+    requestSystemAlertPermission: noopAsyncBoolean,
+    addListener: noopAsync,
+    removeListeners: noopAsync,
+};
+
+const LyricUtil: ILyricUtil = NativeLyricUtil ?? fallbackLyricUtil;
 
 const originalShowStatusBarLyric = LyricUtil.showStatusBarLyric;
 

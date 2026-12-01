@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
 
 import Icon from "@/components/base/icon";
@@ -169,7 +169,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
     useEffect(() => {
         let alive = true;
         const notify = refreshToken > 0;
-        ensureBannerSongs(3, refreshToken > 0)
+        ensureBannerSongs(3)
             .then(list => {
                 if (alive && list.length) setSongs(list);
             })
@@ -214,20 +214,20 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                 {/* 星夜：星星 */}
                 {scene.night
                     ? stars.map((star, i) => (
-                          <View
-                              key={`star-${i}`}
-                              style={[
-                                  styles.star,
-                                  {
-                                      left: `${star.l}%`,
-                                      top: rpx(star.t),
-                                      width: rpx(star.s),
-                                      height: rpx(star.s),
-                                      borderRadius: rpx(star.s),
-                                  },
-                              ]}
-                          />
-                      ))
+                        <View
+                            key={`star-${i}`}
+                            style={[
+                                styles.star,
+                                {
+                                    left: `${star.l}%`,
+                                    top: rpx(star.t),
+                                    width: rpx(star.s),
+                                    height: rpx(star.s),
+                                    borderRadius: rpx(star.s),
+                                },
+                            ]}
+                        />
+                    ))
                     : null}
 
                 {/* 太阳 / 月亮光晕 */}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import {ScrollView, StyleSheet, View} from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import AppBar from "@/components/base/appBar";
 import ConceptBackground from "@/components/base/conceptBackground";

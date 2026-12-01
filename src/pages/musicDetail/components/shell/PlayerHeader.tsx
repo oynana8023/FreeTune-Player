@@ -1,5 +1,5 @@
 import React from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 
 import FastImage from "@/components/base/fastImage";

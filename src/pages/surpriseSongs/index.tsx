@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {FlatList, Pressable, StyleSheet, View} from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 
 import AppBar from "@/components/base/appBar";
 import ConceptBackground from "@/components/base/conceptBackground";
@@ -46,7 +46,7 @@ export default function SurpriseSongs() {
         }
     }, [dataVersion]);
 
-    const refresh = useCallback(async (force = false) => {
+    const refresh = useCallback(async () => {
         if (!PluginManager.getSortedPluginsWithAbility("getTopLists").length) {
             setNoPlugin(true);
             setSongs([]);
@@ -55,7 +55,8 @@ export default function SurpriseSongs() {
         setNoPlugin(false);
         setRefreshing(true);
         try {
-            const list = await fetchSurpriseSongs(30, force);
+            // 命中缓存立即返回并秒出，新内容由后台洗牌刷新后经 dataVersion 通知更新
+            const list = await fetchSurpriseSongs(30);
             setSongs(list);
         } catch {
             setSongs([]);
@@ -65,8 +66,7 @@ export default function SurpriseSongs() {
     }, []);
 
     useEffect(() => {
-        // 非强制：命中缓存直接用，仅过期时后台刷新
-        refresh(false);
+        refresh();
     }, [refresh]);
 
     const playAll = () => {
@@ -161,7 +161,7 @@ export default function SurpriseSongs() {
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="换一批"
-                        onPress={() => refresh(true)}
+                        onPress={refresh}
                         disabled={refreshing || noPlugin}
                         style={({ pressed }) => [
                             styles.btnGhost,

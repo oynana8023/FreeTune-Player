@@ -1,12 +1,12 @@
 import React from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import Icon, { IIconName } from "@/components/base/icon";
 import PanelBase from "@/components/panels/base/panelBase";
 import PanelHeader from "@/components/panels/base/panelHeader";
 import { hidePanel, showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { useI18N } from "@/core/i18n";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
 import TrackPlayer from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
@@ -18,11 +18,12 @@ import Text from "@/components/base/appText";
  * 歌词设置面板（新布局 6 宫格）
  *
  * 字体样式 / 歌词进度 / 歌词搜索 → 已有真实面板；
- * 桌面歌词 / 状态栏歌词 / 歌词报错 → 当前版本无对应能力，如实提示，不做假入口。
+ * 状态栏歌词 → 跳转到基本设置的真实开关（开关/对齐/位置都在那里）；
+ * 桌面歌词 / 歌词报错 → 当前版本无对应能力，如实提示，不做假入口。
  */
 export default function LyricSettings() {
-    const { t } = useI18N();
     const palette = useConceptPalette();
+    const navigate = useNavigate();
     const currentMusic = TrackPlayer.currentMusic;
     const detailFontSize = PersistStatus.get("lyric.detailFontSize") ?? 1;
 
@@ -58,9 +59,10 @@ export default function LyricSettings() {
         cell("desktop", "album-outline", "桌面歌词", () =>
             Toast.warn("当前版本暂不支持桌面歌词"),
         ),
-        cell("statusbar", "strategy", "状态栏歌词", () =>
-            Toast.warn("当前版本暂不支持状态栏歌词"),
-        ),
+        cell("statusbar", "strategy", "状态栏歌词", () => {
+            hidePanel();
+            navigate(ROUTE_PATH.SETTING, { type: "basic" });
+        }),
         cell("font", "font-size", "字体样式", () =>
             showPanel("SetFontSize", {
                 defaultSelect: detailFontSize ?? 1,

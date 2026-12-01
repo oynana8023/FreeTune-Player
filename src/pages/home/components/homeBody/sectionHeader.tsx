@@ -1,5 +1,5 @@
 import React from "react";
-import {Pressable, StyleSheet, View} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx from "@/utils/rpx";

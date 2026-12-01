@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {StyleSheet, View} from "react-native";
+import { StyleSheet, View } from "react-native";
 import rpx, { vmax, vw } from "@/utils/rpx";
 
 import { fontSizeConst, fontWeightConst } from "@/constants/uiConst";
@@ -58,7 +58,7 @@ export default function SearchLrc(props: INewMusicSheetProps) {
                                 {
                                     color: colors.text,
                                     backgroundColor: colors.placeholder,
-                                fontFamily: APP_FONT_FAMILY,
+                                    fontFamily: APP_FONT_FAMILY,
                                 },
                             ]}
                             placeholderTextColor={colors.textSecondary}

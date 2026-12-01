@@ -636,7 +636,7 @@ function LyricSetting() {
                         );
                         Config.setConfig("lyric.showStatusBarLyric", true);
                     } else {
-                        LyricUtil.requestSystemAlertPermission().finally(() => {
+                        await LyricUtil.requestSystemAlertPermission().finally(() => {
                             Toast.warn(t("toast.noFloatWindowPermission"));
                         });
                     }

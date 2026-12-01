@@ -14,7 +14,7 @@ import { APP_FONT_FAMILY } from "@/constants/font";
 
 interface ISimpleInputProps {
     title?: string;
-    onOk: (text: string, closePanel: () => void) => void;
+    onOk: (text: string, closePanel: () => void) => void | Promise<void>;
     hints?: string[];
     onCancel?: () => void;
     maxLength?: number;
@@ -52,8 +52,12 @@ export default function SimpleInput(props: ISimpleInputProps) {
                             onCancel?.();
                             hidePanel();
                         }}
-                        onOk={async () => {
-                            onOk(input, hidePanel);
+                        onOk={() => {
+                            // 调用方可能传入 async 回调；用 void 消费其 Promise，
+                            // 内部错误由各调用方自行 Toast，这里只需避免未处理拒绝落到全局。
+                            Promise.resolve(onOk(input, hidePanel)).catch(
+                                () => undefined,
+                            );
                         }}
                     />
 

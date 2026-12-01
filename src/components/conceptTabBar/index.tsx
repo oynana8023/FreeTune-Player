@@ -1,5 +1,5 @@
 import React from "react";
-import {Image, Pressable, StyleSheet, View} from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";

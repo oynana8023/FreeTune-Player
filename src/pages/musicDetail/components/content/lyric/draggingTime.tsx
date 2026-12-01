@@ -1,5 +1,5 @@
 import React from "react";
-import {StyleSheet,} from "react-native";
+import { StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 import timeformat from "@/utils/timeformat";
 import { fontSizeConst } from "@/constants/uiConst";
