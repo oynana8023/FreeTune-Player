@@ -103,21 +103,23 @@ static def getVersion() {
     return packageJson["version"]
 }
 
-// static def versionStringToCode(String version) {
-//     def parts = version.split('\\.')
-//     def versionCode = 0
-//     def multiplier = 1000000
-//
-//     parts.each { part ->
-//         versionCode += part.toInteger() * multiplier
-//         multiplier /= 1000
-//     }
-//
-//     return versionCode.intValue()
-// }
+// versionCode 由 versionName 自动计算：1.0.0 -> 1000000，1.0.1 -> 1000001，
+// 1.1.0 -> 1001000，2.0.0 -> 2000000。FreeTune 独立版本线，与上游无关。
+static def versionStringToCode(String version) {
+    def parts = version.split('\\.')
+    def versionCode = 0
+    def multiplier = 1000000
+
+    parts.each { part ->
+        versionCode += part.toInteger() * multiplier
+        multiplier /= 1000
+    }
+
+    return versionCode.intValue()
+}
 
 def appVersion = getVersion()
-def appVersionCode = 400011
+def appVersionCode = versionStringToCode(appVersion)
 
 
 android {

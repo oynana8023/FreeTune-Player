@@ -1,7 +1,8 @@
 {
-  "version": "0.6.2",
+  "version": "1.0.0",
   "changeLog": [
-    "FreeTune 社区分支：概念版 UI 重构、折叠屏/阔直板适配、商店合规改造"
+    "FreeTune 1.0.0 首发：独立版本线，与上游版本号无关",
+    "概念版 UI 重构：音乐时光机统计、喜欢/最近/本地快捷入口、统一歌单标签"
   ],
   "download": [
     "https://github.com/oynana8023/FreeTune-Player/releases"
