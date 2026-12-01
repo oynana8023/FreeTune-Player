@@ -40,6 +40,8 @@ export const ROUTE_PATH = {
     FILE_SELECTOR: "file-selector",
     /** 推荐歌单 */
     RECOMMEND_SHEETS: "recommend-sheets",
+    /** 每日惊喜（从全部榜单随机抽歌） */
+    SURPRISE_SONGS: "surprise-songs",
     /** 歌单详情 */
     PLUGIN_SHEET_DETAIL: "plugin-sheet-detail",
     /** 收藏歌单列表（插件来源） */
@@ -109,6 +111,7 @@ interface RouterParams extends RouterParamsBase {
         pluginHash?: string;
         sheetInfo: IMusic.IMusicSheetItemBase;
     };
+    "surprise-songs": undefined;
     "starred-sheets": undefined;
     "music-timeline": undefined;
 }

@@ -1,28 +1,44 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
 
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
+import { fetchBannerSongs } from "@/utils/surpriseSongs";
 import rpx from "@/utils/rpx";
 
 /**
- * 首页黄昏 Banner（暖阳主题）
+ * 首页黄昏 Banner（暖阳主题 · 歌曲推荐版）
  *
- * 对应设计稿顶部的暖色渐变头图：远天蓝 → 霞光粉 → 暖橙 → 奶白。
- * 用 LinearGradient + 纯矢量山脊/落日，不依赖任何外链图片，无版权风险。
- * 点击整张卡进入「推荐歌单」——有插件时是真实推荐，无插件时该页有空态引导。
+ * 左侧仍是品牌文案，右侧新增玻璃质感的「歌曲推荐」小卡：
+ * 从全部排行榜随机抽出的榜单里取前 3 首展示（数据与「每日惊喜」页同源）。
+ * 点击整张卡进入「每日惊喜」页——随机 30 首，惊喜感拉满。
  */
 export default function Banner() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
+    const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(null);
+
+    useEffect(() => {
+        let alive = true;
+        fetchBannerSongs(3)
+            .then(list => {
+                if (alive && list.length) {
+                    setSongs(list);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, []);
 
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel="推荐歌单"
-            onPress={() => navigate(ROUTE_PATH.RECOMMEND_SHEETS)}
+            accessibilityLabel="每日惊喜，随机推荐歌曲"
+            onPress={() => navigate(ROUTE_PATH.SURPRISE_SONGS)}
             style={({ pressed }) => [
                 styles.wrapper,
                 { opacity: pressed ? 0.9 : 1 },
@@ -39,24 +55,56 @@ export default function Banner() {
                 <View style={[styles.hill, styles.hillBack]} />
                 <View style={[styles.hill, styles.hillFront]} />
 
-                <View style={styles.copy}>
-                    <View style={styles.kicker}>
-                        <Icon
-                            name="fire"
-                            size={rpx(24)}
-                            color="rgba(255,255,255,0.95)"
-                        />
-                        <Text style={styles.kickerText}>为你推荐</Text>
+                <View style={styles.copyRow}>
+                    <View style={styles.copy}>
+                        <View style={styles.kicker}>
+                            <Icon
+                                name="fire"
+                                size={rpx(24)}
+                                color="rgba(255,255,255,0.95)"
+                            />
+                            <Text style={styles.kickerText}>为你推荐</Text>
+                        </View>
+                        <Text style={styles.title}>听见好时光</Text>
+                        <Text style={styles.sub}>
+                            每天一点新旋律，治愈此刻的心情
+                        </Text>
+                        <View style={styles.cta}>
+                            <Text style={styles.ctaText}>去听听</Text>
+                            <Icon
+                                name="play"
+                                size={rpx(22)}
+                                color="#C75F38"
+                            />
+                        </View>
                     </View>
-                    <Text style={styles.title}>听见好时光</Text>
-                    <Text style={styles.sub}>每天一点新旋律，治愈此刻的心情</Text>
-                    <View style={styles.cta}>
-                        <Text style={styles.ctaText}>去看看</Text>
-                        <Icon
-                            name="play"
-                            size={rpx(22)}
-                            color="#C75F38"
-                        />
+
+                    {/* 右侧歌曲推荐小卡：玻璃质感，展示随机榜单前 3 首 */}
+                    <View style={styles.songPanel}>
+                        {songs === null ? (
+                            <Text style={styles.panelLoading}>
+                                正在挑选歌曲…
+                            </Text>
+                        ) : (
+                            songs.map((song, index) => (
+                                <View
+                                    key={`${song.platform}-${song.id}`}
+                                    style={styles.songRow}>
+                                    <Text style={styles.songIndex}>
+                                        {`${index + 1}.`}
+                                    </Text>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={styles.songText}>
+                                        {`${song.title}${
+                                            song.artist
+                                                ? `-${song.artist}`
+                                                : ""
+                                        }`}
+                                    </Text>
+                                </View>
+                            ))
+                        )}
                     </View>
                 </View>
             </LinearGradient>
@@ -70,18 +118,18 @@ const styles = StyleSheet.create({
         marginTop: rpx(8),
     },
     banner: {
-        height: rpx(300),
+        height: rpx(320),
         borderRadius: rpx(32),
         overflow: "hidden",
     },
     sun: {
         position: "absolute",
-        right: rpx(64),
-        top: rpx(56),
+        right: rpx(56),
+        top: rpx(40),
         width: rpx(96),
         height: rpx(96),
         borderRadius: rpx(48),
-        backgroundColor: "rgba(255,246,228,0.92)",
+        backgroundColor: "rgba(255,246,228,0.9)",
     },
     hill: {
         position: "absolute",
@@ -103,8 +151,15 @@ const styles = StyleSheet.create({
         borderTopRightRadius: rpx(140),
         transform: [{ rotate: "3deg" }],
     },
-    copy: {
+    copyRow: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
         padding: rpx(30),
+    },
+    copy: {
+        flex: 1,
+        marginRight: rpx(20),
     },
     kicker: {
         flexDirection: "row",
@@ -123,9 +178,9 @@ const styles = StyleSheet.create({
     },
     title: {
         color: "#FFFFFF",
-        fontSize: rpx(46),
+        fontSize: rpx(44),
         fontWeight: "800",
-        marginTop: rpx(18),
+        marginTop: rpx(16),
         textShadowColor: "rgba(120,70,50,0.28)",
         textShadowOffset: { width: 0, height: rpx(2) },
         textShadowRadius: rpx(6),
@@ -150,5 +205,39 @@ const styles = StyleSheet.create({
         fontSize: rpx(22),
         fontWeight: "700",
         marginRight: rpx(8),
+    },
+    songPanel: {
+        width: rpx(248),
+        paddingVertical: rpx(18),
+        paddingHorizontal: rpx(18),
+        borderRadius: rpx(24),
+        backgroundColor: "rgba(255,255,255,0.2)",
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: "rgba(255,255,255,0.35)",
+        justifyContent: "center",
+    },
+    panelLoading: {
+        color: "rgba(255,255,255,0.85)",
+        fontSize: rpx(22),
+    },
+    songRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: rpx(10),
+    },
+    songIndex: {
+        color: "rgba(255,255,255,0.85)",
+        fontSize: rpx(22),
+        fontWeight: "700",
+        width: rpx(34),
+    },
+    songText: {
+        flex: 1,
+        color: "#FFFFFF",
+        fontSize: rpx(22),
+        fontWeight: "600",
+        textShadowColor: "rgba(120,70,50,0.22)",
+        textShadowOffset: { width: 0, height: rpx(1) },
+        textShadowRadius: rpx(4),
     },
 });

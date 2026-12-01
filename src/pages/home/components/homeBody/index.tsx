@@ -1,19 +1,26 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
+import PluginManager from "@/core/pluginManager";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
 
 import Banner from "./banner";
-import QuickEntries from "./quickEntries";
+import SectionHeader from "./sectionHeader";
+import { CardRail, SheetCard } from "./cardRail";
+import TopListItem from "@/components/mediaItem/topListItem";
+import { useConceptPalette } from "@/constants/conceptTokens";
 
 /**
  * 首页主体（发现页）
  *
- * 只保留 Banner + 圆形快捷入口。
- * 「继续收听」「我的歌单 / 收藏歌单」已迁到「我的」页面，首页不再重复展示。
- * 后续发现内容（推荐 / 榜单等）可在此继续叠加。
+ * 结构：Banner（内含随机歌曲推荐，点击进「每日惊喜」）→
+ * 宝藏歌单·为你推荐（横向歌单卡，右上「全部」进推荐歌单页）→
+ * 音乐排行·独属于你（榜单条目，右上「全部」进排行榜页）。
+ * 三个圆形快捷入口已删除：个性推荐/排行榜由下方板块承接，
+ * 随便听听被「每日惊喜」取代。
  */
 export default function HomeBody() {
     const breakpoint = useBreakpoint();
@@ -26,9 +33,152 @@ export default function HomeBody() {
             contentContainerStyle={styles.scrollContent}>
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
                 <Banner />
-                <QuickEntries />
+                <SheetsSection />
+                <TopListSection />
             </View>
         </ScrollView>
+    );
+}
+
+/** 板块一：宝藏歌单 · 为你推荐 */
+function SheetsSection() {
+    const palette = useConceptPalette();
+    const navigate = useNavigate();
+    const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>([]);
+    const [pluginHash, setPluginHash] = useState<string | undefined>();
+    const [noPlugin, setNoPlugin] = useState(false);
+
+    useEffect(() => {
+        let alive = true;
+        (async () => {
+            const plugins = PluginManager.getSortedPluginsWithAbility(
+                "getRecommendSheetsByTag",
+            );
+            if (!plugins.length) {
+                alive && setNoPlugin(true);
+                return;
+            }
+            try {
+                const res = await plugins[0].methods?.getRecommendSheetsByTag?.(
+                    { title: "", id: "" },
+                    1,
+                );
+                if (alive && res?.data?.length) {
+                    setPluginHash(plugins[0].hash);
+                    setSheets(res.data.slice(0, 8));
+                }
+            } catch {
+                // 插件失败则保持空态
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    return (
+        <View style={styles.section}>
+            <View style={styles.sectionHeaderWrapper}>
+                <SectionHeader
+                    title="宝藏歌单 · 为你推荐"
+                    actionText="全部 ›"
+                    onAction={() => navigate(ROUTE_PATH.RECOMMEND_SHEETS)}
+                />
+            </View>
+            {sheets.length ? (
+                <CardRail>
+                    {sheets.map(sheet => (
+                        <SheetCard
+                            key={`${sheet.platform}-${sheet.id}`}
+                            title={sheet.title ?? "未命名歌单"}
+                            cover={sheet.coverImg ?? sheet.artwork}
+                            onPress={() =>
+                                navigate(ROUTE_PATH.PLUGIN_SHEET_DETAIL, {
+                                    sheetInfo: sheet,
+                                    pluginHash,
+                                })
+                            }
+                        />
+                    ))}
+                </CardRail>
+            ) : (
+                <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                    {noPlugin
+                        ? "安装音乐源插件后，这里会展示推荐的歌单"
+                        : "正在加载推荐歌单…"}
+                </Text>
+            )}
+        </View>
+    );
+}
+
+/** 板块二：音乐排行 · 独属于你 */
+function TopListSection() {
+    const palette = useConceptPalette();
+    const navigate = useNavigate();
+    const [items, setItems] = useState<
+        { item: IMusic.IMusicSheetItemBase; hash: string }[]
+    >([]);
+    const [noPlugin, setNoPlugin] = useState(false);
+
+    useEffect(() => {
+        let alive = true;
+        (async () => {
+            const plugins =
+                PluginManager.getSortedPluginsWithAbility("getTopLists");
+            if (!plugins.length) {
+                alive && setNoPlugin(true);
+                return;
+            }
+            // 依次尝试各插件，取到榜单即止
+            for (const plugin of plugins) {
+                try {
+                    const groups = await plugin.methods?.getTopLists?.();
+                    const flat = (groups ?? []).flatMap(g => g?.data ?? []);
+                    if (alive && flat.length) {
+                        setItems(
+                            flat.slice(0, 4).map(item => ({
+                                item,
+                                hash: plugin.hash,
+                            })),
+                        );
+                        return;
+                    }
+                } catch {
+                    // 换下一个插件
+                }
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    return (
+        <View style={styles.section}>
+            <View style={styles.sectionHeaderWrapper}>
+                <SectionHeader
+                    title="音乐排行 · 独属于你"
+                    actionText="全部 ›"
+                    onAction={() => navigate(ROUTE_PATH.TOP_LIST)}
+                />
+            </View>
+            {items.length ? (
+                items.map(({ item, hash }) => (
+                    <TopListItem
+                        key={`${hash}-${item.id}`}
+                        topListItem={item}
+                        pluginHash={hash}
+                    />
+                ))
+            ) : (
+                <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                    {noPlugin
+                        ? "安装音乐源插件后，这里会展示热门排行榜"
+                        : "正在加载排行榜…"}
+                </Text>
+            )}
+        </View>
     );
 }
 
@@ -47,5 +197,16 @@ const styles = StyleSheet.create({
         // 折叠展开 / 平板上避免内容横向拉得过散
         maxWidth: rpx(1160),
         alignSelf: "center",
+    },
+    section: {
+        marginTop: rpx(36),
+    },
+    sectionHeaderWrapper: {
+        paddingHorizontal: rpx(32),
+    },
+    emptyTip: {
+        fontSize: rpx(24),
+        lineHeight: rpx(36),
+        paddingHorizontal: rpx(32),
     },
 });

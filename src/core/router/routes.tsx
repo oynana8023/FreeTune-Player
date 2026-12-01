@@ -14,6 +14,7 @@ import SearchMusicList from "@/pages/searchMusicList";
 import MusicListEditor from "@/pages/musicListEditor";
 import FileSelector from "@/pages/fileSelector";
 import RecommendSheets from "@/pages/recommendSheets";
+import SurpriseSongs from "@/pages/surpriseSongs";
 import PluginSheetDetail from "@/pages/pluginSheetDetail";
 import StarredSheets from "@/pages/starredSheets";
 import MusicTimeline from "@/pages/musicTimeline";
@@ -95,6 +96,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.RECOMMEND_SHEETS,
         component: RecommendSheets,
+    },
+    {
+        path: ROUTE_PATH.SURPRISE_SONGS,
+        component: SurpriseSongs,
     },
     {
         path: ROUTE_PATH.PLUGIN_SHEET_DETAIL,
