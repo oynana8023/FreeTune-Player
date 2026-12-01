@@ -1,27 +1,40 @@
 import StatusBar from "@/components/base/statusBar";
 import globalStyle from "@/constants/globalStyle";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import { useFoldableLayout } from "@/hooks/useOrientation";
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Background from "./components/background";
-import Bottom from "./components/bottom";
-import Content from "./components/content";
-import Lyric from "./components/content/lyric";
-import NavBar from "./components/navBar";
-import Config from "@/core/appConfig";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 
+import Background from "./components/background";
+import PlayerHeader from "./components/shell/PlayerHeader";
+import PlayerBottom from "./components/shell/PlayerBottom";
+import RoundCover from "./components/shell/RoundCover";
+import SongInfo from "./components/shell/SongInfo";
+import SideActions from "./components/shell/SideActions";
+import Lyric from "./components/content/lyric";
+import Config from "@/core/appConfig";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
+import { useCurrentMusic } from "@/core/trackPlayer";
+import TrackPlayer from "@/core/trackPlayer";
+import { showPanel } from "@/components/panels/usePanel";
+import MusicSheet, { useFavorite } from "@/core/musicSheet";
+import Toast from "@/utils/toast";
+import { useConceptPalette } from "@/constants/conceptTokens";
+
+/**
+ * 播放页（新布局 · 暖阳主题）
+ *
+ * 顶部：圆形收起 + 居中歌名歌手 + 右上角封面；
+ * 中部：大圆形封面 + 右侧竖排按钮（音效 / 点赞 / 喜欢 / 更多）；
+ * 下部：歌名 + 副标题 + 专辑胶囊；
+ * 底部：进度条 + 三圆按钮 + 循环/评论/列表。
+ * 折叠双栏时右栏直接展示歌词，无需跳页。
+ */
 export default function MusicDetail() {
-    /*
-     * 折叠形态布局：
-     *   dualPane → 双栏（左封面+控制 / 右歌词）
-     *   tabletop → 半折姿态，可用高度被压缩，退回单栏
-     *   compact  → 单栏
-     * 未集成铰链原生模块时，useFoldableLayout 自动退化为纯尺寸类判断。
-     */
     const dualPane = useFoldableLayout() === "dualPane";
+    const navigate = useNavigate();
 
     useEffect(() => {
         const needAwake = Config.getConfig("basic.musicDetailAwake");
@@ -39,21 +52,29 @@ export default function MusicDetail() {
         <>
             <Background />
             <SafeAreaView style={globalStyle.fwflex1}>
-                <StatusBar backgroundColor={"transparent"} />
-                {/*
-                 * 双栏布局：左栏 = 封面/操作区 + 播放控制，右栏 = 歌词。
-                 * 以 useDualPane 驱动（横屏 或 宽屏断点），覆盖折叠内屏展开、
-                 * 平板、分屏与阔直板；超宽屏时整体限制最大宽度并居中，避免内容被拉散。
-                 */}
+                <StatusBar backgroundColor="transparent" />
                 <View
                     style={[
                         style.bodyWrapper,
                         dualPane && style.bodyWrapperWide,
                     ]}>
                     <View style={globalStyle.flex1}>
-                        <NavBar />
-                        <Content />
-                        <Bottom />
+                        <PlayerHeader
+                            onCoverPress={() =>
+                                navigate(ROUTE_PATH.LYRIC_DETAIL)
+                            }
+                        />
+                        <View style={styles.stage}>
+                            <RoundCover
+                                onPress={() =>
+                                    !dualPane &&
+                                    navigate(ROUTE_PATH.LYRIC_DETAIL)
+                                }
+                            />
+                            <CoverSideActions />
+                        </View>
+                        <SongInfo />
+                        <PlayerBottom />
                     </View>
                     {dualPane ? (
                         <View style={globalStyle.flex1}>
@@ -66,6 +87,77 @@ export default function MusicDetail() {
     );
 }
 
+/** 封面右侧竖排按钮：音效 / 点赞 / 喜欢 / 更多 */
+function CoverSideActions() {
+    const musicItem = useCurrentMusic();
+    const isFavorite = useFavorite(musicItem);
+    const palette = useConceptPalette();
+
+    return (
+        <SideActions
+            actions={[
+                {
+                    key: "quality",
+                    icon: "strategy",
+                    label: "音质设置",
+                    onPress: () => {
+                        if (!musicItem) {
+                            return;
+                        }
+                        showPanel("MusicQuality", {
+                            musicItem,
+                            async onQualityPress(q: any) {
+                                await TrackPlayer.changeQuality(q);
+                            },
+                        });
+                    },
+                },
+                {
+                    key: "like",
+                    icon: "hand-thumb-up",
+                    label: "赞",
+                    onPress: () => Toast.success("已赞"),
+                },
+                {
+                    key: "favorite",
+                    icon: isFavorite ? "heart" : "heart-outline",
+                    label: isFavorite ? "取消喜欢" : "喜欢",
+                    color: isFavorite ? palette.accent : undefined,
+                    onPress: () => {
+                        if (!musicItem) {
+                            return;
+                        }
+                        if (isFavorite) {
+                            MusicSheet.removeMusic(
+                                MusicSheet.defaultSheet.id,
+                                musicItem,
+                            );
+                        } else {
+                            MusicSheet.addMusic(
+                                MusicSheet.defaultSheet.id,
+                                musicItem,
+                            );
+                        }
+                    },
+                },
+                {
+                    key: "more",
+                    icon: "ellipsis-vertical",
+                    label: "更多",
+                    onPress: () => {
+                        if (musicItem) {
+                            showPanel("MusicItemOptions", {
+                                musicItem,
+                                from: ROUTE_PATH.MUSIC_DETAIL,
+                            });
+                        }
+                    },
+                },
+            ]}
+        />
+    );
+}
+
 const style = StyleSheet.create({
     bodyWrapper: {
         width: "100%",
@@ -75,5 +167,15 @@ const style = StyleSheet.create({
     bodyWrapperWide: {
         maxWidth: MAX_CONTENT_WIDTH,
         alignSelf: "center",
+    },
+});
+
+const styles = StyleSheet.create({
+    stage: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: 8,
+        paddingRight: 8,
     },
 });

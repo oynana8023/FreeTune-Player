@@ -8,6 +8,11 @@ import rpx from "@/utils/rpx";
 import React from "react";
 import { InteractionManager, StyleSheet, View } from "react-native";
 
+/**
+ * 播放列表面板头部（新布局）
+ *
+ * 左：当前播放 + 副标题；右：循环 / 清空 / 收起。
+ */
 export default function Header() {
     const repeatMode = useRepeatMode();
     const playList = usePlayList();
@@ -15,34 +20,36 @@ export default function Header() {
 
     return (
         <View style={style.wrapper}>
-            <ThemeText
-                style={style.headerText}
-                fontSize="title"
-                fontWeight="bold">
-                {t("panel.playList.title")}
-                <ThemeText fontColor="textSecondary">
-                    {t("panel.playList.count", {
-                        count: playList.length,
-                    })}
+            <View style={style.titleGroup}>
+                <ThemeText
+                    style={style.headerText}
+                    fontSize="title"
+                    fontWeight="bold">
+                    {t("panel.playList.title")}
                 </ThemeText>
-            </ThemeText>
-            <IconTextButton
-                onPress={() => {
-                    InteractionManager.runAfterInteractions(async () => {
-                        await delay(20, false);
-                        TrackPlayer.toggleRepeatMode();
-                    });
-                }}
-                icon={repeatModeConst[repeatMode].icon}>
-                {t(("repeatMode." + repeatMode) as any)}
-            </IconTextButton>
-            <IconTextButton
-                icon="trash-outline"
-                onPress={() => {
-                    TrackPlayer.clearPlayList();
-                }}>
-                {t("common.clear")}
-            </IconTextButton>
+                <ThemeText
+                    style={style.subtitle}
+                    fontSize="description"
+                    fontColor="textSecondary">
+                    {`私人专属好歌 · ${playList.length} 首`}
+                </ThemeText>
+            </View>
+
+            <View style={style.actions}>
+                <IconTextButton
+                    onPress={() => {
+                        InteractionManager.runAfterInteractions(async () => {
+                            await delay(20, false);
+                            TrackPlayer.toggleRepeatMode();
+                        });
+                    }}
+                    icon={repeatModeConst[repeatMode].icon}
+                />
+                <IconTextButton
+                    icon="trash-outline"
+                    onPress={() => TrackPlayer.clearPlayList()}
+                />
+            </View>
         </View>
     );
 }
@@ -50,15 +57,23 @@ export default function Header() {
 const style = StyleSheet.create({
     wrapper: {
         width: rpx(750),
-        height: rpx(80),
-        paddingHorizontal: rpx(24),
-        marginTop: rpx(18),
-        marginBottom: rpx(12),
+        height: rpx(120),
+        paddingHorizontal: rpx(32),
+        marginTop: rpx(12),
+        marginBottom: rpx(8),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
     },
-    headerText: {
+    titleGroup: {
         flex: 1,
+    },
+    headerText: {},
+    subtitle: {
+        marginTop: rpx(6),
+    },
+    actions: {
+        flexDirection: "row",
+        alignItems: "center",
     },
 });

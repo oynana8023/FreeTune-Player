@@ -1,88 +1,72 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import StatusBar from "@/components/base/statusBar";
-import IconButton from "@/components/base/iconButton";
 import globalStyle from "@/constants/globalStyle";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
+
 import Background from "@/pages/musicDetail/components/background";
-import Bottom from "@/pages/musicDetail/components/bottom";
+import PlayerHeader from "@/pages/musicDetail/components/shell/PlayerHeader";
+import PlayerBottom from "@/pages/musicDetail/components/shell/PlayerBottom";
 import Lyric from "@/pages/musicDetail/components/content/lyric";
-import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import SideActions from "@/pages/musicDetail/components/shell/SideActions";
+import { showPanel } from "@/components/panels/usePanel";
+import TrackPlayer from "@/core/trackPlayer";
+import { useI18N } from "@/core/i18n";
 
 /**
- * 独立歌词页（暖阳主题）
+ * 独立歌词页（新布局 · 暖阳主题）
  *
- * 播放页点击唱片进入，专门看歌词：模糊封面背景 + 全屏歌词 + 底部播放控制。
- * 直接复用播放页的 Lyric / Bottom / Background / 前景色，功能与播放页完全一致，
- * 不重复造轮子；返回-gated 由 navigation.goBack 完成，点歌词也可返回。
+ * 与播放页共用顶部栏 / 底部控制条；中间是逐行高亮的歌词，
+ * 右侧竖排按钮：歌词设置 / 返回封面。点歌词区返回播放页。
  */
 export default function LyricDetail() {
     const navigation = useNavigation();
-    const fg = usePlayerForeground();
     const musicItem = useCurrentMusic();
+    const { t } = useI18N();
 
     return (
         <>
             <Background />
             <SafeAreaView style={globalStyle.fwflex1}>
                 <StatusBar backgroundColor="transparent" />
-                <View style={styles.header}>
-                    <IconButton
-                        name="arrow-left"
-                        sizeType="normal"
-                        color={fg.primary}
-                        onPress={() => navigation.goBack()}
-                    />
-                    <View style={styles.headerText}>
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.song, { color: fg.primary }]}>
-                            {musicItem?.title ?? "--"}
-                        </Text>
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.artist, { color: fg.secondary }]}>
-                            {musicItem?.artist ?? ""}
-                        </Text>
+                <PlayerHeader onCoverPress={() => navigation.goBack()} />
+                <View style={styles.stage}>
+                    <View style={styles.lyricArea}>
+                        <Lyric onTurnPageClick={() => navigation.goBack()} />
                     </View>
-                    <Text style={[styles.label, { color: fg.dim }]}>歌词</Text>
+                    <SideActions
+                        actions={[
+                            {
+                                key: "settings",
+                                icon: "cog-8-tooth",
+                                label: "歌词设置",
+                                onPress: () => showPanel("LyricSettings"),
+                            },
+                            {
+                                key: "lyric",
+                                icon: "lyric",
+                                label: "封面",
+                                onPress: () => navigation.goBack(),
+                            },
+                        ]}
+                    />
                 </View>
-                <View style={styles.lyricArea}>
-                    <Lyric onTurnPageClick={() => navigation.goBack()} />
-                </View>
-                <Bottom />
+                <PlayerBottom />
             </SafeAreaView>
         </>
     );
 }
 
 const styles = StyleSheet.create({
-    header: {
-        height: rpx(150),
+    stage: {
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: rpx(24),
-    },
-    headerText: {
-        flex: 1,
-        alignItems: "center",
-    },
-    song: {
-        fontSize: rpx(32),
-        fontWeight: "600",
-    },
-    artist: {
-        fontSize: rpx(22),
-        marginTop: rpx(4),
-    },
-    label: {
-        fontSize: rpx(22),
-        minWidth: rpx(60),
-        textAlign: "right",
+        paddingRight: rpx(24),
     },
     lyricArea: {
         flex: 1,

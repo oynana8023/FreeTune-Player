@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import Icon from "@/components/base/icon";
 import rpx from "@/utils/rpx";
 import ListItem from "@/components/base/listItem";
 import ThemeText from "@/components/base/themeText";
@@ -256,6 +257,72 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                             </ThemeText>
                         </View>
                     </View>
+                    {/* 顶部圆形快捷操作（对齐新布局）：下载 / 加歌单 / 音效 / 定时 / 倍速 */}
+                    <View style={style.quickRow}>
+                        {[
+                            {
+                                key: "download",
+                                icon: "arrow-down-tray" as IIconName,
+                                label: t("common.download"),
+                                onPress: () => {
+                                    showPanel("MusicQuality", {
+                                        musicItem,
+                                        type: "download",
+                                        async onQualityPress(quality: any) {
+                                            downloader.download(musicItem, quality);
+                                        },
+                                    });
+                                },
+                            },
+                            {
+                                key: "addSheet",
+                                icon: "folder-plus" as IIconName,
+                                label: t("musicListEditor.addToSheet"),
+                                onPress: () => showPanel("AddToMusicSheet", { musicItem }),
+                            },
+                            {
+                                key: "quality",
+                                icon: "strategy" as IIconName,
+                                label: t("panel.musicQuality.title") as string,
+                                onPress: () =>
+                                    showPanel("MusicQuality", {
+                                        musicItem,
+                                        async onQualityPress(q: any) {
+                                            await TrackPlayer.changeQuality(q);
+                                        },
+                                    }),
+                            },
+                            {
+                                key: "timing",
+                                icon: "alarm-outline" as IIconName,
+                                label: t("panel.musicItemOptions.timingClose"),
+                                onPress: () => showPanel("TimingClose"),
+                            },
+                            {
+                                key: "rate",
+                                icon: "play-circle-outline" as IIconName,
+                                label: t("panel.playRate.title") as string,
+                                onPress: () => showPanel("PlayRate"),
+                            },
+                        ].map(quick => (
+                            <Pressable
+                                key={quick.key}
+                                accessibilityRole="button"
+                                accessibilityLabel={quick.label}
+                                onPress={quick.onPress}
+                                style={style.quickItem}>
+                                <View style={style.quickIconBox}>
+                                    <Icon name={quick.icon} size={iconSizeConst.normal} />
+                                </View>
+                                <ThemeText
+                                    fontSize="description"
+                                    fontColor="textSecondary"
+                                    numberOfLines={1}>
+                                    {quick.label}
+                                </ThemeText>
+                            </Pressable>
+                        ))}
+                    </View>
                     <Divider />
                     <View style={style.wrapper}>
                         <FlatList
@@ -327,5 +394,25 @@ const style = StyleSheet.create({
     footer: {
         width: rpx(750),
         height: rpx(30),
+    },
+    quickRow: {
+        width: rpx(750),
+        flexDirection: "row",
+        justifyContent: "space-around",
+        paddingVertical: rpx(20),
+        paddingHorizontal: rpx(16),
+    },
+    quickItem: {
+        width: rpx(130),
+        alignItems: "center",
+    },
+    quickIconBox: {
+        width: rpx(96),
+        height: rpx(96),
+        borderRadius: rpx(28),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(223,123,69,0.12)",
+        marginBottom: rpx(10),
     },
 });

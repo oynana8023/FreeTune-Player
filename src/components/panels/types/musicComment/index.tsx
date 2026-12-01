@@ -44,6 +44,16 @@ export default function MusicComment(props: IMusicCommentProps) {
             : globalStyle.fwflex1;
 
     const listBody = <FlashList
+        ListHeaderComponent={comments?.length ? (
+            <View style={styles.sortHeader}>
+                <ThemeText fontSize="subTitle" fontWeight="bold">
+                    最热评论 {comments.length}
+                </ThemeText>
+                <ThemeText fontSize="description" fontColor="textSecondary">
+                    推荐 ›
+                </ThemeText>
+            </View>
+        ) : null}
         ListFooterComponent={comments?.length ? <ListFooter state={reqState} onRetry={getMusicComments} /> : null}
         ListEmptyComponent={<ListEmpty state={reqState} onRetry={getMusicComments} />}
         estimatedItemSize={100}
@@ -105,5 +115,12 @@ const styles = StyleSheet.create({
     musicItemContent: {
         flex: 1,
         gap: rpx(16),
+    },
+    sortHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingHorizontal: rpx(24),
+        paddingVertical: rpx(16),
     },
 });

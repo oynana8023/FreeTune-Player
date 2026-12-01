@@ -19,6 +19,7 @@ import ImageViewer from "./imageViewer";
 import MusicComment from "./musicComment";
 import MusicItemLyricOptions from "./musicItemLyricOptions";
 import EditMusicSheetInfo from "./editMusicSheetInfo";
+import LyricSettings from "./lyricSettings";
 
 export default {
     /** 加入歌单 */
@@ -61,4 +62,6 @@ export default {
     MusicComment,
     MusicItemLyricOptions,
     EditMusicSheetInfo,
+    /** 歌词设置（新布局 6 宫格） */
+    LyricSettings,
 };

@@ -19,11 +19,12 @@ const ITEM_WIDTH = rpx(750);
 interface IPlayListProps {
     item: IMusic.IMusicItem;
     isCurrentMusic: boolean;
+    index: number;
 }
 
 function _PlayListItem(props: IPlayListProps) {
     const colors = useColors();
-    const { item, isCurrentMusic } = props;
+    const { item, isCurrentMusic, index } = props;
 
     return (
         <Pressable
@@ -31,33 +32,45 @@ function _PlayListItem(props: IPlayListProps) {
                 TrackPlayer.play(item);
             }}
             style={style.musicItem}>
-            {isCurrentMusic && (
+            {/* 序号 / 播放中律动图标 */}
+            {isCurrentMusic ? (
                 <Icon
                     name="musical-note"
                     color={colors.textHighlight ?? colors.primary}
                     size={fontSizeConst.content}
-                    style={style.currentPlaying}
+                    style={style.indexSlot}
                 />
+            ) : (
+                <ThemeText
+                    style={[style.indexSlot, style.indexNumber]}
+                    fontColor="textSecondary"
+                    fontSize="description">
+                    {String(index + 1).padStart(2, "0")}
+                </ThemeText>
             )}
-            <ThemeText
-                style={[
-                    style.musicItemTitle,
-                    {
-                        color: isCurrentMusic
-                            ? colors.textHighlight ?? colors.primary
-                            : colors.text,
-                    },
-                ]}
-                ellipsizeMode="tail"
-                numberOfLines={1}>
-                {item.title}
-                {item.artist && (
-                    <Text style={{ fontSize: fontSizeConst.description }}>
-                        {" "}
-                        - {item.artist}
-                    </Text>
-                )}
-            </ThemeText>
+            <View style={style.songInfo}>
+                <ThemeText
+                    style={[
+                        style.musicItemTitle,
+                        {
+                            color: isCurrentMusic
+                                ? colors.textHighlight ?? colors.primary
+                                : colors.text,
+                        },
+                    ]}
+                    ellipsizeMode="tail"
+                    numberOfLines={1}>
+                    {item.title}
+                </ThemeText>
+                <ThemeText
+                    style={style.artist}
+                    fontColor="textSecondary"
+                    fontSize="description"
+                    ellipsizeMode="tail"
+                    numberOfLines={1}>
+                    {item.artist ?? "未知歌手"}
+                </ThemeText>
+            </View>
             <Tag tagName={item.platform} />
             <IconButton
                 style={{ marginLeft: rpx(14) }}
@@ -99,10 +112,11 @@ export default function Body(props: IBodyProps) {
         return undefined;
     }, []);
 
-    const renderItem = ({ item }: { item: IMusic.IMusicItem; index: number }) => {
+    const renderItem = ({ item, index }: { item: IMusic.IMusicItem; index: number }) => {
         return (
             <PlayListItem
                 item={item}
+                index={index}
                 isCurrentMusic={!!isSameMediaItem(item, currentMusicItem)}
             />
         );
@@ -137,8 +151,16 @@ const style = StyleSheet.create({
         width: rpx(750),
         flex: 1,
     },
-    currentPlaying: {
-        marginRight: rpx(6),
+    indexSlot: {
+        width: rpx(52),
+        textAlign: "center",
+    },
+    indexNumber: {
+        fontVariant: ["tabular-nums"],
+    },
+    songInfo: {
+        flex: 1,
+        marginRight: rpx(12),
     },
     musicItem: {
         width: ITEM_WIDTH,
@@ -149,5 +171,8 @@ const style = StyleSheet.create({
     },
     musicItemTitle: {
         flex: 1,
+    },
+    artist: {
+        marginTop: rpx(4),
     },
 });
