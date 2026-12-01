@@ -214,16 +214,6 @@ export default function BasicSetting() {
                     },
                 ),
                 createRadio(
-                    t("basicSettings.musicDetailDefault"),
-                    "basic.musicDetailDefault",
-                    ["album", "lyric"],
-                    musicDetailDefault ?? "album",
-                    {
-                        album: t("basicSettings.musicDetailDefault.album"),
-                        lyric: t("basicSettings.musicDetailDefault.lyric"),
-                    },
-                ),
-                createRadio(
                     t("basicSettings.musicOrderInLocalSheet"),
                     "basic.musicOrderInLocalSheet",
                     [

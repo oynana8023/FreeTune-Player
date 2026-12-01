@@ -14,6 +14,8 @@ export interface IPlayerForeground {
     accent: string;
     /** 与 primary 相反的实心按钮底色 */
     contrast: string;
+    /** 圆形图标按钮的淡色底（暖阳：淡杏 / 夜间：淡白） */
+    glassBg: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export default function usePlayerForeground(): IPlayerForeground {
             dim: dark ? "rgba(246,228,212,0.42)" : "rgba(90,58,46,0.38)",
             accent: palette.accent,
             contrast: dark ? "#2A1A12" : "#FFFFFF",
+            glassBg: dark ? "rgba(246,228,212,0.1)" : "rgba(223,123,69,0.12)",
         };
     }, [dark, palette]);
 }

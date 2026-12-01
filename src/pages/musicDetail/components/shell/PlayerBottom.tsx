@@ -14,7 +14,6 @@ import Toast from "@/utils/toast";
 import SeekBar from "../bottom/seekBar";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
-import { useConceptPalette } from "@/constants/conceptTokens";
 
 /**
  * 播放器共享底部（新布局）
@@ -24,7 +23,6 @@ import { useConceptPalette } from "@/constants/conceptTokens";
  */
 export default function PlayerBottom() {
     const fg = usePlayerForeground();
-    const palette = useConceptPalette();
     const repeatMode = useRepeatMode();
     const musicState = useMusicState();
     const musicItem = useCurrentMusic();
@@ -88,7 +86,7 @@ export default function PlayerBottom() {
                     style={({ pressed }) => [
                         styles.mainBtn,
                         {
-                            backgroundColor: palette.iconButtonBg,
+                            backgroundColor: fg.glassBg,
                             opacity: pressed ? 0.7 : 1,
                         },
                     ]}>
@@ -175,11 +173,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         marginHorizontal: rpx(40),
-        shadowColor: "rgba(0,0,0,0.1)",
-        shadowOffset: { width: 0, height: rpx(6) },
-        shadowOpacity: 1,
-        shadowRadius: rpx(16),
-        elevation: 4,
     },
     bottomRow: {
         width: "100%",

@@ -30,6 +30,8 @@ interface IAppBarProps {
     titleTextOpacity?: number;
     withStatusBar?: boolean;
     color?: string;
+    /** 顶栏背景色（可选）。暖阳页面传 "transparent" 让渐变透上来；不传则用主题 appBar 色 */
+    backgroundColor?: string;
     actions?: Array<{
         icon: IIconName;
         onPress?: () => void;
@@ -61,6 +63,7 @@ export default function AppBar(props: IAppBarProps) {
         titleTextOpacity = 1,
         withStatusBar,
         color: _color,
+        backgroundColor,
         actions = [],
         menu = [],
         menuWithStatusBar = true,
@@ -74,7 +77,7 @@ export default function AppBar(props: IAppBarProps) {
     const colors = useColors();
     const navigation = useNavigation();
 
-    const bgColor = color(colors.appBar ?? colors.primary).toString();
+    const bgColor = backgroundColor ?? color(colors.appBar ?? colors.primary).toString();
     const contentColor = _color ?? colors.appBarText;
 
     const [showMenu, setShowMenu] = useState(false);

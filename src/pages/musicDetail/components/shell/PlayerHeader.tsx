@@ -5,7 +5,6 @@ import { useNavigation } from "@react-navigation/native";
 import FastImage from "@/components/base/fastImage";
 import Icon from "@/components/base/icon";
 import { ImgAsset } from "@/constants/assetsConst";
-import { useConceptPalette } from "@/constants/conceptTokens";
 import { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
@@ -27,7 +26,6 @@ export default function PlayerHeader(props: IProps) {
     const navigation = useNavigation();
     const musicItem = useCurrentMusic();
     const fg = usePlayerForeground();
-    const palette = useConceptPalette();
     const musicState = useMusicState();
 
     const artwork =
@@ -43,7 +41,7 @@ export default function PlayerHeader(props: IProps) {
                 style={({ pressed }) => [
                     styles.roundBtn,
                     {
-                        backgroundColor: palette.iconButtonBg,
+                        backgroundColor: fg.glassBg,
                         opacity: pressed ? 0.6 : 1,
                     },
                 ]}>
@@ -104,11 +102,6 @@ const styles = StyleSheet.create({
         borderRadius: rpx(44),
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: "rgba(0,0,0,0.08)",
-        shadowOffset: { width: 0, height: rpx(4) },
-        shadowOpacity: 1,
-        shadowRadius: rpx(10),
-        elevation: 3,
     },
     // arrow-long-left 指向左，旋转 -90° 变成向下的收起箭头
     chevronWrap: {
@@ -134,11 +127,6 @@ const styles = StyleSheet.create({
         height: rpx(88),
         borderRadius: rpx(16),
         overflow: "hidden",
-        shadowColor: "rgba(0,0,0,0.12)",
-        shadowOffset: { width: 0, height: rpx(4) },
-        shadowOpacity: 1,
-        shadowRadius: rpx(10),
-        elevation: 3,
     },
     cover: {
         width: "100%",

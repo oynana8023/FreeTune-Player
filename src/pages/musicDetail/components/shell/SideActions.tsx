@@ -2,9 +2,8 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import Icon, { IIconName } from "@/components/base/icon";
-import { useConceptPalette } from "@/constants/conceptTokens";
-import rpx from "@/utils/rpx";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
+import rpx from "@/utils/rpx";
 
 export interface ISideAction {
     key: string;
@@ -15,14 +14,14 @@ export interface ISideAction {
 }
 
 /**
- * 播放器右侧竖排圆形按钮组
+ * 播放器右侧竖排图标按钮组（暖阳风格）
  *
- * 效果图里按钮悬浮在封面右侧，玻璃圆盘 + 主题色图标。
- * 播放页传 4 个（音效/点赞/喜欢/更多），歌词页传 2 个（设置/歌词）。
+ * 不用照抄效果图的玻璃拟态白圆盘 + 重阴影——那和本项目「奶油白 + 杏橙」
+ * 的暖阳语言冲突。这里用淡杏色圆底 + 暖色图标，与底部控制按钮同一套视觉。
+ * 播放页 / 歌词页共用，只传真实存在的功能。
  */
 export default function SideActions({ actions }: { actions: ISideAction[] }) {
     const fg = usePlayerForeground();
-    const palette = useConceptPalette();
 
     return (
         <View style={styles.group}>
@@ -35,13 +34,13 @@ export default function SideActions({ actions }: { actions: ISideAction[] }) {
                     style={({ pressed }) => [
                         styles.btn,
                         {
-                            backgroundColor: palette.iconButtonBg,
+                            backgroundColor: fg.glassBg,
                             opacity: pressed ? 0.6 : 1,
                         },
                     ]}>
                     <Icon
                         name={action.icon}
-                        size={rpx(40)}
+                        size={rpx(38)}
                         color={action.color ?? fg.primary}
                     />
                 </Pressable>
@@ -56,16 +55,11 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     btn: {
-        width: rpx(92),
-        height: rpx(92),
-        borderRadius: rpx(46),
+        width: rpx(76),
+        height: rpx(76),
+        borderRadius: rpx(38),
         alignItems: "center",
         justifyContent: "center",
-        marginBottom: rpx(24),
-        shadowColor: "rgba(0,0,0,0.08)",
-        shadowOffset: { width: 0, height: rpx(4) },
-        shadowOpacity: 1,
-        shadowRadius: rpx(12),
-        elevation: 3,
+        marginBottom: rpx(18),
     },
 });

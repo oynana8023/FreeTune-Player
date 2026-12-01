@@ -17,18 +17,16 @@ import Lyric from "./components/content/lyric";
 import Config from "@/core/appConfig";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import { useCurrentMusic } from "@/core/trackPlayer";
-import TrackPlayer from "@/core/trackPlayer";
 import { showPanel } from "@/components/panels/usePanel";
 import MusicSheet, { useFavorite } from "@/core/musicSheet";
-import Toast from "@/utils/toast";
 import { useConceptPalette } from "@/constants/conceptTokens";
 
 /**
- * 播放页（新布局 · 暖阳主题）
+ * 播放页（暖阳主题）
  *
  * 顶部：圆形收起 + 居中歌名歌手 + 右上角封面；
- * 中部：大圆形封面 + 右侧竖排按钮（音效 / 点赞 / 喜欢 / 更多）；
- * 下部：歌名 + 副标题 + 专辑胶囊；
+ * 中部：会旋转的黑胶唱片 + 右侧竖排按钮（喜欢 / 设置 / 更多，均为真实功能）；
+ * 下部：歌名 + 副标题；
  * 底部：进度条 + 三圆按钮 + 循环/评论/列表。
  * 折叠双栏时右栏直接展示歌词，无需跳页。
  */
@@ -87,37 +85,16 @@ export default function MusicDetail() {
     );
 }
 
-/** 封面右侧竖排按钮：音效 / 点赞 / 喜欢 / 更多 */
+/** 唱片右侧竖排按钮：喜欢 / 设置（设置页里含音质等）/ 更多，均为真实功能 */
 function CoverSideActions() {
     const musicItem = useCurrentMusic();
     const isFavorite = useFavorite(musicItem);
     const palette = useConceptPalette();
+    const navigate = useNavigate();
 
     return (
         <SideActions
             actions={[
-                {
-                    key: "quality",
-                    icon: "strategy",
-                    label: "音质设置",
-                    onPress: () => {
-                        if (!musicItem) {
-                            return;
-                        }
-                        showPanel("MusicQuality", {
-                            musicItem,
-                            async onQualityPress(q: any) {
-                                await TrackPlayer.changeQuality(q);
-                            },
-                        });
-                    },
-                },
-                {
-                    key: "like",
-                    icon: "hand-thumb-up",
-                    label: "赞",
-                    onPress: () => Toast.success("已赞"),
-                },
                 {
                     key: "favorite",
                     icon: isFavorite ? "heart" : "heart-outline",
@@ -139,6 +116,13 @@ function CoverSideActions() {
                             );
                         }
                     },
+                },
+                {
+                    key: "setting",
+                    icon: "cog-8-tooth",
+                    label: "设置",
+                    onPress: () =>
+                        navigate(ROUTE_PATH.SETTING, { type: "basic" }),
                 },
                 {
                     key: "more",
