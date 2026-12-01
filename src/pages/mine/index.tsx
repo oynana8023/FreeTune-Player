@@ -5,6 +5,8 @@ import ConceptIconButton from "@/components/base/conceptIconButton";
 import Icon, { IIconName } from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { localMusicSheetId, musicHistorySheetId } from "@/constants/commonConst";
+import LocalMusicSheet from "@/core/localMusicSheet";
+import { useMusicHistory } from "@/core/musicHistory";
 import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
@@ -27,10 +29,12 @@ export default function Mine() {
     const sheets = useSheetsBase();
     const starredSheets = useStarredSheets();
     const stats = usePlayStats();
+    /** 本地音乐是独立模块维护的列表，不在 useSheetsBase 里 */
+    const localMusicList = LocalMusicSheet.useMusicList();
+    /** 最近播放走 musicHistory 的 atom，同样不是普通歌单 */
+    const musicHistory = useMusicHistory();
 
     const favoriteSheet = sheets.find(it => it.id === MusicSheet.defaultSheet.id);
-    const localSheet = sheets.find(it => it.id === localMusicSheetId);
-    const historySheet = sheets.find(it => it.id === musicHistorySheetId);
     const mySheets = sheets.filter(
         it =>
             it.id !== MusicSheet.defaultSheet.id &&
@@ -136,7 +140,7 @@ export default function Mine() {
                             styles.profileSub,
                             { color: palette.textSecondary },
                         ]}>
-                        {`本地 ${localSheet?.worksNum ?? 0} 首 · 收藏歌单 ${
+                        {`本地 ${localMusicList.length} 首 · 收藏歌单 ${
                             starredSheets.length
                         } 个`}
                     </Text>
@@ -167,14 +171,14 @@ export default function Mine() {
                 {renderEntry(
                     "folder-music-outline",
                     "本地音乐",
-                    localSheet?.worksNum ?? 0,
+                    localMusicList.length,
                     () => navigate(ROUTE_PATH.LOCAL),
                 )}
                 {renderEntry(
                     "clock-outline",
                     "最近播放",
-                    historySheet?.worksNum ?? 0,
-                    () => openSheet(historySheet?.id),
+                    musicHistory.length,
+                    () => navigate(ROUTE_PATH.HISTORY),
                 )}
             </View>
 
