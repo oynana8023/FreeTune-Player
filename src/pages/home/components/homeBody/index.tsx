@@ -356,42 +356,49 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
                         done = true;
-                        const boards = flat.slice(0, 8);
-                        // 先用榜单自身封面秒出，再受控并发补齐缺失/默认封面
+                        const boards = flat.slice(0, 6);
+                        // 先用榜单自身封面秒出，前台就此结束——绝不 await 封面解析
                         const basic: TopListEntry[] = boards.map(item => ({
                             item,
                             hash: plugin.hash,
                             cover: item.coverImg ?? item.artwork,
                         }));
                         setItems(basic);
+                        writeDiscoverCache(cacheKey, basic);
+                        // 立即结束本板块转圈；封面解析完全放到后台静默进行。
+                        // 这是防"刷新卡住"的关键：前台只等一次 getTopLists，
+                        // 每个榜单详情/封面请求都可能在真机上耗时数秒，若串行 await
+                        // 会长时间占住刷新流程，表现为整个页面卡住。
+                        finish();
 
-                        const resolved: TopListEntry[] =
-                            await mapWithConcurrency(
-                                basic,
-                                2,
-                                async entry => ({
-                                    ...entry,
-                                    cover: await withTimeout(
-                                        resolveTopListCover(
-                                            plugin,
-                                            entry.item,
-                                        ),
-                                        REQ_TIMEOUT,
-                                        entry.cover,
-                                    ),
-                                }),
-                            );
-                        if (alive) {
-                            setItems(resolved);
-                            writeDiscoverCache(cacheKey, resolved);
-                        }
+                        // 后台补齐缺失/默认封面，完成后单独落地并通知页面
+                        mapWithConcurrency(
+                            basic,
+                            3,
+                            async entry => ({
+                                ...entry,
+                                cover: await withTimeout(
+                                    resolveTopListCover(plugin, entry.item),
+                                    Math.min(REQ_TIMEOUT, 3000),
+                                    entry.cover,
+                                ),
+                            }),
+                        )
+                            .then(resolved => {
+                                if (alive) {
+                                    setItems(resolved);
+                                    writeDiscoverCache(cacheKey, resolved);
+                                }
+                            })
+                            .catch(() => {});
                         break;
                     }
                 } catch {
                     // 换下一个插件
                 }
             }
-            finish();
+            // 成功分支已提前 finish；这里只兜底所有插件都失败的情况
+            if (!done) finish();
         })();
         return () => {
             alive = false;

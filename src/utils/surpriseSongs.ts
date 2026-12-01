@@ -135,13 +135,28 @@ export async function fetchSurpriseSongs(
     );
 }
 
-/** 后台静默刷新：不阻塞调用方，跑完后落地缓存并通知页面 */
+/**
+ * 后台静默刷新：不阻塞调用方，跑完后落地缓存并通知页面。
+ *
+ * 防重入：下拉刷新、Banner 挂载、dataVersion 变化都可能同时触发刷新，
+ * 若不拦截，多次 fetchFromNetwork 叠加会发起成倍的请求（每个插件×多个榜单详情），
+ * 既拖慢网络又让 JS 线程被陆续返回的回调和 setState 反复打断 —— 表现为"刷新卡顿"。
+ * 同一时刻只允许一个后台刷新在飞，后续调用直接忽略。
+ */
+let backgroundRefreshing = false;
 function refreshInBackground(key: string, count: number) {
+    if (backgroundRefreshing) {
+        return;
+    }
+    backgroundRefreshing = true;
     fetchFromNetwork(count)
         .then(list => {
             if (list.length) writeDiscoverCache(key, list);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+            backgroundRefreshing = false;
+        });
 }
 
 /**

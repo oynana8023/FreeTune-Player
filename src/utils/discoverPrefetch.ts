@@ -86,9 +86,22 @@ export function prefetchDiscoverData(): void {
     );
 }
 
-/** 写磁盘缓存 + 同步内存快照 + 通知页面刷新（前台无感，后台落地） */
+/**
+ * 写磁盘缓存 + 同步内存快照 + 通知页面刷新（前台无感，后台落地）。
+ *
+ * 去重优化：短时间内同一 key 的重复写入只 bump 一次版本。
+ * 多个后台请求陆续落地时，若每次都 bumpVersion，会让三个板块 + Banner
+ * 反复重渲染 —— 这是下拉刷新"卡顿"的重要来源。合并到一次通知即可。
+ */
+const lastBumpAt = new Map<string, number>();
+const BUMP_THROTTLE = 800;
 export function writeDiscoverCache<T>(key: string, data: T): void {
     writeCache(key, data);
     setMemoryCache(key, data);
-    bumpVersion();
+    const now = Date.now();
+    const last = lastBumpAt.get(key) ?? 0;
+    if (now - last >= BUMP_THROTTLE) {
+        lastBumpAt.set(key, now);
+        bumpVersion();
+    }
 }

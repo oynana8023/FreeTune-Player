@@ -17,7 +17,7 @@ import { readAsStringAsync } from "expo-file-system";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
-import { copyFile, readDir, readFile, unlink, writeFile } from "react-native-fs";
+import RNFS, { readDir, readFile, unlink, writeFile } from "react-native-fs";
 import { showToast } from "@/components/base/toast";
 import { devLog, errorLog, trace } from "../../utils/log";
 import pluginMeta from "./meta";
@@ -245,7 +245,25 @@ class PluginManager implements IPluginManager, IInjectable {
                     } catch {}
                 }
                 const _pluginPath = `${pathConst.pluginPath}${fn}.js`;
-                await copyFile(pluginPath, _pluginPath);
+                // 修复：不能混用两套文件系统 API。pluginPath 来自 Expo DocumentPicker，
+                // 形如 content:// 或 file:// URI，react-native-fs 的 copyFile 无法识别，
+                // 会静默失败/抛错导致插件看似"安装成功"却没有真正落地。
+                // 这里直接用已经读到的 funcCode 写入目标路径，彻底绕开 URI 兼容问题。
+                try {
+                    await writeFile(_pluginPath, funcCode, "utf8");
+                } catch (e: any) {
+                    // 目录可能不存在，先创建再写
+                    try {
+                        await RNFS.mkdir(pathConst.pluginPath);
+                        await writeFile(_pluginPath, funcCode, "utf8");
+                    } catch (e2: any) {
+                        return {
+                            success: false,
+                            message: `插件写入失败：${e2?.message ?? e2}`,
+                            pluginName: plugin.name,
+                        };
+                    }
+                }
                 plugin.path = _pluginPath;
                 allPlugins = allPlugins.concat(plugin);
                 this.setPlugins(allPlugins);
@@ -258,7 +276,11 @@ class PluginManager implements IPluginManager, IInjectable {
             }
             return {
                 success: false,
-                message: "插件无法解析",
+                message:
+                    plugin.errorReason === PluginErrorReason.VersionNotMatch
+                        ? "插件版本与当前 App 不兼容"
+                        : "插件无法解析（语法错误或缺少必需字段）",
+                pluginName: plugin.name,
             };
         }
         return {

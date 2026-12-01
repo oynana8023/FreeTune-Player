@@ -81,19 +81,33 @@ export default function PluginList() {
             }
             setLoading(true);
 
-            await Promise.all(
+            const installResults = await Promise.all(
                 results.assets.map(async it => {
-                    await PluginManager.installPluginFromLocalFile(it.uri, {
-                        notCheckVersion: Config.getConfig(
-                            "basic.notCheckPluginVersion",
-                        ),
-                        useExpoFs: true,
-                    });
+                    try {
+                        return await PluginManager.installPluginFromLocalFile(it.uri, {
+                            notCheckVersion: Config.getConfig(
+                                "basic.notCheckPluginVersion",
+                            ),
+                            useExpoFs: true,
+                        });
+                    } catch (e: any) {
+                        return {
+                            success: false,
+                            message: e?.message ?? "未知错误",
+                        } as IInstallPluginResult;
+                    }
                 }),
             );
-            // 初步过滤
-
-            Toast.success(t("toast.installPluginSuccess"));
+            // 检查真实安装结果，不能无条件提示"成功"——否则插件实际失败用户却被误导
+            const failed = installResults.filter(r => !r.success);
+            if (failed.length) {
+                const reasons = failed
+                    .map(r => `${r.pluginName ?? "插件"}：${r.message ?? "失败"}`)
+                    .join("\n");
+                Toast.warn(`插件安装失败：\n${reasons}`, { type: "warn" });
+            } else {
+                Toast.success(t("toast.installPluginSuccess"));
+            }
         } catch (e: any) {
             trace("插件安装失败", e?.message);
             Toast.warn(t("toast.installPluginFail", {
