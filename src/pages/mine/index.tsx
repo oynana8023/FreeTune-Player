@@ -6,27 +6,22 @@ import Icon, { IIconName } from "@/components/base/icon";
 import IconButton from "@/components/base/iconButton";
 import { showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { useMusicHistory } from "@/core/musicHistory";
 import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
-import TrackPlayer from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
 
 import {
     CardRail,
-    MusicCard,
     SheetCard,
 } from "@/pages/home/components/homeBody/cardRail";
 
 /**
  * 「我的」页面（概念版结构 · 2026-12 重构）
  *
- * 顺序：音乐时光机（置顶，只展示统计）→ 继续收听 → 我的歌单 / 收藏歌单。
- * 与原型的差别：不登录，所以没有头像与用户名；「最近收听」与「继续收听」
- * 功能重复，合并到继续收听，点“全部”进入历史记录页。
- *
- * 首页的横滑歌单卡、新建/导入入口、歌单列表都迁到这里，首页留给发现内容。
+ * 顺序：音乐时光机（置顶，只展示统计）→ 喜欢/最近/本地 三入口 →
+ * 我的歌单 / 收藏歌单。不登录，所以没有头像与用户名；
+ * 「最近」入口即历史记录，与时光机统计分工：一个看列表，一个看统计。
  */
 export default function Mine() {
     const palette = useConceptPalette();
@@ -35,7 +30,6 @@ export default function Mine() {
     const sheets = useSheetsBase();
     const starredSheets = useStarredSheets();
     const stats = usePlayStats();
-    const history = useMusicHistory();
 
     const favoriteSheet = sheets.find(it => it.id === MusicSheet.defaultSheet.id);
     /**
@@ -43,7 +37,6 @@ export default function Mine() {
      * 不能用 !it.platform 过滤——那样会把自建歌单全排除。
      */
     const mySheets = sheets.filter(it => it.id !== MusicSheet.defaultSheet.id);
-    const recentList = history.slice(0, 8);
 
     // 顶部三个快捷入口，点击都落到真实功能页
     const quickEntries: {
@@ -304,65 +297,42 @@ export default function Mine() {
                 ))}
             </View>
 
-            {/* 继续收听：点单曲直接播放，点“全部”进入历史记录 */}
-            <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                    <Text
-                        onPress={() => navigate(ROUTE_PATH.HISTORY)}
-                        style={[styles.sectionTitle, { color: palette.text }]}>
-                        继续收听
-                    </Text>
-                    <Text
-                        onPress={() => navigate(ROUTE_PATH.HISTORY)}
-                        style={[
-                            styles.sectionMore,
-                            { color: palette.textTertiary },
-                        ]}>
-                        {recentList.length ? "全部 ›" : ""}
-                    </Text>
-                </View>
-                {recentList.length ? (
-                    <CardRail>
-                        {recentList.map((musicItem, index) => (
-                            <MusicCard
-                                key={`${musicItem.platform}-${musicItem.id}-${index}`}
-                                musicItem={musicItem}
-                                onPress={() =>
-                                    TrackPlayer.playWithReplacePlayList(
-                                        musicItem,
-                                        history,
-                                    )
-                                }
-                            />
-                        ))}
-                    </CardRail>
-                ) : (
-                    <Text
-                        style={[
-                            styles.emptyTip,
-                            { color: palette.textTertiary },
-                        ]}>
-                        还没有播放记录，听几首歌这里就会出现
-                    </Text>
-                )}
-            </View>
-
             {/* 我的歌单：我喜欢 + 自建歌单；收藏歌单作为并列入口 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sheetTabs}>
-                        <Text
-                            style={[styles.sectionTitle, { color: palette.text }]}>
-                            {`我的歌单 ${sheets.length}`}
-                        </Text>
+                        <View
+                            style={[
+                                styles.sheetTab,
+                                {
+                                    backgroundColor: palette.surfaceGlass,
+                                    borderColor: palette.divider,
+                                },
+                            ]}>
+                            <Text
+                                style={[
+                                    styles.sheetTabText,
+                                    { color: palette.text },
+                                ]}>
+                                我的歌单
+                            </Text>
+                        </View>
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel="收藏歌单"
-                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}>
+                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}
+                            style={({ pressed }) => [
+                                styles.sheetTab,
+                                {
+                                    backgroundColor: palette.surfaceGlass,
+                                    borderColor: palette.divider,
+                                    opacity: pressed ? 0.7 : 1,
+                                },
+                            ]}>
                             <Text
                                 style={[
-                                    styles.sheetTabLink,
-                                    { color: palette.accent },
+                                    styles.sheetTabText,
+                                    { color: palette.text },
                                 ]}>
                                 收藏歌单
                             </Text>
@@ -581,17 +551,21 @@ const styles = StyleSheet.create({
         fontSize: rpx(34),
         fontWeight: "700",
     },
-    sectionMore: {
-        fontSize: rpx(24),
-    },
     sheetTabs: {
         flexDirection: "row",
-        alignItems: "baseline",
+        alignItems: "center",
     },
-    sheetTabLink: {
+    // 「我的歌单 / 收藏歌单」统一标签样式
+    sheetTab: {
+        paddingHorizontal: rpx(20),
+        paddingVertical: rpx(12),
+        borderRadius: rpx(18),
+        borderWidth: StyleSheet.hairlineWidth,
+        marginRight: rpx(16),
+    },
+    sheetTabText: {
         fontSize: rpx(26),
         fontWeight: "600",
-        marginLeft: rpx(24),
     },
     sheetActions: {
         flexDirection: "row",
