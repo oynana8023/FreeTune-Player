@@ -58,7 +58,8 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
         outputRange: ["0deg", "360deg"],
     });
 
-    const labelSize = size * 0.56;
+    // 暖阳主题：中心封面占比更大（预览图二的「唱片中心是封面」观感）
+    const labelSize = size * 0.64;
 
     return (
         <View style={{ width: size, height: size }}>
@@ -69,14 +70,15 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
                     { transform: [{ rotate }] },
                 ]}>
                 <LinearGradient
-                    colors={["#33383F", "#15171A", "#22262B"]}
+                    // 暖棕黑胶：深棕盘面 + 暖光，比冷灰更贴暖阳主题
+                    colors={["#4A3529", "#241A14", "#3A2A21"]}
                     style={[
                         styles.discFill,
                         { borderRadius: size / 2 },
                     ]}
                 />
                 {/* 唱片纹路 */}
-                {[0.92, 0.8, 0.68].map(ratio => (
+                {[0.94, 0.86, 0.78].map(ratio => (
                     <View
                         key={ratio}
                         style={[
@@ -119,9 +121,9 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
                 <LinearGradient
                     pointerEvents="none"
                     colors={[
-                        "rgba(255,255,255,0.18)",
-                        "rgba(255,255,255,0)",
-                        "rgba(255,255,255,0.06)",
+                        "rgba(255,235,210,0.22)",
+                        "rgba(255,235,210,0)",
+                        "rgba(255,220,190,0.08)",
                     ]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
@@ -167,13 +169,13 @@ const styles = StyleSheet.create({
     groove: {
         position: "absolute",
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.07)",
+        borderColor: "rgba(255,233,210,0.10)",
     },
     label: {
         alignItems: "center",
         justifyContent: "center",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.16)",
+        borderWidth: rpx(3),
+        borderColor: "rgba(251,230,205,0.55)",
         overflow: "hidden",
     },
     hole: {
@@ -181,9 +183,9 @@ const styles = StyleSheet.create({
         width: rpx(14),
         height: rpx(14),
         borderRadius: rpx(7),
-        backgroundColor: "#0B0C0E",
+        backgroundColor: "#2A1A12",
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.18)",
+        borderColor: "rgba(255,233,210,0.4)",
     },
     gloss: {
         ...StyleSheet.absoluteFillObject,
@@ -201,12 +203,12 @@ const styles = StyleSheet.create({
         height: rpx(40),
         borderRadius: rpx(20),
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.35)",
+        borderColor: "rgba(255,233,210,0.45)",
     },
     arm: {
         width: ARM_WIDTH,
         flex: 1,
-        backgroundColor: "rgba(255,255,255,0.6)",
+        backgroundColor: "rgba(255,233,210,0.72)",
         borderRadius: ARM_WIDTH / 2,
         marginRight: rpx(16),
         marginTop: -rpx(4),
@@ -214,7 +216,7 @@ const styles = StyleSheet.create({
     armHead: {
         width: rpx(26),
         height: rpx(44),
-        backgroundColor: "rgba(255,255,255,0.8)",
+        backgroundColor: "rgba(255,240,220,0.9)",
         borderRadius: rpx(8),
         marginRight: rpx(4),
         marginTop: -rpx(44),

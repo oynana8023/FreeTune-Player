@@ -13,11 +13,12 @@ import Vinyl from "./vinyl";
 import { showPanel } from "@/components/panels/usePanel.ts";
 
 interface IProps {
-    onTurnPageClick?: () => void;
+    /** 点唱片：单栏跳独立歌词页，双栏由上层决定是否切换 */
+    onDiscPress?: () => void;
 }
 
 export default function AlbumCover(props: IProps) {
-    const { onTurnPageClick } = props;
+    const { onDiscPress } = props;
 
     const musicItem = useCurrentMusic();
     const musicState = useMusicState();
@@ -54,7 +55,7 @@ export default function AlbumCover(props: IProps) {
 
     const tap = Gesture.Tap()
         .onStart(() => {
-            onTurnPageClick?.();
+            onDiscPress?.();
         })
         .runOnJS(true);
 

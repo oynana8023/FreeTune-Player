@@ -12,6 +12,8 @@ export const ROUTE_PATH = {
     HOME: "home",
     /** 音乐播放页 */
     MUSIC_DETAIL: "music-detail",
+    /** 独立歌词页（从播放页点唱片进入） */
+    LYRIC_DETAIL: "lyric-detail",
     /** 搜索页 */
     SEARCH_PAGE: "search-page",
     /** 本地歌单页 */
@@ -56,6 +58,7 @@ type RouterParamsBase = Record<RoutePaths, any>;
 interface RouterParams extends RouterParamsBase {
     home: undefined;
     "music-detail": undefined;
+    "lyric-detail": undefined;
     "search-page": undefined;
     "local-sheet-detail": {
         id: string;

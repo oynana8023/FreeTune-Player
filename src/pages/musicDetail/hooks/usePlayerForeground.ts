@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTheme } from "@react-navigation/native";
 
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 
 export interface IPlayerForeground {
     /** 主文字 / 主图标 */
@@ -17,35 +17,27 @@ export interface IPlayerForeground {
 }
 
 /**
- * 播放页前景色
+ * 播放页前景色（暖阳主题）
  *
- * 背景从「黑底模糊」改成「浅色封面模糊 + 白纱」之后，原来写死的
- * `color="white"` 在亮色模式下就是白底白字，直接看不见。
- *
- * 这里统一给出前景色：暗色仍用白色，亮色用近黑的深灰，
- * 播放页所有图标、歌词、进度条都从这里取值，避免再次出现单点写死。
+ * 背景是「封面模糊 + 暖色白纱」的通透感，写死白色会在亮色模式下变成白底白字。
+ * 这里统一从暖阳 token 取前景色：
+ * - 亮色：暖棕 Primary #5A3A2E
+ * - 暗色：暖白 #F6E4D4
+ * 强调色取暖阳橙，contrast 取相反实心底色。播放页所有图标、歌词、进度条
+ * 都从这里取值，避免单点写死。
  */
 export default function usePlayerForeground(): IPlayerForeground {
     const { dark } = useTheme();
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return useMemo(() => {
-        if (dark) {
-            return {
-                primary: "#FFFFFF",
-                secondary: "rgba(255,255,255,0.72)",
-                dim: "rgba(255,255,255,0.42)",
-                accent: colors.primary,
-                contrast: "#12161A",
-            };
-        }
-
+        const fg = palette.playerForeground;
         return {
-            primary: "#14171A",
-            secondary: "rgba(20,23,26,0.66)",
-            dim: "rgba(20,23,26,0.38)",
-            accent: colors.primary,
-            contrast: "#FFFFFF",
+            primary: fg,
+            secondary: dark ? "rgba(246,228,212,0.72)" : "rgba(90,58,46,0.68)",
+            dim: dark ? "rgba(246,228,212,0.42)" : "rgba(90,58,46,0.38)",
+            accent: palette.accent,
+            contrast: dark ? "#2A1A12" : "#FFFFFF",
         };
-    }, [dark, colors]);
+    }, [dark, palette]);
 }

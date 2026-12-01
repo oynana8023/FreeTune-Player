@@ -1,21 +1,24 @@
 import Theme from "@/core/theme";
 
 /**
- * 概念版设计系统（FreeTune Community）
+ * 暖阳设计系统（FreeTune Community）
  *
- * 原型：酷狗音乐概念版。视觉基调 = 冷调浅蓝渐变 + 大留白 + 圆角卡片 + 轻阴影，
+ * 视觉基调 = 奶油白底 + 杏橙主色 + 暖棕文字 + 大留白 + 圆角卡片 + 轻阴影。
+ * 取自本项目「暖阳」主题设计稿（奶油白 #FBF6EF / 杏橙 #DF7B45 / 暖棕 #3B2E25）。
  * 与上游 MusicFree 的「主色铺满 + 直角列表」是两套语言，因此单独沉淀一套 token，
  * 而不是在旧主题上打补丁。
  *
  * 说明：
  * - 这里只放「颜色」，不放 rpx 尺寸。rpx 是动态值，模块级常量会在折叠/旋转后过期，
  *   尺寸一律在组件内实时调用 rpx()。
- * - 所有页面统一从这里取色，后续换肤/暗色只需改这一处。
+ * - 所有页面统一从这里取色，换肤/暗色只需改这一处。
  */
 
 export interface IConceptPalette {
     /** 页面顶部渐变（上→中→下） */
     gradient: [string, string, string];
+    /** 首页顶部 Banner 渐变（黄昏天空：远天→霞光→暖光→奶白） */
+    banner: [string, string, string, string];
     /** 纯色卡片 */
     surface: string;
     /** 玻璃卡片（半透明白） */
@@ -30,6 +33,8 @@ export interface IConceptPalette {
     textTertiary: string;
     /** 强调色（选中态、关键数字） */
     accent: string;
+    /** 强调色深一档（按下、渐变终点） */
+    accentDeep: string;
     /** 强调色浅底 */
     accentSoft: string;
     /** 强调色上的文字 */
@@ -44,44 +49,56 @@ export interface IConceptPalette {
     tabBarBg: string;
     /** 渐变按钮（主 CTA） */
     accentGradient: [string, string];
+    /** 播放页前景色（叠在模糊封面上，亮色用深棕、暗色用暖白） */
+    playerForeground: string;
+    /** 播放页顶部蒙层（从半透明底色过渡到页面底色） */
+    veilTop: string;
 }
 
-/** 亮色：概念版主基调 */
+/** 亮色：暖阳主基调 */
 export const conceptLight: IConceptPalette = {
-    gradient: ["#D8EEFA", "#EDF7FD", "#FFFFFF"],
+    gradient: ["#FBE3C6", "#FDF2E3", "#FBF6EF"],
+    banner: ["#7FB4C7", "#EFA989", "#F6C9A0", "#FBE3C6"],
     surface: "#FFFFFF",
-    surfaceGlass: "rgba(255,255,255,0.72)",
-    surfaceMuted: "#F2F7FA",
-    text: "#16181B",
-    textSecondary: "#8B939B",
-    textTertiary: "#B7BEC5",
-    accent: "#19B4E8",
-    accentSoft: "#DFF4FD",
+    surfaceGlass: "rgba(255,255,255,0.78)",
+    surfaceMuted: "#F7EDE1",
+    text: "#3B2E25",
+    textSecondary: "#98836F",
+    textTertiary: "#BCA996",
+    accent: "#DF7B45",
+    accentDeep: "#C75F38",
+    accentSoft: "#FBEBDD",
     onAccent: "#FFFFFF",
-    divider: "rgba(22,24,27,0.06)",
-    shadow: "rgba(24,120,160,0.10)",
-    iconButtonBg: "rgba(255,255,255,0.78)",
-    tabBarBg: "rgba(255,255,255,0.9)",
-    accentGradient: ["#5FD3F3", "#19B4E8"],
+    divider: "rgba(150,105,70,0.12)",
+    shadow: "rgba(150,105,70,0.12)",
+    iconButtonBg: "rgba(255,255,255,0.82)",
+    tabBarBg: "rgba(255,255,255,0.92)",
+    accentGradient: ["#E8935F", "#DF7B45"],
+    playerForeground: "#5A3A2E",
+    veilTop: "rgba(251,246,239,0.42)",
 };
 
-/** 暗色：保留同一套语义，避免夜间刺眼 */
+/** 暗色：暖阳夜间版（深暖棕 + 蜜桃橙，不是简单反色） */
 export const conceptDark: IConceptPalette = {
-    gradient: ["#12212B", "#16262F", "#1B1D1F"],
-    surface: "#22262A",
-    surfaceGlass: "rgba(255,255,255,0.06)",
-    surfaceMuted: "#2A2F34",
-    text: "#F4F7F9",
-    textSecondary: "#A6AEB5",
-    textTertiary: "#767E85",
-    accent: "#3FC6F0",
-    accentSoft: "rgba(63,198,240,0.16)",
-    onAccent: "#06232C",
+    gradient: ["#3A2A22", "#2C211B", "#211915"],
+    banner: ["#4A3B52", "#A85F63", "#E08A5C", "#F0B078"],
+    surface: "#322720",
+    surfaceGlass: "rgba(50,39,32,0.82)",
+    surfaceMuted: "#3A2D25",
+    text: "#F5EADF",
+    textSecondary: "#B3A393",
+    textTertiary: "#8A7968",
+    accent: "#F0A26E",
+    accentDeep: "#E0795A",
+    accentSoft: "rgba(240,162,110,0.16)",
+    onAccent: "#2A1A12",
     divider: "rgba(255,255,255,0.08)",
-    shadow: "rgba(0,0,0,0.4)",
+    shadow: "rgba(0,0,0,0.34)",
     iconButtonBg: "rgba(255,255,255,0.08)",
-    tabBarBg: "rgba(28,32,36,0.94)",
-    accentGradient: ["#49C9EE", "#1E9BC8"],
+    tabBarBg: "rgba(33,25,21,0.94)",
+    accentGradient: ["#F0A26E", "#E0795A"],
+    playerForeground: "#F6E4D4",
+    veilTop: "rgba(33,25,21,0.5)",
 };
 
 /** 取当前主题对应的色板（跟随 App 亮/暗与自定义主题的 dark 判定） */

@@ -13,6 +13,7 @@ import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 
 import { ActionCard, CardRail, MusicCard, SheetCard } from "./cardRail";
+import Banner from "./banner";
 import QuickEntries from "./quickEntries";
 import SectionHeader from "./sectionHeader";
 import Sheets from "./sheets";
@@ -63,6 +64,7 @@ export default function HomeBody() {
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}>
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
+                <Banner />
                 <QuickEntries />
 
                 <View style={styles.section}>

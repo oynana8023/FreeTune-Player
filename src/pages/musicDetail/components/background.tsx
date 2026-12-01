@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Image, StyleSheet, View } from "react-native";
 
 import { ImgAsset } from "@/constants/assetsConst";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import Theme from "@/core/theme";
 import { useCurrentMusic } from "@/core/trackPlayer";
 
@@ -18,6 +19,7 @@ import { useCurrentMusic } from "@/core/trackPlayer";
 export default function Background() {
     const musicItem = useCurrentMusic();
     const theme = Theme.useTheme();
+    const palette = useConceptPalette();
     const dark = theme.dark;
 
     const artworkSource = useMemo(() => {
@@ -35,11 +37,11 @@ export default function Background() {
             <View
                 style={[
                     styles.background,
-                    { backgroundColor: dark ? "#000000" : "#FFFFFF" },
+                    { backgroundColor: dark ? "#211915" : "#FBF6EF" },
                 ]}
             />
             <Image
-                style={[styles.blur, { opacity: dark ? 0.5 : 0.62 }]}
+                style={[styles.blur, { opacity: dark ? 0.5 : 0.58 }]}
                 blurRadius={dark ? 50 : 64}
                 source={artworkSource}
             />
@@ -47,9 +49,7 @@ export default function Background() {
                 style={[
                     styles.veil,
                     {
-                        backgroundColor: dark
-                            ? "rgba(0,0,0,0.32)"
-                            : "rgba(255,255,255,0.42)",
+                        backgroundColor: palette.veilTop,
                     },
                 ]}
             />
