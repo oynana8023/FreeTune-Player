@@ -3,10 +3,8 @@ import ListItem from "@/components/base/listItem";
 import ThemeText from "@/components/base/themeText";
 import { ImgAsset } from "@/constants/assetsConst";
 import { errorLog } from "@/utils/log";
-import { getMediaUniqueKey } from "@/utils/mediaUtils";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
-import Clipboard from "@react-native-clipboard/clipboard";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -16,7 +14,7 @@ import { hidePanel } from "@/components/panels/usePanel.ts";
 import { iconSizeConst } from "@/constants/uiConst";
 import Config from "@/core/appConfig";
 import lyricManager from "@/core/lyricManager";
-import mediaCache from "@/core/mediaCache";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
 import LyricUtil from "@/native/lyricUtil";
 import { getDocumentAsync } from "expo-document-picker";
 import { readAsStringAsync } from "expo-file-system";
@@ -46,50 +44,28 @@ export default function MusicItemLyricOptions(
 
     const safeAreaInsets = useSafeAreaInsets();
     const { t } = useI18N();
+    const navigate = useNavigate();
+
+    // 搜索某个歌手 / 专辑：跳到搜索页自动带关键词并定位到对应标签
+    const searchMedia = (keyword: string, type: ICommon.SupportMediaType) => {
+        if (!keyword) return;
+        hidePanel();
+        navigate(ROUTE_PATH.SEARCH_PAGE, { keyword, type });
+    };
+    const firstArtist = String(musicItem?.artist ?? "").split(/[、,，/]/)[0].trim();
 
     const options: IOption[] = [
         {
-            icon: "identification",
-            title: `ID: ${getMediaUniqueKey(musicItem)}`,
-            onPress: () => {
-                mediaCache.setMediaCache(musicItem);
-                Clipboard.setString(
-                    JSON.stringify(
-                        {
-                            platform: musicItem.platform,
-                            id: musicItem.id,
-                        },
-                        null,
-                        "",
-                    ),
-                );
-                Toast.success(t("toast.copiedToClipboard"));
-            },
-        },
-        {
             icon: "user",
+            show: !!firstArtist,
             title: t("panel.musicItemLyricOptions.author", { artist: musicItem.artist }),
-            onPress: () => {
-                try {
-                    Clipboard.setString(musicItem.artist.toString());
-                    Toast.success(t("toast.copiedToClipboard"));
-                } catch {
-                    Toast.success(t("toast.copiedToClipboardFailed"));
-                }
-            },
+            onPress: () => searchMedia(firstArtist, "artist"),
         },
         {
             icon: "album-outline",
             show: !!musicItem.album,
             title: t("panel.musicItemLyricOptions.album", { album: musicItem.album }),
-            onPress: () => {
-                try {
-                    Clipboard.setString(musicItem.album.toString());
-                    Toast.success(t("toast.copiedToClipboard"));
-                } catch {
-                    Toast.success(t("toast.copiedToClipboardFailed"));
-                }
-            },
+            onPress: () => searchMedia(String(musicItem.album), "album"),
         },
         {
             icon: "lyric", title: t("panel.musicItemLyricOptions.toggleDesktopLyric", {

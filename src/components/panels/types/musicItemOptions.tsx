@@ -4,13 +4,12 @@ import rpx from "@/utils/rpx";
 import ListItem from "@/components/base/listItem";
 import ThemeText from "@/components/base/themeText";
 import { ImgAsset } from "@/constants/assetsConst";
-import Clipboard from "@react-native-clipboard/clipboard";
 
 import FastImage from "@/components/base/fastImage";
 import Toast from "@/utils/toast";
 import LocalMusicSheet from "@/core/localMusicSheet";
 import { localMusicSheetId, musicHistorySheetId } from "@/constants/commonConst";
-import { ROUTE_PATH } from "@/core/router";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PanelBase from "../base/panelBase";
@@ -51,37 +50,34 @@ interface IOption {
 export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const { musicItem, musicSheet, from } = props ?? {};
     const { t } = useI18N();
+    const navigate = useNavigate();
 
     const safeAreaInsets = useSafeAreaInsets();
 
     const downloaded = LocalMusicSheet.isLocalMusic(musicItem);
     const associatedLrc = getMediaExtraProperty(musicItem, "associatedLrc");
 
+    // 搜索某个歌手 / 专辑：跳到搜索页自动带关键词并定位到对应标签
+    const searchMedia = (keyword: string, type: ICommon.SupportMediaType) => {
+        if (!keyword) return;
+        hidePanel();
+        navigate(ROUTE_PATH.SEARCH_PAGE, { keyword, type });
+    };
+    // 歌手字段可能是数组或多个歌手（如「王以太、艾热 AIR」），取第一个更利于命中
+    const firstArtist = String(musicItem?.artist ?? "").split(/[、,，/]/)[0].trim();
+
     const options: IOption[] = [
         {
             icon: "user",
+            show: !!firstArtist,
             title: t("panel.musicItemOptions.author", { artist: musicItem.artist }),
-            onPress: () => {
-                try {
-                    Clipboard.setString(musicItem.artist.toString());
-                    Toast.success(t("toast.copiedToClipboard"));
-                } catch {
-                    Toast.warn(t("toast.copiedToClipboardFailed"));
-                }
-            },
+            onPress: () => searchMedia(firstArtist, "artist"),
         },
         {
             icon: "album-outline",
             show: !!musicItem.album,
             title: t("panel.musicItemOptions.album", { album: musicItem.album }),
-            onPress: () => {
-                try {
-                    Clipboard.setString(musicItem.album.toString());
-                    Toast.success(t("toast.copiedToClipboard"));
-                } catch {
-                    Toast.warn(t("toast.copiedToClipboardFailed"));
-                }
-            },
+            onPress: () => searchMedia(String(musicItem.album), "album"),
         },
         {
             icon: "motion-play",

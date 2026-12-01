@@ -65,7 +65,12 @@ interface RouterParams extends RouterParamsBase {
     home: undefined;
     "music-detail": undefined;
     "lyric-detail": undefined;
-    "search-page": undefined;
+    "search-page": {
+        /** 外部传入的搜索关键词（如点歌手/专辑名跳转搜索） */
+        keyword?: string;
+        /** 自动定位到的搜索结果标签 */
+        type?: ICommon.SupportMediaType;
+    };
     "local-sheet-detail": {
         id: string;
     };

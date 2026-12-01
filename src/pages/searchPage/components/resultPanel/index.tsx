@@ -10,6 +10,7 @@ import results from "./results";
 import { fontWeightConst } from "@/constants/uiConst";
 import useColors from "@/hooks/useColors";
 import { useI18N } from "@/core/i18n";
+import { useParams } from "@/core/router";
 
 const routes = results;
 
@@ -26,7 +27,14 @@ const getRouterScene = (
 const renderScene = getRouterScene(routes);
 
 function ResultPanel() {
-    const [index, setIndex] = useState(0);
+    const params = useParams<"search-page">();
+    // 外部指定类型（如点歌手/专辑名跳转）时，初始定位到对应标签
+    const targetType = params?.type;
+    const initialIndex = Math.max(
+        0,
+        routes.findIndex(r => r.key === targetType),
+    );
+    const [index, setIndex] = useState(initialIndex);
     const colors = useColors();
     const { t } = useI18N();
 
