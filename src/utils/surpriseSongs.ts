@@ -135,8 +135,14 @@ export function getBannerSongsSync(
     return cached?.length ? cached.slice(0, n) : null;
 }
 
-/** 确保有 Banner 数据：无缓存时拉取，有缓存时仅过期才后台刷新 */
-export async function ensureBannerSongs(n = 3): Promise<IMusic.IMusicItem[]> {
-    const list = await fetchSurpriseSongs(30);
+/**
+ * 确保有 Banner 数据：无缓存时拉取，有缓存时仅过期才后台刷新。
+ * @param force 下拉刷新时强制走网络拉新数据
+ */
+export async function ensureBannerSongs(
+    n = 3,
+    force = false,
+): Promise<IMusic.IMusicItem[]> {
+    const list = await fetchSurpriseSongs(30, force);
     return list.slice(0, n);
 }

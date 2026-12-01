@@ -3,10 +3,22 @@
  *
  * 目的：解决「每次冷启动首页都要重新走网络、白屏等待」的体验问题。
  * 策略：stale-while-revalidate —— 命中缓存先秒出，仅在过期/强制时后台刷新。
+ *
+ * 轻量约束（App 主打轻量，绝不无限膨胀）：
+ * - 条目数上限 MAX_ENTRIES、总体积上限 MAX_BYTES，超出后按时间从旧到新淘汰；
+ * - 启动/写入时 opportunistic 清理，代价极低（ key 数量通常个位数）。
  */
 import getOrCreateMMKV from "@/utils/getOrCreateMMKV";
 
 const store = getOrCreateMMKV("App.QueryCache", true);
+
+/** 缓存条目数上限（插件指纹隔离后实际 key 很少，留足余量） */
+const MAX_ENTRIES = 24;
+/** 缓存总体积上限（约 1.5 MB，远端歌单/榜单元数据文本量很小） */
+const MAX_BYTES = 1.5 * 1024 * 1024;
+/** trim 节流间隔：避免高频写入时反复 getAllKeys */
+const TRIM_INTERVAL = 30 * 1000;
+let lastTrimTs = 0;
 
 export interface ICacheEnvelope<T> {
     data: T;
@@ -39,10 +51,14 @@ export function isFresh(ts: number | undefined | null, ttl: number): boolean {
     return Date.now() - ts < ttl;
 }
 
-/** 写缓存（自动打时间戳） */
+/** 写缓存（自动打时间戳），并在必要时淘汰旧缓存 */
 export function writeCache<T>(key: string, data: T): void {
     try {
-        store.set(key, JSON.stringify({ data, ts: Date.now() } as ICacheEnvelope<T>));
+        store.set(
+            key,
+            JSON.stringify({ data, ts: Date.now() } as ICacheEnvelope<T>),
+        );
+        trimCache(false, key);
     } catch {
         // 缓存写入失败不影响主流程
     }
@@ -57,10 +73,70 @@ export function removeCache(key: string): void {
     }
 }
 
+/**
+ * 清理缓存，控制数量与体积。
+ * @param force 忽略节流，立即执行（启动时建议 force=true）
+ * @param protectKey 需要保护不被淘汰的 key（通常刚写入的那个）
+ */
+export function trimCache(force = false, protectKey?: string): void {
+    const now = Date.now();
+    if (!force && now - lastTrimTs < TRIM_INTERVAL) {
+        return;
+    }
+    lastTrimTs = now;
+    try {
+        const keys = store.getAllKeys();
+        if (keys.length <= MAX_ENTRIES) {
+            // 数量没超，再粗略核一下体积；仍超限才逐条统计
+            let total = 0;
+            for (const key of keys) {
+                total += (store.getString(key)?.length ?? 0) * 2;
+            }
+            if (total <= MAX_BYTES) return;
+        }
+
+        // 收集 {key, ts, size}，解析失败的脏 key 直接删除
+        const entries: { key: string; ts: number; size: number }[] = [];
+        for (const key of keys) {
+            if (key === protectKey) continue;
+            const raw = store.getString(key);
+            if (!raw) continue;
+            let ts = 0;
+            try {
+                const parsed = JSON.parse(raw);
+                if (typeof parsed?.ts === "number") ts = parsed.ts;
+                else {
+                    store.delete(key);
+                    continue;
+                }
+            } catch {
+                store.delete(key);
+                continue;
+            }
+            entries.push({ key, ts, size: raw.length * 2 });
+        }
+
+        // 最旧优先淘汰
+        entries.sort((a, b) => a.ts - b.ts);
+        let keptCount = keys.length - (keys.length - entries.length); // = entries + protected
+        let keptBytes = entries.reduce((sum, e) => sum + e.size, 0);
+        for (const entry of entries) {
+            if (keptCount <= MAX_ENTRIES && keptBytes <= MAX_BYTES) break;
+            store.delete(entry.key);
+            keptCount -= 1;
+            keptBytes -= entry.size;
+        }
+    } catch {
+        // 清理失败不影响主流程
+    }
+}
+
 /** 常用有效期 */
 export const CACHE_TTL = {
     /** 每日惊喜 / Banner：一天 */
     DAILY: 24 * 60 * 60 * 1000,
     /** 推荐歌单 / 排行榜：6 小时 */
     DISCOVER: 6 * 60 * 60 * 1000,
+    /** 榜单详情：6 小时 */
+    TOP_LIST: 6 * 60 * 60 * 1000,
 };

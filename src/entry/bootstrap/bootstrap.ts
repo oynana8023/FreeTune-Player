@@ -19,6 +19,7 @@ import { errorLog, trace } from "@/utils/log";
 import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
 import Toast from "@/utils/toast";
+import { trimCache } from "@/utils/queryCache";
 import * as SplashScreen from "expo-splash-screen";
 import {  Linking, Platform } from "react-native";
 import { PERMISSIONS, check, request } from "react-native-permissions";
@@ -198,6 +199,12 @@ export async function initTrackPlayer(logger?: IPerfLogger) {
 
 /** 不需要阻塞的 */
 async function extraMakeup() {
+    // 清理发现页查询缓存：只保留限额内的新鲜数据，App 保持轻量
+    // 不阻塞启动；各页面首屏仍同步读缓存秒出
+    try {
+        trimCache(true);
+    } catch { }
+
     // 自动更新
     try {
         if (Config.getConfig("basic.autoUpdatePlugin")) {

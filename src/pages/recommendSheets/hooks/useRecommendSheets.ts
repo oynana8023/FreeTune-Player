@@ -36,7 +36,7 @@ export default function (pluginHash: string, tag: ICommon.IUnique) {
                     tag,
                     pageRef.current,
                 );
-                
+
                 if (res.isEnd) {
                     setRequestState(RequestStateCode.FINISHED);
                 } else {
@@ -50,7 +50,6 @@ export default function (pluginHash: string, tag: ICommon.IUnique) {
                         ),
                     ]);
                 }
-
             } else {
                 setRequestState(RequestStateCode.FINISHED);
                 setSheets([]);
@@ -60,10 +59,42 @@ export default function (pluginHash: string, tag: ICommon.IUnique) {
         }
     }, [tag, requestState]);
 
+    /** 下拉刷新：重置分页并从头拉取新数据 */
+    const refresh = useCallback(async () => {
+        pageRef.current = 0;
+        currentTagRef.current = undefined;
+        setSheets([]);
+        setRequestState(RequestStateCode.IDLE);
+        const plugin = PluginManager.getByHash(pluginHash);
+        if (!plugin) {
+            setRequestState(RequestStateCode.FINISHED);
+            return;
+        }
+        try {
+            setRequestState(RequestStateCode.PENDING_FIRST_PAGE);
+            pageRef.current = 1;
+            currentTagRef.current = tag.id;
+            const res = await plugin.methods?.getRecommendSheetsByTag?.(tag, 1);
+            if (res.isEnd) {
+                setRequestState(RequestStateCode.FINISHED);
+            } else {
+                setRequestState(RequestStateCode.PARTLY_DONE);
+            }
+            if (tag.id === currentTagRef.current) {
+                setSheets(
+                    res.data!.map(item =>
+                        resetMediaItem(item, plugin.instance.platform),
+                    ),
+                );
+            }
+        } catch {
+            setRequestState(RequestStateCode.ERROR);
+        }
+    }, [pluginHash, tag]);
+
     useEffect(() => {
         query();
     }, [tag]);
 
-
-    return [query, sheets, requestState] as const;
+    return [query, sheets, requestState, refresh] as const;
 }

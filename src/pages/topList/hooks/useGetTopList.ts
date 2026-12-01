@@ -9,13 +9,14 @@ export default function useGetTopList() {
     const [pluginsTopList, setPluginsTopList] = useAtom(pluginsTopListAtom);
 
     const getTopList = useCallback(
-        async (pluginHash: string) => {
+        async (pluginHash: string, force = false) => {
             try {
-                // 有数据/加载中直接返回
+                // 非强制且有数据/加载中直接返回；force 时忽略缓存重新拉取
                 if (
-                    pluginsTopList[pluginHash]?.data?.length ||
-                    pluginsTopList[pluginHash]?.state ===
-                        RequestStateCode.PENDING_REST_PAGE
+                    !force &&
+                    (pluginsTopList[pluginHash]?.data?.length ||
+                        pluginsTopList[pluginHash]?.state ===
+                            RequestStateCode.PENDING_REST_PAGE)
                 ) {
                     return;
                 }

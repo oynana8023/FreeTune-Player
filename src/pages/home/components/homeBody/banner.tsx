@@ -18,7 +18,14 @@ import rpx from "@/utils/rpx";
  * 从全部排行榜随机抽出的榜单里取前 3 首展示（数据与「每日惊喜」页同源）。
  * 点击整张卡进入「每日惊喜」页——随机 30 首，惊喜感拉满。
  */
-export default function Banner() {
+interface IProps {
+    /** 递增令牌，变化时强制重新拉歌；首页下拉刷新时传入 */
+    refreshToken?: number;
+    /** 本轮刷新结束（含失败）后回调 */
+    onRefreshDone?: () => void;
+}
+
+export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
     // 首屏直接读持久化缓存，秒出；无缓存时再后台拉取
@@ -28,17 +35,22 @@ export default function Banner() {
 
     useEffect(() => {
         let alive = true;
-        ensureBannerSongs(3)
+        const notify = refreshToken > 0;
+        // 下拉刷新强制走网络；冷启动仅读缓存（ensure 内部按新鲜度决定是否后台刷新）
+        ensureBannerSongs(3, refreshToken > 0)
             .then(list => {
                 if (alive && list.length) {
                     setSongs(list);
                 }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+                if (alive && notify) onRefreshDone?.();
+            });
         return () => {
             alive = false;
         };
-    }, []);
+    }, [refreshToken]);
 
     return (
         <Pressable

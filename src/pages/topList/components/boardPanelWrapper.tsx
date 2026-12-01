@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import useGetTopList from "../hooks/useGetTopList";
 import { useAtomValue } from "jotai";
 import { pluginsTopListAtom } from "../store/atoms";
@@ -11,11 +11,28 @@ export default function BoardPanelWrapper(props: IBoardPanelProps) {
     const { hash } = props ?? {};
     const topLists = useAtomValue(pluginsTopListAtom);
     const getTopList = useGetTopList();
-    const topListData = useMemo(() => topLists[hash], [topLists]);
+    const topListData = topLists[hash];
+    const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
         getTopList(hash);
     }, []);
 
-    return <BoardPanel topListData={topListData} hash={hash} />;
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        try {
+            await getTopList(hash, true);
+        } finally {
+            setRefreshing(false);
+        }
+    }, [getTopList, hash]);
+
+    return (
+        <BoardPanel
+            topListData={topListData}
+            hash={hash}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+        />
+    );
 }

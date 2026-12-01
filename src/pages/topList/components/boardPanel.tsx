@@ -1,5 +1,5 @@
 import React, { memo } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import rpx from "@/utils/rpx";
 import { IPluginTopListResult } from "../store/atoms";
 import { RequestStateCode } from "@/constants/commonConst";
@@ -13,10 +13,12 @@ import TopListCard from "./topListCard";
 interface IBoardPanelProps {
     hash: string;
     topListData: IPluginTopListResult;
+    refreshing?: boolean;
+    onRefresh?: () => void;
 }
 
 function BoardPanel(props: IBoardPanelProps) {
-    const { hash, topListData } = props ?? {};
+    const { hash, topListData, refreshing, onRefresh } = props ?? {};
     const breakpoint = useBreakpoint();
     const palette = useConceptPalette();
     const numColumns =
@@ -30,7 +32,19 @@ function BoardPanel(props: IBoardPanelProps) {
     const hasData = sections.some(group => group?.data?.length);
 
     return (
-        <ScrollView style={style.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+            style={style.scroll}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+                <RefreshControl
+                    refreshing={!!refreshing}
+                    onRefresh={onRefresh}
+                    colors={[palette.accent]}
+                    tintColor={palette.accent}
+                    title="正在刷新榜单…"
+                    titleColor={palette.textSecondary}
+                />
+            }>
             {!hasData ? <ListEmpty state={topListData?.state} /> : null}
             {sections.map((group, gi) =>
                 group?.data?.length ? (
@@ -64,7 +78,9 @@ function BoardPanel(props: IBoardPanelProps) {
 
 export default memo(
     BoardPanel,
-    (prev, curr) => prev.topListData === curr.topListData,
+    (prev, curr) =>
+        prev.topListData === curr.topListData &&
+        prev.refreshing === curr.refreshing,
 );
 
 const style = StyleSheet.create({

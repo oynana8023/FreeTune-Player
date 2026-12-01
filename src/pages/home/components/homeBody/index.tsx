@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { useBreakpoint } from "@/hooks/useOrientation";
@@ -19,6 +19,16 @@ import {
 } from "@/utils/queryCache";
 import { resolveTopListCover } from "@/utils/topListCover";
 
+/** 下拉刷新需要等待的板块数量（Banner / 推荐歌单 / 排行榜） */
+const SECTION_COUNT = 3;
+
+type SectionRefreshProps = {
+    /** 递增令牌，变化时强制该板块重新拉数据 */
+    refreshToken: number;
+    /** 该板块本轮刷新结束（含失败）后回调 */
+    onRefreshDone?: () => void;
+};
+
 /**
  * 首页主体（发现页）
  *
@@ -26,29 +36,87 @@ import { resolveTopListCover } from "@/utils/topListCover";
  * 宝藏歌单·为你推荐（横向歌单卡，右上「全部」进推荐歌单页）→
  * 音乐排行·独属于你（横向榜单卡，与歌单排版对齐，封面优先榜单 logo、
  * 缺失/默认图时回退榜单第一首歌封面；右上「全部」进排行榜页）。
- * 三个圆形快捷入口已删除：个性推荐/排行榜由下方板块承接，
- * 随便听听被「每日惊喜」取代。
+ *
+ * 启动：各板块先读上次缓存秒出，再按新鲜度决定是否后台静默刷新，
+ * 避免冷启动时全屏等待网络。
+ * 下拉刷新：三个板块同时强制拉取新数据并覆盖缓存。
  */
 export default function HomeBody() {
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== "compact";
+    const palette = useConceptPalette();
+
+    const [refreshToken, setRefreshToken] = useState(0);
+    const [refreshing, setRefreshing] = useState(false);
+    const pendingRef = useRef(0);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const clearRefreshTimer = () => {
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+    };
+
+    const onSectionDone = useCallback(() => {
+        pendingRef.current = Math.max(0, pendingRef.current - 1);
+        if (pendingRef.current === 0) {
+            clearRefreshTimer();
+            setRefreshing(false);
+        }
+    }, []);
+
+    const onRefresh = useCallback(() => {
+        if (refreshing) return;
+        pendingRef.current = SECTION_COUNT;
+        setRefreshing(true);
+        setRefreshToken(token => token + 1);
+        // 兜底：若某板块异常未完成，8s 后强制结束转圈
+        clearRefreshTimer();
+        timeoutRef.current = setTimeout(() => {
+            pendingRef.current = 0;
+            setRefreshing(false);
+            timeoutRef.current = null;
+        }, 8000);
+    }, [refreshing]);
+
+    useEffect(() => () => clearRefreshTimer(), []);
 
     return (
         <ScrollView
             style={styles.flex1}
             showsVerticalScrollIndicator={false}
+            refreshControl={
+                <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    colors={[palette.accent]}
+                    tintColor={palette.accent}
+                    title="正在刷新音乐数据…"
+                    titleColor={palette.textSecondary}
+                />
+            }
             contentContainerStyle={styles.scrollContent}>
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
-                <Banner />
-                <SheetsSection />
-                <TopListSection />
+                <Banner
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
+                <SheetsSection
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
+                <TopListSection
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
             </View>
         </ScrollView>
     );
 }
 
 /** 板块一：宝藏歌单 · 为你推荐 */
-function SheetsSection() {
+function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
     const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>([]);
@@ -57,13 +125,22 @@ function SheetsSection() {
 
     useEffect(() => {
         let alive = true;
+        const notify = refreshToken > 0;
+        const finish = () => {
+            if (alive && notify) onRefreshDone?.();
+        };
+
         const plugins = PluginManager.getSortedPluginsWithAbility(
             "getRecommendSheetsByTag",
         );
         if (!plugins.length) {
-            alive && setNoPlugin(true);
-            return;
+            if (alive) setNoPlugin(true);
+            finish();
+            return () => {
+                alive = false;
+            };
         }
+        setNoPlugin(false);
 
         // 缓存键带上插件指纹，插件变动后自动失效
         const cacheKey = `discover.recommendSheets.${plugins
@@ -75,14 +152,21 @@ function SheetsSection() {
             hash: string;
         }>(cacheKey);
 
-        // 命中缓存先秒出
+        // 命中缓存先秒出（无论是否强制刷新）
         if (env?.data?.sheets?.length) {
             setSheets(env.data.sheets);
             setPluginHash(env.data.hash);
         }
-        // 缓存新鲜则不再请求，避免每次冷启动重复拉取
-        if (env?.data?.sheets?.length && isFresh(env.ts, CACHE_TTL.DISCOVER)) {
-            return;
+        // 非强制且缓存新鲜：不再请求
+        if (
+            refreshToken === 0 &&
+            env?.data?.sheets?.length &&
+            isFresh(env.ts, CACHE_TTL.DISCOVER)
+        ) {
+            finish();
+            return () => {
+                alive = false;
+            };
         }
 
         (async () => {
@@ -102,12 +186,14 @@ function SheetsSection() {
                 }
             } catch {
                 // 插件失败则保留缓存/空态
+            } finally {
+                finish();
             }
         })();
         return () => {
             alive = false;
         };
-    }, []);
+    }, [refreshToken]);
 
     return (
         <View style={styles.section}>
@@ -153,7 +239,7 @@ type TopListEntry = {
 };
 
 /** 板块二：音乐排行 · 独属于你 */
-function TopListSection() {
+function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
     const [items, setItems] = useState<TopListEntry[]>([]);
@@ -161,12 +247,21 @@ function TopListSection() {
 
     useEffect(() => {
         let alive = true;
+        const notify = refreshToken > 0;
+        const finish = () => {
+            if (alive && notify) onRefreshDone?.();
+        };
+
         const plugins =
             PluginManager.getSortedPluginsWithAbility("getTopLists");
         if (!plugins.length) {
-            alive && setNoPlugin(true);
-            return;
+            if (alive) setNoPlugin(true);
+            finish();
+            return () => {
+                alive = false;
+            };
         }
+        setNoPlugin(false);
 
         const cacheKey = `discover.topList.${plugins
             .map(p => p.hash)
@@ -178,17 +273,27 @@ function TopListSection() {
         if (env?.data?.length) {
             setItems(env.data);
         }
-        if (env?.data?.length && isFresh(env.ts, CACHE_TTL.DISCOVER)) {
-            return;
+        // 非强制且缓存新鲜：不再请求
+        if (
+            refreshToken === 0 &&
+            env?.data?.length &&
+            isFresh(env.ts, CACHE_TTL.DISCOVER)
+        ) {
+            finish();
+            return () => {
+                alive = false;
+            };
         }
 
         (async () => {
             // 依次尝试各插件，取到榜单即止
+            let done = false;
             for (const plugin of plugins) {
                 try {
                     const groups = await plugin.methods?.getTopLists?.();
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
+                        done = true;
                         const boards = flat.slice(0, 8);
                         // 先用榜单自身封面秒出，再并发补齐缺失/默认封面
                         const basic: TopListEntry[] = boards.map(item => ({
@@ -211,17 +316,21 @@ function TopListSection() {
                             setItems(resolved);
                             writeCache(cacheKey, resolved);
                         }
-                        return;
+                        break;
                     }
                 } catch {
                     // 换下一个插件
                 }
             }
+            if (!done) {
+                // 全部插件失败也要结束本轮转圈
+            }
+            finish();
         })();
         return () => {
             alive = false;
         };
-    }, []);
+    }, [refreshToken]);
 
     return (
         <View style={styles.section}>
