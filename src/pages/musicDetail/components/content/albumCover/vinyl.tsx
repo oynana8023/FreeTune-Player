@@ -19,10 +19,10 @@ interface IProps {
 /**
  * 播放页主视觉：旋转的圆形封面（暖阳主题）
  *
- * 之前用「黑胶唱片 + 唱臂 + 纹路 + 中心孔」，真机上深棕盘面和背景糊在一起，
- * 只剩唱臂的白色小方块露出来，被用户当成"奇怪的标志"，封面本身反而看不清。
- * 这里回归本质：一个干净的圆形封面——真实 artwork 裁成圆、暖阳描边、缓慢旋转，
- * 不再堆唱臂/纹路/孔洞等装饰。点击跳歌词页由外层 RoundCover 处理。
+ * 关键修复（真机中间空白）：之前把 FastImage 放进带 transform 的 Animated.View、
+ * 又用 absoluteFillObject，Android 的 react-native-fast-image 在该组合下不渲染。
+ * 现在 FastImage 直接给明确的 width/height/borderRadius 并带兜底背景色，
+ * 旋转动画作用在外层 Animated.View 上，图片节点本身结构最简单，确保真机显示。
  */
 export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
     const palette = useConceptPalette();
@@ -58,48 +58,56 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
         outputRange: ["0deg", "360deg"],
     });
 
+    const safeSize = size > 0 ? size : rpx(400);
+
     return (
-        <View style={{ width: size, height: size }}>
-            {/* 暖阳描边圆环 */}
+        <Animated.View
+            style={[
+                styles.wrapper,
+                {
+                    width: safeSize,
+                    height: safeSize,
+                    borderRadius: safeSize / 2,
+                    transform: [{ rotate }],
+                },
+            ]}>
+            <FastImage
+                style={{
+                    width: safeSize,
+                    height: safeSize,
+                    borderRadius: safeSize / 2,
+                    backgroundColor: palette.surfaceMuted,
+                }}
+                source={artwork}
+                placeholderSource={ImgAsset.albumDefault}
+            />
+            {/* 暖阳描边圆环，叠在封面上 */}
             <View
+                pointerEvents="none"
                 style={[
                     styles.ring,
                     {
-                        width: size,
-                        height: size,
-                        borderRadius: size / 2,
+                        width: safeSize,
+                        height: safeSize,
+                        borderRadius: safeSize / 2,
                         borderColor: palette.surface,
                     },
-                ]}>
-                <Animated.View
-                    style={[
-                        styles.cover,
-                        {
-                            width: size,
-                            height: size,
-                            borderRadius: size / 2,
-                            transform: [{ rotate }],
-                        },
-                    ]}>
-                    <FastImage
-                        style={StyleSheet.absoluteFillObject}
-                        source={artwork}
-                        placeholderSource={ImgAsset.albumDefault}
-                    />
-                </Animated.View>
-            </View>
-        </View>
+                ]}
+            />
+        </Animated.View>
     );
 }
 
 const styles = StyleSheet.create({
-    ring: {
+    wrapper: {
         alignItems: "center",
         justifyContent: "center",
-        borderWidth: rpx(6),
         overflow: "hidden",
     },
-    cover: {
-        overflow: "hidden",
+    ring: {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        borderWidth: rpx(5),
     },
 });
