@@ -10,7 +10,6 @@ import repeatModeConst from "@/constants/repeatModeConst";
 import delay from "@/utils/delay";
 import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
-import Toast from "@/utils/toast";
 import SeekBar from "../bottom/seekBar";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
@@ -45,10 +44,6 @@ export default function PlayerBottom() {
     };
 
     const openComment = () => {
-        if (!supportComment) {
-            Toast.warn(t("toast.commmentNotAvaliableForCurrentMusic"));
-            return;
-        }
         if (musicItem) {
             showPanel("MusicComment", { musicItem });
         }
@@ -122,15 +117,20 @@ export default function PlayerBottom() {
                         color={fg.primary}
                     />
                 </Pressable>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="评论"
-                    onPress={openComment}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <Text style={[styles.commentText, { color: fg.secondary }]}>
-                        {t("common.comment")}
-                    </Text>
-                </Pressable>
+                {/* 音源不支持评论时隐藏入口，避免点了只弹「暂不可用」 */}
+                {supportComment ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="评论"
+                        onPress={openComment}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                        <Text style={[styles.commentText, { color: fg.secondary }]}>
+                            {t("common.comment")}
+                        </Text>
+                    </Pressable>
+                ) : (
+                    <View style={styles.commentPlaceholder} />
+                )}
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="播放列表"
@@ -186,5 +186,8 @@ const styles = StyleSheet.create({
     commentText: {
         fontSize: rpx(24),
         includeFontPadding: false,
+    },
+    commentPlaceholder: {
+        width: rpx(48),
     },
 });

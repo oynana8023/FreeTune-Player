@@ -284,8 +284,6 @@
     "basicSettings.lyric.topBottomDistance": "Top/Bottom Distance",
     "basicSettings.lyric.width": "Lyrics Width",
     "basicSettings.lyric.fontSize": "Font Size",
-    "basicSettings.lyric.textColor": "Text Color",
-    "basicSettings.lyric.backgroundColor": "Text Background Color",
     "basicSettings.cache": "Cache",
     "basicSettings.cache.musicCacheLimit": "Music Cache Limit",
     "basicSettings.cache.clearMusicCache": "Clear Music Cache",

@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleProp, StyleSheet, View, ViewProps } from "react-native";
 import rpx from "@/utils/rpx";
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import { TouchableOpacity } from "react-native-gesture-handler";
 import Icon from "@/components/base/icon.tsx";
 
@@ -15,7 +15,7 @@ const slop = rpx(24);
 
 export default function Checkbox(props: ICheckboxProps) {
     const { checked, onPress, style } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     const innerNode = (
         <View
@@ -23,16 +23,16 @@ export default function Checkbox(props: ICheckboxProps) {
                 styles.container,
                 checked
                     ? {
-                        backgroundColor: colors.primary,
-                        borderColor: colors.primary,
+                        backgroundColor: palette.accent,
+                        borderColor: palette.accent,
                     }
                     : {
-                        borderColor: colors.text,
+                        borderColor: palette.textSecondary,
                     },
                 style,
             ]}>
             {checked ? (
-                <Icon name="check" color={colors.appBarText} size={rpx(34)} />
+                <Icon name="check" color={palette.onAccent} size={rpx(34)} />
             ) : null}
         </View>
     );

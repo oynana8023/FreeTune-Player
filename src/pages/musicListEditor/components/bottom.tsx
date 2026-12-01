@@ -6,7 +6,7 @@ import downloader from "@/core/downloader";
 import { useI18N } from "@/core/i18n";
 import { useParams } from "@/core/router";
 import TrackPlayer from "@/core/trackPlayer";
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
 import { produce } from "immer";
@@ -107,21 +107,21 @@ interface IBottomIconProps {
 }
 function BottomIcon(props: IBottomIconProps) {
     const { icon, title, onPress, color = "text" } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
     return (
         <Pressable
             onPress={onPress}
-            style={[style.bottomIconWrapper, { backgroundColor: colors.appBar }]}>
+            style={[style.bottomIconWrapper, { backgroundColor: palette.accent }]}>
             <Icon
                 name={icon}
-                color={colors.appBarText}
+                color={palette.onAccent}
                 style={color === "textSecondary" ? style.opacity_06 : undefined}
                 size={iconSizeConst.big}
                 onPress={onPress}
             />
             <ThemeText
                 fontSize="subTitle"
-                fontColor={"appBarText"}
+                color={palette.onAccent}
                 opacity={color === "textSecondary" ? 0.6 : undefined}
                 style={style.bottomIconText}>
                 {title}

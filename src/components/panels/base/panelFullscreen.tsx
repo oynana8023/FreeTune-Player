@@ -17,7 +17,7 @@ import Animated, {
     useSharedValue,
     withTiming,
 } from "react-native-reanimated";
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import { panelInfoStore } from "../usePanel";
 import { vh } from "@/utils/rpx.ts";
 import useOrientation from "@/hooks/useOrientation.ts";
@@ -50,7 +50,7 @@ export default function (props: IPanelFullScreenProps) {
     } = props;
     const snapPoint = useSharedValue(0);
 
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     const backHandlerRef = useRef<NativeEventSubscription>();
 
@@ -162,7 +162,7 @@ export default function (props: IPanelFullScreenProps) {
                     style.wrapper,
                     !hasMask
                         ? {
-                            backgroundColor: colors.background,
+                            backgroundColor: palette.surface,
                         }
                         : null,
                     panelAnimated,

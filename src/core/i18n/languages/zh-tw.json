@@ -284,8 +284,6 @@
     "basicSettings.lyric.topBottomDistance": "上下距離",
     "basicSettings.lyric.width": "歌詞寬度",
     "basicSettings.lyric.fontSize": "字體大小",
-    "basicSettings.lyric.textColor": "文本顏色",
-    "basicSettings.lyric.backgroundColor": "文本背景色",
     "basicSettings.cache": "快取",
     "basicSettings.cache.musicCacheLimit": "音樂快取上限",
     "basicSettings.cache.clearMusicCache": "清除音樂快取",

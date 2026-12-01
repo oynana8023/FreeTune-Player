@@ -1,6 +1,4 @@
-import ColorBlock from "@/components/base/colorBlock";
 import ListItem from "@/components/base/listItem";
-import Paragraph from "@/components/base/paragraph";
 import ThemeSwitch from "@/components/base/switch";
 import ThemeText from "@/components/base/themeText";
 import { showDialog } from "@/components/dialogs/useDialog";
@@ -14,16 +12,14 @@ import useColors from "@/hooks/useColors";
 import LyricUtil, { NativeTextAlignment } from "@/native/lyricUtil";
 import { AppConfigPropertyKey } from "@/types/core/config";
 import { clearCache, getCacheSize, sizeFormatter } from "@/utils/fileUtils";
-import { clearLog, getErrorLogContent } from "@/utils/log";
 import { qualityKeys } from "@/utils/qualities";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
-import Clipboard from "@react-native-clipboard/clipboard";
 import Slider from "@react-native-community/slider";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { SectionList, StyleSheet, TouchableOpacity, View } from "react-native";
 import { readdir } from "react-native-fs";
-import { FlatList, ScrollView } from "react-native-gesture-handler";
+import { FlatList } from "react-native-gesture-handler";
 
 function createSwitch(
     title: string,
@@ -124,18 +120,12 @@ export default function BasicSetting() {
     const musicDetailAwake = useAppConfig("basic.musicDetailAwake");
     const maxHistoryLen = useAppConfig("basic.maxHistoryLen");
     const autoUpdatePlugin = useAppConfig("basic.autoUpdatePlugin");
-    const notCheckPluginVersion = useAppConfig("basic.notCheckPluginVersion");
-    const lazyLoadPlugin = useAppConfig("basic.lazyLoadPlugin");
     const associateLyricType = useAppConfig("basic.associateLyricType");
     const showExitOnNotification = useAppConfig("basic.showExitOnNotification");
     const musicOrderInLocalSheet = useAppConfig("basic.musicOrderInLocalSheet");
     const tryChangeSourceWhenPlayFail = useAppConfig("basic.tryChangeSourceWhenPlayFail");
 
     const { t } = useI18N();
-
-    const debugEnableErrorLog = useAppConfig("debug.errorLog");
-    const debugEnableTraceLog = useAppConfig("debug.traceLog");
-    const debugEnableDevLog = useAppConfig("debug.devLog");
 
     const navigate = useNavigate();
 
@@ -241,16 +231,6 @@ export default function BasicSetting() {
                     t("basicSettings.autoUpdatePlugin"),
                     "basic.autoUpdatePlugin",
                     autoUpdatePlugin ?? false,
-                ),
-                createSwitch(
-                    t("basicSettings.notCheckPluginVersion"),
-                    "basic.notCheckPluginVersion",
-                    notCheckPluginVersion ?? false,
-                ),
-                createSwitch(
-                    t("basicSettings.lazyLoadPlugin"),
-                    "basic.lazyLoadPlugin",
-                    lazyLoadPlugin ?? false,
                 ),
             ],
         },
@@ -505,60 +485,6 @@ export default function BasicSetting() {
                 },
             ],
         },
-        {
-            title: t("basicSettings.developer"),
-            data: [
-                createSwitch(
-                    t("basicSettings.developer.errorLog"),
-                    "debug.errorLog",
-                    debugEnableErrorLog ?? false,
-                ),
-                createSwitch(
-                    t("basicSettings.developer.traceLog"),
-                    "debug.traceLog",
-                    debugEnableTraceLog ?? false,
-                ),
-                createSwitch(
-                    t("basicSettings.developer.devLog"),
-                    "debug.devLog",
-                    debugEnableDevLog ?? false,
-                ),
-                {
-                    title: t("basicSettings.developer.viewErrorLog"),
-                    right: undefined,
-                    async onPress() {
-                        // 获取日志文件夹
-                        const errorLogContent = await getErrorLogContent();
-                        showDialog("SimpleDialog", {
-                            title: t("dialog.errorLogTitle"),
-                            content: (
-                                <ScrollView>
-                                    <Paragraph>
-                                        {errorLogContent || t("dialog.errorLogNoRecord")}
-                                    </Paragraph>
-                                </ScrollView>
-                            ),
-                            cancelText: t("dialog.errorLogKnow"),
-                            okText: t("dialog.errorLogCopy"),
-                            onOk() {
-                                Clipboard.setString(errorLogContent);
-                                Toast.success(t("toast.copiedToClipboard"));
-                            },
-                        });
-                    },
-                },
-                {
-                    title: t("basicSettings.developer.clearLog"),
-                    right: undefined,
-                    async onPress() {
-                        try {
-                            await clearLog();
-                            Toast.success(t("toast.logCleared"));
-                        } catch { }
-                    },
-                },
-            ],
-        },
     ];
 
     return (
@@ -668,8 +594,6 @@ function LyricSetting() {
     const topPercent = useAppConfig("lyric.topPercent");
     const leftPercent = useAppConfig("lyric.leftPercent");
     const align = useAppConfig("lyric.align");
-    const color = useAppConfig("lyric.color");
-    const backgroundColor = useAppConfig("lyric.backgroundColor");
     const widthPercent = useAppConfig("lyric.widthPercent");
     const fontSize = useAppConfig("lyric.fontSize");
     const enableAutoSearchLyric = useAppConfig("lyric.autoSearchLyric");
@@ -851,50 +775,6 @@ function LyricSetting() {
                 onPress={alignStatusBarLyric.onPress}>
                 <ListItem.Content title={alignStatusBarLyric.title} />
                 {alignStatusBarLyric.right}
-            </ListItem>
-            <ListItem
-                withHorizontalPadding
-                heightType="small"
-                onPress={() => {
-                    showPanel("ColorPicker", {
-                        closePanelWhenSelected: true,
-                        defaultColor: color ?? "transparent",
-                        onSelected(color) {
-                            if (showStatusBarLyric) {
-                                const colorStr = color.hexa();
-                                LyricUtil.setStatusBarColors(colorStr, null);
-                                Config.setConfig("lyric.color", colorStr);
-                            }
-                        },
-                    });
-                }}>
-                <ListItem.Content title={t("basicSettings.lyric.textColor")} />
-                <ColorBlock color={color ?? "#FFE9D2FF"} />
-            </ListItem>
-            <ListItem
-                withHorizontalPadding
-                heightType="small"
-                onPress={() => {
-                    showPanel("ColorPicker", {
-                        closePanelWhenSelected: true,
-                        defaultColor:
-                            backgroundColor ?? "transparent",
-                        onSelected(color) {
-                            if (showStatusBarLyric) {
-                                const colorStr = color.hexa();
-                                LyricUtil.setStatusBarColors(null, colorStr);
-                                Config.setConfig(
-                                    "lyric.backgroundColor",
-                                    colorStr,
-                                );
-                            }
-                        },
-                    });
-                }}>
-                <ListItem.Content title={t("basicSettings.lyric.backgroundColor")} />
-                <ColorBlock
-                    color={backgroundColor ?? "#84888153"}
-                />
             </ListItem>
         </View>
     );

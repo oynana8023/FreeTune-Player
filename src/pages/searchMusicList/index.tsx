@@ -4,10 +4,11 @@ import StatusBar from "@/components/base/statusBar";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import MusicBar from "@/components/musicBar";
 import globalStyle from "@/constants/globalStyle";
+import { useConceptPalette } from "@/constants/conceptTokens";
+import ConceptBackground from "@/components/base/conceptBackground";
 import { fontSizeConst } from "@/constants/uiConst";
 import { useI18N } from "@/core/i18n";
 import { useParams } from "@/core/router";
-import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
 import React, { useState } from "react";
 import { StyleSheet } from "react-native";
@@ -29,7 +30,7 @@ export default function SearchMusicList() {
     const [result, setResult] = useState<IMusic.IMusicItem[]>(musicList ?? []);
     const [query, setQuery] = useState("");
 
-    const colors = useColors();
+    const palette = useConceptPalette();
     const { t } = useI18N();
 
     const onChangeSearch = (_: string) => {
@@ -40,11 +41,12 @@ export default function SearchMusicList() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
-            <StatusBar />
-            <AppBar>
+            <ConceptBackground ratio={0.3} />
+            <StatusBar backgroundColor="transparent" />
+            <AppBar backgroundColor="transparent" color={palette.text}>
                 <Input
                     style={style.searchBar}
-                    fontColor={colors.appBarText}
+                    fontColor={palette.text}
                     placeholder={t("searchMusicList.searchPlaceHolder")}
                     accessible
                     autoFocus
