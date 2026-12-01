@@ -14,7 +14,6 @@ import TrackPlayer from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
 
 import {
-    ActionCard,
     CardRail,
     MusicCard,
     SheetCard,
@@ -45,6 +44,33 @@ export default function Mine() {
      */
     const mySheets = sheets.filter(it => it.id !== MusicSheet.defaultSheet.id);
     const recentList = history.slice(0, 8);
+
+    // 顶部三个快捷入口，点击都落到真实功能页
+    const quickEntries: {
+        key: string;
+        icon: IIconName;
+        label: string;
+        onPress: () => void;
+    }[] = [
+        {
+            key: "favorite",
+            icon: "heart",
+            label: "喜欢",
+            onPress: () => openSheet(favoriteSheet?.id),
+        },
+        {
+            key: "recent",
+            icon: "clock-outline",
+            label: "最近",
+            onPress: () => navigate(ROUTE_PATH.HISTORY),
+        },
+        {
+            key: "local",
+            icon: "folder-music-outline",
+            label: "本地",
+            onPress: () => navigate(ROUTE_PATH.LOCAL),
+        },
+    ];
 
     const openSheet = (id?: string) => {
         if (id) {
@@ -240,6 +266,44 @@ export default function Mine() {
                 </Text>
             </Pressable>
 
+            {/* 三个快捷入口：喜欢 / 最近 / 本地 */}
+            <View style={styles.quickRow}>
+                {quickEntries.map(entry => (
+                    <Pressable
+                        key={entry.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={entry.label}
+                        onPress={entry.onPress}
+                        style={({ pressed }) => [
+                            styles.quickItem,
+                            {
+                                backgroundColor: palette.surface,
+                                borderColor: palette.divider,
+                                opacity: pressed ? 0.7 : 1,
+                            },
+                        ]}>
+                        <View
+                            style={[
+                                styles.quickCircle,
+                                { backgroundColor: palette.accentSoft },
+                            ]}>
+                            <Icon
+                                name={entry.icon}
+                                size={rpx(40)}
+                                color={palette.accent}
+                            />
+                        </View>
+                        <Text
+                            style={[
+                                styles.quickLabel,
+                                { color: palette.text },
+                            ]}>
+                            {entry.label}
+                        </Text>
+                    </Pressable>
+                ))}
+            </View>
+
             {/* 继续收听：点单曲直接播放，点“全部”进入历史记录 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
@@ -283,12 +347,27 @@ export default function Mine() {
                 )}
             </View>
 
-            {/* 我的歌单：我喜欢 + 自建歌单 + 新建/导入 + 本地音乐 */}
+            {/* 我的歌单：我喜欢 + 自建歌单；收藏歌单作为并列入口 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: palette.text }]}>
-                        {`我的歌单 ${sheets.length}`}
-                    </Text>
+                    <View style={styles.sheetTabs}>
+                        <Text
+                            style={[styles.sectionTitle, { color: palette.text }]}>
+                            {`我的歌单 ${sheets.length}`}
+                        </Text>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="收藏歌单"
+                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}>
+                            <Text
+                                style={[
+                                    styles.sheetTabLink,
+                                    { color: palette.accent },
+                                ]}>
+                                收藏歌单
+                            </Text>
+                        </Pressable>
+                    </View>
                     <View style={styles.sheetActions}>
                         <IconButton
                             name="plus"
@@ -300,6 +379,7 @@ export default function Mine() {
                             name="inbox-arrow-down"
                             sizeType="normal"
                             accessibilityLabel="导入歌单"
+                            style={styles.actionIconGap}
                             onPress={() => showPanel("ImportMusicSheet")}
                         />
                     </View>
@@ -322,26 +402,6 @@ export default function Mine() {
                             onPress={() => openSheet(sheet.id)}
                         />
                     ))}
-                    <ActionCard
-                        icon="plus"
-                        title="新建歌单"
-                        onPress={() => showPanel("CreateMusicSheet")}
-                    />
-                    <ActionCard
-                        icon="inbox-arrow-down"
-                        title="导入歌单"
-                        onPress={() => showPanel("ImportMusicSheet")}
-                    />
-                    <ActionCard
-                        icon="folder-music-outline"
-                        title="本地音乐"
-                        subtitle={
-                            starredSheets.length
-                                ? `收藏 ${starredSheets.length} 个歌单`
-                                : undefined
-                        }
-                        onPress={() => navigate(ROUTE_PATH.LOCAL)}
-                    />
                 </CardRail>
 
                 {/* 列表：自建歌单 */}
@@ -524,8 +584,46 @@ const styles = StyleSheet.create({
     sectionMore: {
         fontSize: rpx(24),
     },
+    sheetTabs: {
+        flexDirection: "row",
+        alignItems: "baseline",
+    },
+    sheetTabLink: {
+        fontSize: rpx(26),
+        fontWeight: "600",
+        marginLeft: rpx(24),
+    },
     sheetActions: {
         flexDirection: "row",
+        alignItems: "center",
+    },
+    // 右上角「+」与「导入」拉开间距，避免误触
+    actionIconGap: {
+        marginLeft: rpx(32),
+    },
+    quickRow: {
+        flexDirection: "row",
+        marginTop: rpx(28),
+    },
+    quickItem: {
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: rpx(22),
+        marginHorizontal: rpx(6),
+        borderRadius: rpx(24),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    quickCircle: {
+        width: rpx(84),
+        height: rpx(84),
+        borderRadius: rpx(42),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    quickLabel: {
+        fontSize: rpx(24),
+        fontWeight: "600",
+        marginTop: rpx(12),
     },
     emptyTip: {
         fontSize: rpx(24),
