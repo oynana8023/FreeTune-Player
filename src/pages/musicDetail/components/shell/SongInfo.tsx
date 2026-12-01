@@ -14,7 +14,7 @@ interface IProps {
 /**
  * 封面下方的歌词预览 + 歌曲信息
  *
- * 显示当前句前后共 5 行歌词（当前句高亮，其余弱化），往上靠紧跟圆圈。
+ * 显示当前句前后共 5 行歌词（当前句高亮，其余弱化），行距舒展、垂直居中不拥挤。
  * 点这块进入完整歌词页。无歌词时给友好提示。
  * 全部使用暖阳前景 token，与主题一致。
  */
@@ -94,8 +94,7 @@ const styles = StyleSheet.create({
     },
     lyricBox: {
         alignItems: "center",
-        justifyContent: "flex-start",
-        minHeight: rpx(200),
+        justifyContent: "center",
     },
     lyricLine: {
         textAlign: "center",
@@ -107,11 +106,11 @@ const styles = StyleSheet.create({
     },
     otherLyric: {
         fontSize: rpx(26),
-        marginTop: rpx(10),
+        marginTop: rpx(20),
     },
     subtitle: {
         fontSize: rpx(23),
-        marginTop: rpx(12),
+        marginTop: rpx(24),
         textAlign: "center",
         includeFontPadding: false,
     },
