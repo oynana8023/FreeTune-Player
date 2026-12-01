@@ -8,7 +8,8 @@ import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import globalStyle from "@/constants/globalStyle";
 import i18n from "@/core/i18n";
 import { useParams } from "@/core/router";
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
+import ConceptBackground from "@/components/base/conceptBackground";
 import useHardwareBack from "@/hooks/useHardwareBack";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
@@ -57,7 +58,7 @@ export default function FileSelector() {
         [checkedItems],
     );
     const navigation = useNavigation();
-    const colors = useColors();
+    const palette = useConceptPalette();
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
@@ -224,12 +225,13 @@ export default function FileSelector() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
-            <StatusBar />
-            <View style={[style.header, { backgroundColor: colors.appBar }]}>
+            <ConceptBackground ratio={0.3} />
+            <StatusBar backgroundColor="transparent" />
+            <View style={[style.header, { backgroundColor: palette.accent }]}>
                 <IconButton
                     sizeType="small"
                     name="arrow-long-left"
-                    color={colors.appBarText}
+                    color={palette.onAccent}
                     onPress={() => {
                         // 返回上一级
                         if (currentPath.parent !== null) {
@@ -276,7 +278,7 @@ export default function FileSelector() {
                     style={[
                         style.scanBtn,
                         {
-                            backgroundColor: colors.appBar,
+                            backgroundColor: palette.accent,
                         },
                     ]}>
                     <ThemeText

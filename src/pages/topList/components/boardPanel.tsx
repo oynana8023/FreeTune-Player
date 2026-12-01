@@ -1,45 +1,64 @@
 import React, { memo } from "react";
-import { SectionList, SectionListProps, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import rpx from "@/utils/rpx";
 import { IPluginTopListResult } from "../store/atoms";
 import { RequestStateCode } from "@/constants/commonConst";
 import Loading from "@/components/base/loading";
-import TopListItem from "@/components/mediaItem/topListItem";
 import ThemeText from "@/components/base/themeText";
 import ListEmpty from "@/components/base/listEmpty";
+import { useBreakpoint } from "@/hooks/useOrientation";
+import { useConceptPalette } from "@/constants/conceptTokens";
+import TopListCard from "./topListCard";
 
 interface IBoardPanelProps {
     hash: string;
     topListData: IPluginTopListResult;
 }
+
 function BoardPanel(props: IBoardPanelProps) {
     const { hash, topListData } = props ?? {};
+    const breakpoint = useBreakpoint();
+    const palette = useConceptPalette();
+    const numColumns =
+        breakpoint === "expanded" ? 5 : breakpoint === "medium" ? 4 : 3;
 
-    const renderItem: SectionListProps<IMusic.IMusicSheetItemBase>["renderItem"] =
-        ({ item }) => {
-            return <TopListItem topListItem={item} pluginHash={hash} />;
-        };
+    if (topListData?.state !== RequestStateCode.FINISHED) {
+        return <Loading />;
+    }
 
-    const renderSectionHeader: SectionListProps<IMusic.IMusicSheetItemBase>["renderSectionHeader"] =
-        ({ section: { title } }) => {
-            return (
-                <View style={style.sectionHeader}>
-                    <ThemeText fontWeight="bold" fontSize="title">
-                        {title}
-                    </ThemeText>
-                </View>
-            );
-        };
+    const sections = topListData?.data ?? [];
+    const hasData = sections.some(group => group?.data?.length);
 
-    return topListData?.state !== RequestStateCode.FINISHED ? (
-        <Loading />
-    ) : (
-        <SectionList
-            renderItem={renderItem}
-            renderSectionHeader={renderSectionHeader}
-            ListEmptyComponent={<ListEmpty state={topListData?.state} />}
-            sections={topListData?.data || []}
-        />
+    return (
+        <ScrollView style={style.scroll} showsVerticalScrollIndicator={false}>
+            {!hasData ? <ListEmpty state={topListData?.state} /> : null}
+            {sections.map((group, gi) =>
+                group?.data?.length ? (
+                    <View key={`section-${gi}`} style={style.section}>
+                        {group.title ? (
+                            <ThemeText
+                                fontWeight="bold"
+                                fontSize="title"
+                                style={{ color: palette.text }}>
+                                {group.title}
+                            </ThemeText>
+                        ) : null}
+                        <View style={style.grid}>
+                            {group.data.map((item, ii) => (
+                                <View
+                                    key={`${item.platform}-${item.id}-${ii}`}
+                                    style={[
+                                        style.gridItem,
+                                        { width: `${100 / numColumns}%` },
+                                    ]}>
+                                    <TopListCard pluginHash={hash} item={item} />
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                ) : null,
+            )}
+        </ScrollView>
     );
 }
 
@@ -49,12 +68,22 @@ export default memo(
 );
 
 const style = StyleSheet.create({
-    wrapper: {
-        width: rpx(750),
+    scroll: {
+        flex: 1,
     },
-    sectionHeader: {
+    section: {
         marginTop: rpx(28),
-        marginBottom: rpx(24),
-        marginLeft: rpx(24),
+        marginBottom: rpx(12),
+        marginHorizontal: rpx(24),
+    },
+    grid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        marginTop: rpx(20),
+    },
+    gridItem: {
+        alignItems: "center",
+        justifyContent: "flex-start",
+        marginBottom: rpx(8),
     },
 });

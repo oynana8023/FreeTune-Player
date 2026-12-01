@@ -25,6 +25,7 @@ import Animated, {
 import Portal from "./portal";
 import ListItem from "./listItem";
 import { IIconName } from "@/components/base/icon.tsx";
+import { useConceptPalette } from "@/constants/conceptTokens";
 
 interface IAppBarProps {
     titleTextOpacity?: number;
@@ -75,10 +76,14 @@ export default function AppBar(props: IAppBarProps) {
     } = props;
 
     const colors = useColors();
+    const palette = useConceptPalette();
     const navigation = useNavigation();
 
-    const bgColor = backgroundColor ?? color(colors.appBar ?? colors.primary).toString();
-    const contentColor = _color ?? colors.appBarText;
+    // 暖阳主题：默认顶栏用渐变顶色（与 ConceptBackground 无缝衔接）+ 暖棕文字，
+    // 不再用上游那条深灰/纯色 appBar。显式传入 backgroundColor/color 的页面（如设置页）优先。
+    const bgColor =
+        backgroundColor ?? palette.gradient[0];
+    const contentColor = _color ?? palette.text;
 
     const [showMenu, setShowMenu] = useState(false);
     const [menuIconLayout, setMenuIconLayout] =

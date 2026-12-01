@@ -17,6 +17,7 @@ import {
     readEnvelope,
     writeCache,
 } from "@/utils/queryCache";
+import { resolveTopListCover } from "@/utils/topListCover";
 
 /**
  * 首页主体（发现页）
@@ -150,48 +151,6 @@ type TopListEntry = {
     /** 已解析好的封面（可能是榜单 logo，也可能是第一首歌的封面） */
     cover?: string;
 };
-
-/** 默认/占位封面：空串，或明显的默认图 URL（含 default/placeholder/transparent 等） */
-function isPlaceholderCover(cover?: string): boolean {
-    if (!cover) return true;
-    const lower = cover.toLowerCase();
-    return (
-        lower.includes("default") ||
-        lower.includes("placeholder") ||
-        lower.includes("transparent") ||
-        lower.includes("nopic") ||
-        lower.includes("noimage")
-    );
-}
-
-/**
- * 解析榜单封面：
- * 1) 榜单自身有有效 logo 直接用；
- * 2) 没有或为默认图 → 取榜单第一首歌的封面。
- * 结果写入独立缓存，避免每次冷启动都去请求榜单详情。
- */
-async function resolveTopListCover(
-    plugin: ReturnType<
-        typeof PluginManager.getSortedPluginsWithAbility
-    >[number],
-    item: IMusic.IMusicSheetItemBase,
-): Promise<string | undefined> {
-    const ownCover = item.coverImg ?? item.artwork;
-    if (!isPlaceholderCover(ownCover)) {
-        return ownCover;
-    }
-    try {
-        const detail = await plugin.methods?.getTopListDetail?.(item, 1);
-        const firstSong = detail?.musicList?.[0];
-        const fallback = firstSong?.artwork;
-        if (typeof fallback === "string" && !isPlaceholderCover(fallback)) {
-            return fallback;
-        }
-    } catch {
-        // 详情拉取失败则保持 undefined，由卡片显示默认占位图
-    }
-    return undefined;
-}
 
 /** 板块二：音乐排行 · 独属于你 */
 function TopListSection() {

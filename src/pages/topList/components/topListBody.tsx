@@ -5,7 +5,7 @@ import PluginManager from "@/core/pluginManager";
 import { TabBar, TabView } from "react-native-tab-view";
 import { fontWeightConst } from "@/constants/uiConst";
 import BoardPanelWrapper from "./boardPanelWrapper";
-import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import NoPlugin from "@/components/base/noPlugin";
 import i18n from "@/core/i18n";
 
@@ -15,7 +15,7 @@ export default function TopListBody() {
         title: _.name,
     }));
     const [index, setIndex] = useState(0);
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     const renderScene = useCallback(
         (props: { route: { key: string } }) => (
@@ -40,8 +40,8 @@ export default function TopListBody() {
                     style={styles.tabBarStyle}
                     tabStyle={styles.tabStyle}
                     scrollEnabled
-                    inactiveColor={colors.text}
-                    activeColor={colors.primary}
+                    inactiveColor={palette.textSecondary}
+                    activeColor={palette.accent}
                     renderLabel={({ route, focused, color }) => (
                         <Text
                             numberOfLines={1}
@@ -57,7 +57,7 @@ export default function TopListBody() {
                         </Text>
                     )}
                     indicatorStyle={{
-                        backgroundColor: colors.primary,
+                        backgroundColor: palette.accent,
                         height: rpx(4),
                     }}
                 />

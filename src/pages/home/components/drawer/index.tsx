@@ -1,7 +1,7 @@
 import Divider from "@/components/base/divider";
 import { IIconName } from "@/components/base/icon.tsx";
 import ListItem from "@/components/base/listItem";
-import PageBackground from "@/components/base/pageBackground";
+import ConceptBackground from "@/components/base/conceptBackground";
 import ThemeText from "@/components/base/themeText";
 import { showDialog } from "@/components/dialogs/useDialog";
 import { showPanel } from "@/components/panels/usePanel";
@@ -82,7 +82,7 @@ function HomeDrawer(props: any) {
 
     return (
         <>
-            <PageBackground />
+            <ConceptBackground ratio={0.5} />
             <DrawerContentScrollView {...[props]} style={style.scrollWrapper}>
                 <View style={style.header}>
                     <ThemeText fontSize="appbar" fontWeight="bold">
