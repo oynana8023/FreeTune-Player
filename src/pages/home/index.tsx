@@ -79,6 +79,8 @@ export default function App() {
         <LeftDrawer.Navigator
             screenOptions={{
                 headerShown: false,
+                // 菜单按钮在「我的」页右上角，抽屉也从右侧滑出，方向一致
+                drawerPosition: "right",
                 drawerStyle: {
                     width: "80%",
                 },
