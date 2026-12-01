@@ -15,6 +15,7 @@ import {
     fetchSurpriseSongs,
     getBannerSongsSync,
 } from "@/utils/surpriseSongs";
+import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import rpx from "@/utils/rpx";
 import MusicBar from "@/components/musicBar";
 
@@ -34,6 +35,15 @@ export default function SurpriseSongs() {
     );
     const [noPlugin, setNoPlugin] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+    const dataVersion = useDiscoverDataVersion();
+
+    // 后台刷新落地后自动重读缓存更新列表（前台无需等待）
+    useEffect(() => {
+        if (dataVersion > 0) {
+            const latest = getBannerSongsSync(30);
+            if (latest?.length) setSongs(latest);
+        }
+    }, [dataVersion]);
 
     const refresh = useCallback(async (force = false) => {
         if (!PluginManager.getSortedPluginsWithAbility("getTopLists").length) {

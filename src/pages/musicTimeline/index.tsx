@@ -7,11 +7,8 @@ import StatusBar from "@/components/base/statusBar";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import globalStyle from "@/constants/globalStyle";
-import {
-    formatListenDuration,
-    IPlayStatEntry,
-    usePlayStats,
-} from "@/core/playStats";
+import { formatListenDuration, usePlayStats } from "@/core/playStats";
+import { extractGenres, extractKeywords } from "@/utils/tasteProfile";
 import rpx from "@/utils/rpx";
 
 /**
@@ -29,89 +26,6 @@ const TIME_BUCKETS = [
     { label: "下午", from: 14, to: 17 },
     { label: "夜晚", from: 18, to: 23 },
 ];
-
-const STOP_WORDS = new Set([
-    "的", "了", "和", "在", "是", "我", "你", "他", "与", "及",
-    "一个", "这首", "那首", "没有", "就是", "不是", " feat", "remix",
-    "live", "official", "version", "instrumental", "cover", "mix",
-]);
-
-const GENRE_RULES = [
-    { name: "古风国风", words: ["古风", "国风", "中国风", "戏腔", "古韵", "江湖", "古装"] },
-    { name: "民谣", words: ["民谣", "folk", "吉他", "弹唱"] },
-    { name: "摇滚", words: ["摇滚", "rock", "乐队", "金属", "朋克", "硬核"] },
-    { name: "说唱", words: ["说唱", "rap", "hiphop", "嘻哈", "freestyle"] },
-    { name: "电子", words: ["电子", "edm", "电音", "舞曲", "dj"] },
-    { name: "古典", words: ["古典", "钢琴", "小提琴", "交响", "classical", "奏鸣"] },
-    { name: "爵士", words: ["爵士", "jazz", "布鲁斯", "蓝调"] },
-    { name: "轻音乐", words: ["轻音乐", "纯音乐", "钢琴曲", "治愈", "睡眠"] },
-    { name: "流行", words: ["流行", "情歌", "pop"] },
-];
-
-function bump(map: Map<string, number>, word: string) {
-    const w = word.trim();
-    if (!w || STOP_WORDS.has(w.toLowerCase())) {
-        return;
-    }
-    map.set(w, (map.get(w) ?? 0) + 1);
-}
-
-/** 从歌名/歌手推导高频词；歌手名优先，噪声词需出现 2 次以上 */
-function extractKeywords(entries: IPlayStatEntry[]): string[] {
-    const freq = new Map<string, number>();
-    entries.slice(0, 150).forEach(entry => {
-        const artist = (entry.artist ?? "").split(/[、,，/&;；]/)[0].trim();
-        if (artist && artist.length <= 10) {
-            bump(freq, artist);
-        }
-        const title = (entry.title ?? "").replace(/[（(][^)）]*[)）]/g, "");
-        const runs = title.match(/[\u4e00-\u9fa5]{2,}/g) ?? [];
-        runs.forEach(run => {
-            for (let len = 2; len <= 3; len++) {
-                for (let i = 0; i + len <= run.length; i++) {
-                    bump(freq, run.slice(i, i + len));
-                }
-            }
-        });
-        (title.match(/[a-zA-Z]{3,}/g) ?? []).forEach(word =>
-            bump(freq, word.toLowerCase()),
-        );
-    });
-    const result = [...freq.entries()]
-        .filter(([, count]) => count >= 2)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 8)
-        .map(([word]) => word);
-    // 数据较少时用歌手名补足，避免关键词区空白
-    if (result.length < 4) {
-        entries.slice(0, 4).forEach(entry => {
-            const artist = (entry.artist ?? "").split(/[、,，/&;；]/)[0].trim();
-            if (artist && !result.includes(artist) && result.length < 6) {
-                result.push(artist);
-            }
-        });
-    }
-    return result;
-}
-
-function extractGenres(entries: IPlayStatEntry[]): string[] {
-    const text = entries
-        .slice(0, 150)
-        .map(entry => `${entry.title ?? ""} ${entry.artist ?? ""}`)
-        .join(" ")
-        .toLowerCase();
-    return GENRE_RULES.map(rule => ({
-        name: rule.name,
-        score: rule.words.reduce(
-            (sum, word) => sum + (text.includes(word.toLowerCase()) ? 1 : 0),
-            0,
-        ),
-    }))
-        .filter(item => item.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 3)
-        .map(item => item.name);
-}
 
 export default function MusicTimeline() {
     const palette = useConceptPalette();
@@ -398,17 +312,21 @@ export default function MusicTimeline() {
                             {genres.length ? (
                                 genres.map(genre => (
                                     <View
-                                        key={genre}
+                                        key={genre.name}
                                         style={[
                                             styles.tag,
-                                            { backgroundColor: palette.surfaceMuted },
+                                            {
+                                                backgroundColor: palette.accentSoft,
+                                                borderWidth: StyleSheet.hairlineWidth,
+                                                borderColor: palette.divider,
+                                            },
                                         ]}>
                                         <Text
                                             style={[
                                                 styles.tagText,
-                                                { color: palette.text },
+                                                { color: palette.accent },
                                             ]}>
-                                            {genre}
+                                            {genre.name}
                                         </Text>
                                     </View>
                                 ))

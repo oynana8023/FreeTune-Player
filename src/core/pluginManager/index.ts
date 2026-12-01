@@ -21,7 +21,12 @@ import { copyFile, readDir, readFile, unlink, writeFile } from "react-native-fs"
 import { showToast } from "@/components/base/toast";
 import { devLog, errorLog, trace } from "../../utils/log";
 import pluginMeta from "./meta";
-import { localFilePlugin, Plugin, PluginState } from "./plugin";
+import {
+    localFilePlugin,
+    Plugin,
+    PluginState,
+    PluginErrorReason,
+} from "./plugin";
 import i18n from "../i18n";
 import getOrCreateMMKV from "@/utils/getOrCreateMMKV";
 import { safeParse } from "@/utils/jsonUtil";
@@ -320,7 +325,10 @@ class PluginManager implements IPluginManager, IInjectable {
                     }
                 }
 
-                if (plugin.hash !== "") {
+                if (
+                    plugin.hash !== "" &&
+                    plugin.state === PluginState.Mounted
+                ) {
                     const fn = nanoid();
                     const _pluginPath = `${pathConst.pluginPath}${fn}.js`;
                     await writeFile(_pluginPath, funcCode, "utf8");
@@ -344,7 +352,10 @@ class PluginManager implements IPluginManager, IInjectable {
                 }
                 return {
                     success: false,
-                    message: "插件无法解析",
+                    message:
+                        plugin.errorReason === PluginErrorReason.VersionNotMatch
+                            ? "插件版本与当前 App 不兼容"
+                            : "插件无法解析",
                     pluginUrl: url,
                 };
             } else {

@@ -47,6 +47,52 @@ export function withTimeout<T>(
 }
 
 /**
+ * 后台续跑的超时包装（stale-while-revalidate 的关键）。
+ *
+ * 与 withTimeout 的区别：
+ * - withTimeout：超时后返回 fallback，调用方拿到的就是这个 fallback（请求结果被丢弃）；
+ * - withTimeoutKeepFetching：超时后**立即**用 fallback 让前台转圈结束、界面恢复可交互，
+ *   但原始请求并没有被取消，它继续在后台慢慢跑；跑完后通过 onSettled 把结果落盘到缓存，
+ *   下次打开/进入页面即可秒出新数据。
+ *
+ * 这样「前台不等待、后台不中断」，既流畅又能最终拿到新内容。
+ */
+export function withTimeoutKeepFetching<T>(
+    promise: Promise<T>,
+    ms: number,
+    fallback: T,
+    onSettled: (result: T) => void,
+): Promise<T> {
+    return new Promise<T>(resolve => {
+        let timedOut = false;
+        const timer = setTimeout(() => {
+            timedOut = true;
+            resolve(fallback); // 前台立即继续，不再转圈
+        }, ms);
+
+        promise.then(
+            value => {
+                if (!timedOut) {
+                    clearTimeout(timer);
+                    resolve(value);
+                }
+                // 无论是否超时，结果都在后台落地（超时分支里此时前台早已继续）
+                try {
+                    onSettled(value);
+                } catch { }
+            },
+            () => {
+                if (!timedOut) {
+                    clearTimeout(timer);
+                    resolve(fallback);
+                }
+                // 失败不写缓存，保留旧数据
+            },
+        );
+    });
+}
+
+/**
  * 带并发上限的 map。
  * 用于把「一次刷新发起几十个插件请求」压到可控峰值，避免 JS 线程被瞬时打满。
  */

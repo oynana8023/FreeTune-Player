@@ -1017,16 +1017,40 @@ export class Plugin {
     }
 
     private checkValid(_instance: IPlugin.IPluginDefine) {
-        /** 版本号校验 */
-        if (
-            _instance.appVersion &&
-            !satisfies(DeviceInfo.getVersion(), _instance.appVersion)
-        ) {
-            throw {
-                instance: _instance,
-                state: PluginState.Error,
-                errorReason: PluginErrorReason.VersionNotMatch,
-            };
+        /**
+         * 版本号校验（兼容处理）
+         *
+         * 本 App 是独立维护版，版本号从上游的 0.6.x 提升到了 1.0.0，
+         * 但绝大多数音乐源插件声明的 appVersion 仍是 ^0.6.0 / >=0.6.0 这类范围。
+         * 若直接用 1.0.0 去匹配，会把这些插件全部误判为版本不匹配 → 安装后不显示。
+         *
+         * 处理：只要插件声明的版本范围能兼容「0.6.x 基线」或当前版本，就放行；
+         * 且校验异常（非法版本串）不再致命，避免个别插件把整个解析流程带崩。
+         */
+        if (_instance.appVersion) {
+            const current = DeviceInfo.getVersion();
+            // 兼容基线：插件生态主要围绕 0.6.x 编写，用 0.6.9 作为兼容锚点
+            const compatAnchors = [
+                current,
+                "0.6.9",
+                "0.6.2",
+                "0.6.0",
+                "0.5.0",
+            ];
+            let matched = false;
+            try {
+                matched = compatAnchors.some(v => satisfies(v, _instance.appVersion!));
+            } catch {
+                // 版本串非法：宽容放行，不阻断插件安装
+                matched = true;
+            }
+            if (!matched) {
+                throw {
+                    instance: _instance,
+                    state: PluginState.Error,
+                    errorReason: PluginErrorReason.VersionNotMatch,
+                };
+            }
         }
         return true;
     }

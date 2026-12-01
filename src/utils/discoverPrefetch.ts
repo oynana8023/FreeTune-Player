@@ -8,6 +8,7 @@
  *
  * 同时统一发现页三类缓存的 key 计算，避免各模块各算一套导致预热读不到。
  */
+import { atom, getDefaultStore, useAtomValue } from "jotai";
 import PluginManager from "@/core/pluginManager";
 import { readEnvelope, writeCache } from "@/utils/queryCache";
 
@@ -36,6 +37,23 @@ export function getDiscoverCacheKey(type: DiscoverCacheType): string {
 
 /** 内存快照：key -> data（只存 data，新鲜度判断仍在各数据源侧） */
 const memory = new Map<string, unknown>();
+
+/**
+ * 数据版本计数器：每当后台刷新把新数据落地时 +1。
+ * 页面订阅它即可在后台数据到达后自动重读内存快照刷新 UI，
+ * 无需等待前台请求、也不阻塞交互。
+ */
+const dataVersionAtom = atom(0);
+
+/** 订阅发现页数据版本（后台刷新落地后变化） */
+export function useDiscoverDataVersion(): number {
+    return useAtomValue(dataVersionAtom);
+}
+
+/** bump 数据版本，通知订阅页面重读内存快照 */
+function bumpVersion(): void {
+    getDefaultStore().set(dataVersionAtom, v => v + 1);
+}
 
 /** 写入内存快照（数据源写缓存时同步调用，保证内存与磁盘一致） */
 export function setMemoryCache<T>(key: string, data: T): void {
@@ -68,8 +86,9 @@ export function prefetchDiscoverData(): void {
     );
 }
 
-/** 写磁盘缓存 + 同步内存快照，一步到位 */
+/** 写磁盘缓存 + 同步内存快照 + 通知页面刷新（前台无感，后台落地） */
 export function writeDiscoverCache<T>(key: string, data: T): void {
     writeCache(key, data);
     setMemoryCache(key, data);
+    bumpVersion();
 }

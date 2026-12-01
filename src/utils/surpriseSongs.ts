@@ -1,15 +1,15 @@
 import PluginManager from "@/core/pluginManager";
-import {
-    CACHE_TTL,
-    isFresh,
-    readEnvelope,
-} from "@/utils/queryCache";
+import { readEnvelope } from "@/utils/queryCache";
 import {
     getDiscoverCacheKey,
     getMemoryCache,
     writeDiscoverCache,
 } from "@/utils/discoverPrefetch";
-import { mapWithConcurrency, withTimeout } from "@/utils/asyncUtils";
+import {
+    mapWithConcurrency,
+    withTimeout,
+    withTimeoutKeepFetching,
+} from "@/utils/asyncUtils";
 
 /**
  * 「每日惊喜」数据源：从所有已安装音源插件的排行榜里随机抽歌。
@@ -98,9 +98,17 @@ async function fetchFromNetwork(count: number): Promise<IMusic.IMusicItem[]> {
 }
 
 /**
- * 拉取「每日惊喜」列表（带持久化缓存 + 后台刷新）。
+ * 拉取「每日惊喜」列表（持久化缓存 + 后台静默刷新）。
+ *
+ * 关键行为（stale-while-revalidate）：
+ * - 有缓存（无论是否强制）：立即返回旧数据让前台秒出、转圈马上结束；
+ *   同时后台继续慢慢拉取新数据，落地后通过 writeDiscoverCache 通知页面刷新。
+ *   因此下拉刷新「不会停在中途」，只是把获取新内容放到后台完成。
+ * - 无缓存（首次）：必须等一次网络，用 withTimeoutKeepFetching 设前台上限，
+ *   超时先放行，但请求仍在后台跑完并落地。
+ *
  * @param count 数量
- * @param force 换一批时强制重新抽取并刷新缓存
+ * @param force 换一批 / 下拉刷新时强制重新抽取
  */
 export async function fetchSurpriseSongs(
     count = 30,
@@ -110,26 +118,24 @@ export async function fetchSurpriseSongs(
     const env = readEnvelope<IMusic.IMusicItem[]>(key);
     const cached = env?.data;
 
-    // 命中且未过期：直接用缓存
-    if (!force && cached?.length && isFresh(env?.ts, CACHE_TTL.DAILY)) {
-        return cached.slice(0, count);
-    }
-
-    // 有过期缓存：先返回旧数据展示，后台静默刷新
-    if (!force && cached?.length) {
+    // 有缓存：前台立即用旧数据（新鲜或过期都一样先出），后台续跑刷新
+    if (cached?.length) {
         refreshInBackground(key, count);
         return cached.slice(0, count);
     }
 
-    // 无缓存或强制刷新：走网络
-    const list = await fetchFromNetwork(count);
-    if (list.length) {
-        writeDiscoverCache(key, list);
-    }
-    return list;
+    // 无缓存（首次）：前台限时等待，后台不中断地跑完并落地
+    return withTimeoutKeepFetching(
+        fetchFromNetwork(count),
+        8000,
+        [] as IMusic.IMusicItem[],
+        list => {
+            if (list.length) writeDiscoverCache(key, list);
+        },
+    );
 }
 
-/** 后台静默刷新，不阻塞调用方 */
+/** 后台静默刷新：不阻塞调用方，跑完后落地缓存并通知页面 */
 function refreshInBackground(key: string, count: number) {
     fetchFromNetwork(count)
         .then(list => {

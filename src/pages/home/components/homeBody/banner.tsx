@@ -9,6 +9,7 @@ import {
     ensureBannerSongs,
     getBannerSongsSync,
 } from "@/utils/surpriseSongs";
+import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import rpx from "@/utils/rpx";
 
 /**
@@ -32,6 +33,15 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
     const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(
         () => getBannerSongsSync(3),
     );
+    const dataVersion = useDiscoverDataVersion();
+
+    // 后台刷新落地后自动重读内存快照（前台无需等待，数据到达即更新）
+    useEffect(() => {
+        if (dataVersion > 0) {
+            const latest = getBannerSongsSync(3);
+            if (latest?.length) setSongs(latest);
+        }
+    }, [dataVersion]);
 
     useEffect(() => {
         let alive = true;

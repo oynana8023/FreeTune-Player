@@ -16,8 +16,13 @@ import {
     getDiscoverCacheKey,
     getMemoryCache,
     writeDiscoverCache,
+    useDiscoverDataVersion,
 } from "@/utils/discoverPrefetch";
-import { mapWithConcurrency, withTimeout } from "@/utils/asyncUtils";
+import {
+    mapWithConcurrency,
+    withTimeout,
+    withTimeoutKeepFetching,
+} from "@/utils/asyncUtils";
 import { resolveTopListCover } from "@/utils/topListCover";
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
@@ -148,6 +153,20 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             readEnvelope<SheetsCacheData>(cacheKey)?.data?.hash,
     );
     const [noPlugin, setNoPlugin] = useState(false);
+    const dataVersion = useDiscoverDataVersion();
+
+    // 后台刷新落地后自动重读缓存刷新 UI（无论前台请求是否已结束）
+    useEffect(() => {
+        if (dataVersion > 0) {
+            const data =
+                getMemoryCache<SheetsCacheData>(cacheKey) ??
+                readEnvelope<SheetsCacheData>(cacheKey)?.data;
+            if (data?.sheets?.length) {
+                setSheets(data.sheets);
+                setPluginHash(data.hash);
+            }
+        }
+    }, [dataVersion, cacheKey]);
 
     useEffect(() => {
         let alive = true;
@@ -188,31 +207,32 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
 
         (async () => {
-            try {
-                const res = await withTimeout(
-                    Promise.resolve(
-                        plugins[0].methods?.getRecommendSheetsByTag?.(
-                            { title: "", id: "" },
-                            1,
-                        ),
+            // 前台限时结束转圈；请求本身在后台继续跑完并落地缓存（不因超时中断）
+            await withTimeoutKeepFetching(
+                Promise.resolve(
+                    plugins[0].methods?.getRecommendSheetsByTag?.(
+                        { title: "", id: "" },
+                        1,
                     ),
-                    REQ_TIMEOUT,
-                    null,
-                );
-                if (alive && res?.data?.length) {
-                    const data = {
-                        sheets: res.data.slice(0, 8),
-                        hash: plugins[0].hash,
-                    } as SheetsCacheData;
-                    setPluginHash(data.hash);
-                    setSheets(data.sheets);
-                    writeDiscoverCache(cacheKey, data);
-                }
-            } catch {
-                // 插件失败则保留缓存/空态
-            } finally {
-                finish();
-            }
+                ).catch(() => null),
+                REQ_TIMEOUT,
+                null,
+                res => {
+                    if (res?.data?.length) {
+                        const data = {
+                            sheets: res.data.slice(0, 8),
+                            hash: plugins[0].hash,
+                        } as SheetsCacheData;
+                        // 后台落地：写缓存 + 通知页面刷新（不依赖 alive）
+                        writeDiscoverCache(cacheKey, data);
+                        if (alive) {
+                            setPluginHash(data.hash);
+                            setSheets(data.sheets);
+                        }
+                    }
+                },
+            );
+            finish();
         })();
         return () => {
             alive = false;
@@ -275,6 +295,17 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             [],
     );
     const [noPlugin, setNoPlugin] = useState(false);
+    const dataVersion = useDiscoverDataVersion();
+
+    // 后台刷新落地后自动重读缓存刷新 UI
+    useEffect(() => {
+        if (dataVersion > 0) {
+            const data =
+                getMemoryCache<TopListEntry[]>(cacheKey) ??
+                readEnvelope<TopListEntry[]>(cacheKey)?.data;
+            if (data?.length) setItems(data);
+        }
+    }, [dataVersion, cacheKey]);
 
     useEffect(() => {
         let alive = true;
