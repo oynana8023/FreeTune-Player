@@ -27,6 +27,11 @@ export default function Mine() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
 
+    // 歌单区页签：我的歌单 / 收藏歌单
+    const [activeTab, setActiveTab] = React.useState<"mine" | "starred">(
+        "mine",
+    );
+
     const sheets = useSheetsBase();
     const starredSheets = useStarredSheets();
     const stats = usePlayStats();
@@ -297,46 +302,49 @@ export default function Mine() {
                 ))}
             </View>
 
-            {/* 我的歌单：我喜欢 + 自建歌单；收藏歌单作为并列入口 */}
+            {/* 我的歌单 / 收藏歌单：切换页签，内容与空提示跟随对应页签 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                     <View style={styles.sheetTabs}>
-                        <View
-                            style={[
-                                styles.sheetTab,
-                                {
-                                    backgroundColor: palette.surfaceGlass,
-                                    borderColor: palette.divider,
-                                },
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.sheetTabText,
-                                    { color: palette.text },
-                                ]}>
-                                我的歌单
-                            </Text>
-                        </View>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="收藏歌单"
-                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}
-                            style={({ pressed }) => [
-                                styles.sheetTab,
-                                {
-                                    backgroundColor: palette.surfaceGlass,
-                                    borderColor: palette.divider,
-                                    opacity: pressed ? 0.7 : 1,
-                                },
-                            ]}>
-                            <Text
-                                style={[
-                                    styles.sheetTabText,
-                                    { color: palette.text },
-                                ]}>
-                                收藏歌单
-                            </Text>
-                        </Pressable>
+                        {(
+                            [
+                                { key: "mine", label: "我的歌单" },
+                                { key: "starred", label: "收藏歌单" },
+                            ] as const
+                        ).map(tab => {
+                            const active = activeTab === tab.key;
+                            return (
+                                <Pressable
+                                    key={tab.key}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={tab.label}
+                                    onPress={() => setActiveTab(tab.key)}
+                                    style={({ pressed }) => [
+                                        styles.sheetTab,
+                                        {
+                                            backgroundColor: active
+                                                ? palette.accentSoft
+                                                : palette.surfaceGlass,
+                                            borderColor: active
+                                                ? palette.accent
+                                                : palette.divider,
+                                            opacity: pressed ? 0.7 : 1,
+                                        },
+                                    ]}>
+                                    <Text
+                                        style={[
+                                            styles.sheetTabText,
+                                            {
+                                                color: active
+                                                    ? palette.accent
+                                                    : palette.text,
+                                            },
+                                        ]}>
+                                        {tab.label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
                     </View>
                     <View style={styles.sheetActions}>
                         <IconButton
@@ -354,98 +362,86 @@ export default function Mine() {
                         />
                     </View>
                 </View>
-                <CardRail>
-                    {favoriteSheet ? (
-                        <SheetCard
-                            title="我喜欢"
-                            cover={favoriteSheet.coverImg ?? favoriteSheet.artwork}
-                            countText={`${favoriteSheet.worksNum ?? 0} 首`}
-                            onPress={() => openSheet(favoriteSheet.id)}
-                        />
-                    ) : null}
-                    {mySheets.map(sheet => (
-                        <SheetCard
-                            key={sheet.id}
-                            title={sheet.title ?? "未命名歌单"}
-                            cover={sheet.coverImg ?? sheet.artwork}
-                            countText={`${sheet.worksNum ?? 0} 首`}
-                            onPress={() => openSheet(sheet.id)}
-                        />
-                    ))}
-                </CardRail>
 
-                {/* 列表：自建歌单 */}
-                <Text
-                    style={[
-                        styles.listCaption,
-                        { color: palette.textSecondary },
-                    ]}>
-                    {`我创建的歌单 ${mySheets.length}`}
-                </Text>
-                {mySheets.length ? (
-                    mySheets.map(sheet =>
-                        renderSheetRow(
-                            sheet.id,
-                            "musical-note",
-                            sheet.title ?? "未命名歌单",
-                            `${sheet.worksNum ?? 0} 首`,
-                            () => openSheet(sheet.id),
-                        ),
-                    )
-                ) : (
-                    <Text
-                        style={[
-                            styles.emptyTip,
-                            { color: palette.textTertiary },
-                        ]}>
-                        点上面的「+」新建一个歌单
-                    </Text>
-                )}
-
-                {/* 列表：收藏歌单（插件源，走插件歌单详情） */}
-                <Text
-                    style={[
-                        styles.listCaption,
-                        styles.listCaptionGap,
-                        { color: palette.textSecondary },
-                    ]}>
-                    {`收藏歌单 ${starredSheets.length}`}
-                </Text>
-                {starredSheets.length ? (
+                {activeTab === "mine" ? (
                     <>
-                        {starredSheets.slice(0, 5).map(sheet =>
-                            renderSheetRow(
-                                `starred-${sheet.id}`,
-                                "bookmark-square",
-                                sheet.title ?? "未命名歌单",
-                                sheet.artist ?? "收藏的歌单",
-                                () =>
-                                    navigate(ROUTE_PATH.PLUGIN_SHEET_DETAIL, {
-                                        sheetInfo: sheet,
-                                    }),
-                            ),
-                        )}
-                        <Pressable
-                            accessibilityRole="button"
-                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}
-                            style={styles.viewAll}>
+                        {mySheets.length ? (
+                            <CardRail>
+                                {mySheets.map(sheet => (
+                                    <SheetCard
+                                        key={sheet.id}
+                                        title={sheet.title ?? "未命名歌单"}
+                                        cover={sheet.coverImg ?? sheet.artwork}
+                                        countText={`${sheet.worksNum ?? 0} 首`}
+                                        onPress={() => openSheet(sheet.id)}
+                                    />
+                                ))}
+                            </CardRail>
+                        ) : null}
+                        {mySheets.length ? (
+                            mySheets.map(sheet =>
+                                renderSheetRow(
+                                    sheet.id,
+                                    "musical-note",
+                                    sheet.title ?? "未命名歌单",
+                                    `${sheet.worksNum ?? 0} 首`,
+                                    () => openSheet(sheet.id),
+                                ),
+                            )
+                        ) : (
                             <Text
                                 style={[
-                                    styles.viewAllText,
-                                    { color: palette.accent },
+                                    styles.emptyTip,
+                                    { color: palette.textTertiary },
                                 ]}>
-                                查看全部收藏 ›
+                                点右上角的「+」新建一个歌单
                             </Text>
-                        </Pressable>
+                        )}
                     </>
                 ) : (
-                    <Text
-                        style={[
-                            styles.emptyTip,
-                            { color: palette.textTertiary },
-                        ]}>
-                        在插件歌单页点收藏，歌单会出现在这里
-                    </Text>
+                    <>
+                        {starredSheets.length ? (
+                            <>
+                                {starredSheets.slice(0, 5).map(sheet =>
+                                    renderSheetRow(
+                                        `starred-${sheet.id}`,
+                                        "bookmark-square",
+                                        sheet.title ?? "未命名歌单",
+                                        sheet.artist ?? "收藏的歌单",
+                                        () =>
+                                            navigate(
+                                                ROUTE_PATH.PLUGIN_SHEET_DETAIL,
+                                                {
+                                                    sheetInfo: sheet,
+                                                },
+                                            ),
+                                    ),
+                                )}
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() =>
+                                        navigate(ROUTE_PATH.STARRED_SHEETS)
+                                    }
+                                    style={styles.viewAll}>
+                                    <Text
+                                        style={[
+                                            styles.viewAllText,
+                                            { color: palette.accent },
+                                        ]}>
+                                        查看全部收藏 ›
+                                    </Text>
+                                </Pressable>
+                            </>
+                        ) : (
+                            <Text
+                                style={[
+                                    styles.emptyTip,
+                                    { color: palette.textTertiary },
+                                ]}>
+                                在插件歌单页点收藏，歌单会出现在这里
+                            </Text>
+                        )}
+                    </>
                 )}
             </View>
         </ScrollView>
@@ -603,15 +599,6 @@ const styles = StyleSheet.create({
         fontSize: rpx(24),
         lineHeight: rpx(36),
         marginTop: rpx(8),
-    },
-    listCaption: {
-        fontSize: rpx(24),
-        marginTop: rpx(24),
-        marginBottom: rpx(12),
-        marginLeft: rpx(2),
-    },
-    listCaptionGap: {
-        marginTop: rpx(36),
     },
     sheetRow: {
         flexDirection: "row",
