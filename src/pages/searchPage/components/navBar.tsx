@@ -22,7 +22,12 @@ import {
     searchResultsAtom,
 } from "../store/atoms";
 
-export default function NavBar() {
+export default function NavBar({
+    autoFocus = true,
+}: {
+    /** 外部带关键词自动搜索时关闭，避免 onFocus 把状态打回编辑态导致结果页出不来 */
+    autoFocus?: boolean;
+}) {
     const search = useSearch();
     const [query, setQuery] = useAtom(queryAtom);
     const setPageStatus = useSetAtom(pageStatusAtom);
@@ -55,7 +60,7 @@ export default function NavBar() {
                     style={style.magnify}
                 />
                 <Input
-                    autoFocus
+                    autoFocus={autoFocus}
                     style={[
                         style.searchBar,
                         {

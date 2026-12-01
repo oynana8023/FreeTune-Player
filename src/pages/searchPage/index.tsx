@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import NavBar from "./components/navBar";
-import { useAtom, useSetAtom } from "jotai";
+import { getDefaultStore, useAtom, useSetAtom } from "jotai";
 import { useParams } from "@/core/router";
 import useSearch from "./hooks/useSearch";
 import { addHistory } from "./common/historySearch";
@@ -29,16 +29,26 @@ export default function () {
     const { t } = useI18N();
     const search = useSearch();
     const params = useParams<"search-page">();
+    // 外部带关键词跳转（如从播放页点歌手/专辑）
+    const keyword = params?.keyword?.trim();
 
     useEffect(() => {
         setSearchResultsState(initSearchResults);
-        // 外部带关键词跳转（如从播放页点歌手/专辑）：自动填入并发起搜索
-        const keyword = params?.keyword?.trim();
+        // 自动填入关键词并发起搜索，无需用户再手动点搜索按钮
         if (keyword) {
             setQuery(keyword);
             setPageStatus(PageStatus.SEARCHING);
             (async () => {
                 await search(keyword, 1);
+                // search 内部插件为异步遍历，这里兜底确保进入结果页；
+                // 若判定为无插件则不覆盖 NO_PLUGIN 状态
+                const currentStatus = getDefaultStore().get(pageStatusAtom);
+                if (
+                    currentStatus === PageStatus.EDITING ||
+                    currentStatus === PageStatus.SEARCHING
+                ) {
+                    setPageStatus(PageStatus.RESULT);
+                }
                 await addHistory(keyword);
             })();
         }
@@ -53,7 +63,7 @@ export default function () {
         <SafeAreaView edges={["bottom", "top"]} style={style.wrapper}>
             <ConceptBackground ratio={0.3} />
             <StatusBar />
-            <NavBar />
+            <NavBar autoFocus={!keyword} />
             <SafeAreaView edges={["left", "right"]} style={style.wrapper}>
                 <View style={style.flex1}>
                     {pageStatus === PageStatus.EDITING && <HistoryPanel />}
