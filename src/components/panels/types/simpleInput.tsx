@@ -36,10 +36,13 @@ export default function SimpleInput(props: ISimpleInputProps) {
     const [input, setInput] = useState("");
     const colors = useColors();
 
+    // 有 hints（如导入歌单的长链接说明）时抬高面板，给输入与说明留足空间
+    const panelHeight = hints && hints.length ? vmax(62) : vmax(34);
+
     return (
         <PanelBase
             keyboardAvoidBehavior="height"
-            height={vmax(30)}
+            height={panelHeight}
             renderBody={() => (
                 <>
                     <PanelHeader
@@ -73,7 +76,9 @@ export default function SimpleInput(props: ISimpleInputProps) {
                         placeholder={placeholder ?? ""}
                         maxLength={maxLength}
                     />
-                    <ScrollView>
+                    <ScrollView
+                        style={style.hintsScroll}
+                        contentContainerStyle={style.hintsScrollContent}>
                         {hints?.length ? (
                             <View style={style.hints}>
                                 {hints.map((_, index) => (
@@ -107,17 +112,28 @@ const style = StyleSheet.create({
         justifyContent: "space-between",
     },
     input: {
-        margin: rpx(24),
+        marginHorizontal: rpx(24),
+        marginTop: rpx(12),
+        marginBottom: rpx(8),
+        minHeight: rpx(88),
         borderRadius: rpx(20),
         fontSize: fontSizeConst.content,
         lineHeight: fontSizeConst.content * 1.5,
-        padding: rpx(12),
+        paddingHorizontal: rpx(20),
+        paddingVertical: rpx(16),
+    },
+    hintsScroll: {
+        flex: 1,
+        marginTop: rpx(8),
+    },
+    hintsScrollContent: {
+        paddingBottom: rpx(24),
     },
     hints: {
-        marginTop: rpx(24),
-        paddingHorizontal: rpx(24),
+        paddingHorizontal: rpx(28),
     },
     hintLine: {
-        marginBottom: rpx(12),
+        marginBottom: rpx(18),
+        lineHeight: rpx(40),
     },
 });

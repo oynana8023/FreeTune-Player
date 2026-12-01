@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import ConceptIconButton from "@/components/base/conceptIconButton";
+import FastImage from "@/components/base/fastImage";
 import Icon, { IIconName } from "@/components/base/icon";
 import IconButton from "@/components/base/iconButton";
 import { showPanel } from "@/components/panels/usePanel";
@@ -11,11 +12,6 @@ import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
-
-import {
-    CardRail,
-    SheetCard,
-} from "@/pages/home/components/homeBody/cardRail";
 
 /**
  * 「我的」页面（概念版结构 · 2026-12 重构）
@@ -78,11 +74,16 @@ export default function Mine() {
         }
     };
 
+    /**
+     * 歌单横列：与「点进歌单详情后」一致的样式——左侧方形圆角封面，
+     * 右侧标题 + 副标题（作品数 / 来源）。无封面时回退到图标占位。
+     */
     const renderSheetRow = (
         key: string,
         icon: IIconName,
         title: string,
-        count: string,
+        subtitle: string,
+        cover: string | undefined,
         onPress: () => void,
     ) => (
         <Pressable
@@ -98,13 +99,18 @@ export default function Mine() {
                     opacity: pressed ? 0.75 : 1,
                 },
             ]}>
-            <View
-                style={[
-                    styles.sheetIcon,
-                    { backgroundColor: palette.surfaceMuted },
-                ]}>
-                <Icon name={icon} size={rpx(32)} color={palette.accent} />
-            </View>
+            {cover ? (
+                <FastImage source={cover} style={styles.sheetCover} />
+            ) : (
+                <View
+                    style={[
+                        styles.sheetCover,
+                        styles.sheetCoverFallback,
+                        { backgroundColor: palette.surfaceMuted },
+                    ]}>
+                    <Icon name={icon} size={rpx(40)} color={palette.accent} />
+                </View>
+            )}
             <View style={styles.sheetInfo}>
                 <Text
                     numberOfLines={1}
@@ -112,11 +118,12 @@ export default function Mine() {
                     {title}
                 </Text>
                 <Text
+                    numberOfLines={1}
                     style={[
                         styles.sheetCount,
                         { color: palette.textTertiary },
                     ]}>
-                    {count}
+                    {subtitle}
                 </Text>
             </View>
             <Icon
@@ -369,25 +376,13 @@ export default function Mine() {
                 {activeTab === "mine" ? (
                     <>
                         {mySheets.length ? (
-                            <CardRail>
-                                {mySheets.map(sheet => (
-                                    <SheetCard
-                                        key={sheet.id}
-                                        title={sheet.title ?? "未命名歌单"}
-                                        cover={sheet.coverImg ?? sheet.artwork}
-                                        countText={`${sheet.worksNum ?? 0} 首`}
-                                        onPress={() => openSheet(sheet.id)}
-                                    />
-                                ))}
-                            </CardRail>
-                        ) : null}
-                        {mySheets.length ? (
                             mySheets.map(sheet =>
                                 renderSheetRow(
                                     sheet.id,
                                     "musical-note",
                                     sheet.title ?? "未命名歌单",
                                     `${sheet.worksNum ?? 0} 首`,
+                                    sheet.coverImg ?? sheet.artwork,
                                     () => openSheet(sheet.id),
                                 ),
                             )
@@ -411,6 +406,7 @@ export default function Mine() {
                                         "bookmark-square",
                                         sheet.title ?? "未命名歌单",
                                         sheet.artist ?? "收藏的歌单",
+                                        sheet.coverImg ?? sheet.artwork,
                                         () =>
                                             navigate(
                                                 ROUTE_PATH.PLUGIN_SHEET_DETAIL,
@@ -606,29 +602,33 @@ const styles = StyleSheet.create({
     sheetRow: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: rpx(16),
+        paddingVertical: rpx(18),
         paddingHorizontal: rpx(20),
         borderRadius: rpx(24),
         borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: rpx(12),
+        marginBottom: rpx(16),
     },
-    sheetIcon: {
-        width: rpx(68),
-        height: rpx(68),
+    // 与歌单详情页一致的方形圆角封面
+    sheetCover: {
+        width: rpx(108),
+        height: rpx(108),
         borderRadius: rpx(18),
+        marginRight: rpx(20),
+    },
+    sheetCoverFallback: {
         alignItems: "center",
         justifyContent: "center",
-        marginRight: rpx(16),
     },
     sheetInfo: {
         flex: 1,
     },
     sheetTitle: {
-        fontSize: rpx(28),
+        fontSize: rpx(30),
+        fontWeight: "600",
     },
     sheetCount: {
-        fontSize: rpx(22),
-        marginTop: rpx(4),
+        fontSize: rpx(24),
+        marginTop: rpx(8),
     },
     viewAll: {
         paddingVertical: rpx(12),
