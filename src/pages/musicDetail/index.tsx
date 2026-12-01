@@ -26,9 +26,10 @@ import rpx from "@/utils/rpx";
  * 播放页（暖阳主题）
  *
  * 顶部：向左返回箭头 + 居中歌名歌手 + 右上角封面；
- * 中部：旋转的圆形封面 + 右侧竖排按钮（喜欢 / 更多，均为真实功能）；
- * 下部：歌词预览（当前句+下一句，点击进完整歌词页）+ 歌手副标题；
- * 底部：进度条 + 三圆按钮 + 循环/评论/列表。
+ * 中上部：旋转的圆形封面（整体下移，顶部留白填充）；
+ * 中部：歌词预览（当前句前后共 5 行，点击进完整歌词页）+ 歌手副标题；
+ * 中下部：右侧竖排按钮（喜欢 / 更多，均下移到歌词下方靠右，方便单手点击）；
+ * 底部：进度条 + 三圆按钮 + 循环/评论/列表（下方仅留少量空白）。
  * 背景走暖阳渐变 token，与全 App 主题一致。
  * 折叠双栏时右栏直接展示歌词，无需跳页。
  */
@@ -64,6 +65,7 @@ export default function MusicDetail() {
                                 navigate(ROUTE_PATH.LYRIC_DETAIL)
                             }
                         />
+                        <View style={styles.topSpacer} />
                         <View style={styles.stage}>
                             <RoundCover
                                 onPress={() =>
@@ -71,9 +73,6 @@ export default function MusicDetail() {
                                     navigate(ROUTE_PATH.LYRIC_DETAIL)
                                 }
                             />
-                            <View style={styles.sideWrap}>
-                                <CoverSideActions />
-                            </View>
                         </View>
                         <SongInfo
                             onPress={() =>
@@ -81,6 +80,9 @@ export default function MusicDetail() {
                                 navigate(ROUTE_PATH.LYRIC_DETAIL)
                             }
                         />
+                        <View style={styles.sideWrap}>
+                            <CoverSideActions />
+                        </View>
                         <View style={styles.spacer} />
                         <PlayerBottom />
                     </View>
@@ -157,22 +159,28 @@ const style = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-    // 圆圈紧跟顶栏靠上，不再 flex:1 居中，消除上下大片留白
+    // 顶部留白：把「圆圈 + 歌词」整体往下推，顶部不再紧贴顶栏
+    topSpacer: {
+        flex: 1,
+        minHeight: rpx(24),
+    },
     stage: {
         flexDirection: "row",
         alignItems: "flex-start",
+        width: "100%",
         paddingTop: rpx(8),
-        paddingLeft: rpx(16),
-        paddingRight: rpx(16),
+        paddingHorizontal: rpx(16),
     },
-    // 侧边按钮下移，与圆圈中部大致齐平偏下
+    // 侧边按钮移到歌词下方、靠右，方便单手点击（流式布局，不再绝对定位贴圆圈）
     sideWrap: {
-        position: "absolute",
-        right: rpx(8),
-        top: "34%",
+        width: "100%",
+        alignItems: "flex-end",
+        paddingRight: rpx(52),
+        marginTop: rpx(8),
     },
-    // 撑开圆圈/歌词与底部控制条之间的剩余空间
+    // 底部仅保留少量留白，消除歌词与进度条之间的大片空白
     spacer: {
-        flex: 1,
+        flex: 0.35,
+        minHeight: rpx(24),
     },
 });
