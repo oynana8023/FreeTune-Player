@@ -34,12 +34,15 @@ export interface IPlayStatsData {
     totalPlayCount: number;
     /** 按播放次数倒序 */
     entries: IPlayStatEntry[];
+    /** 24 小时各时段播放次数（索引 0-23），用于「音乐时光机」时段分析 */
+    hourCounts: number[];
 }
 
 const EMPTY_STATS: IPlayStatsData = {
     totalListenMs: 0,
     totalPlayCount: 0,
     entries: [],
+    hourCounts: new Array(24).fill(0),
 };
 
 const MAX_ENTRIES = 200;
@@ -53,7 +56,23 @@ let initialized = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function cloneEmpty(): IPlayStatsData {
-    return { totalListenMs: 0, totalPlayCount: 0, entries: [] };
+    return {
+        totalListenMs: 0,
+        totalPlayCount: 0,
+        entries: [],
+        hourCounts: new Array(24).fill(0),
+    };
+}
+
+/** 兼容旧版本数据：早期没有 hourCounts 字段 */
+function normalizeHourCounts(raw: number[] | undefined): number[] {
+    const result = new Array(24).fill(0);
+    if (Array.isArray(raw)) {
+        for (let i = 0; i < 24; i++) {
+            result[i] = Number(raw[i]) || 0;
+        }
+    }
+    return result;
 }
 
 function load(): IPlayStatsData {
@@ -68,6 +87,7 @@ function load(): IPlayStatsData {
             totalListenMs: parsed.totalListenMs || 0,
             totalPlayCount: parsed.totalPlayCount || 0,
             entries: parsed.entries,
+            hourCounts: normalizeHourCounts(parsed.hourCounts),
         };
     } else {
         cache = cloneEmpty();
@@ -126,6 +146,8 @@ const PlayStats = {
         entry.playCount += 1;
         entry.lastPlayedAt = Date.now();
         cache.totalPlayCount += 1;
+        // 时段统计：按本地时间的小时累加
+        cache.hourCounts[new Date().getHours()] += 1;
 
         // 只保留播放最多的前 N 首
         cache.entries.sort((a, b) => b.playCount - a.playCount);

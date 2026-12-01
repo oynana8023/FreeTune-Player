@@ -16,6 +16,7 @@ import FileSelector from "@/pages/fileSelector";
 import RecommendSheets from "@/pages/recommendSheets";
 import PluginSheetDetail from "@/pages/pluginSheetDetail";
 import StarredSheets from "@/pages/starredSheets";
+import MusicTimeline from "@/pages/musicTimeline";
 import History from "@/pages/history";
 import SetCustomTheme from "@/pages/setCustomTheme";
 import Permissions from "@/pages/permissions";
@@ -102,6 +103,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.STARRED_SHEETS,
         component: StarredSheets,
+    },
+    {
+        path: ROUTE_PATH.MUSIC_TIMELINE,
+        component: MusicTimeline,
     },
     {
         path: ROUTE_PATH.HISTORY,

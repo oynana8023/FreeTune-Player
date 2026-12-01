@@ -3,23 +3,31 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import ConceptIconButton from "@/components/base/conceptIconButton";
 import Icon, { IIconName } from "@/components/base/icon";
+import IconButton from "@/components/base/iconButton";
+import { showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import LocalMusicSheet from "@/core/localMusicSheet";
 import { useMusicHistory } from "@/core/musicHistory";
 import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
+import TrackPlayer from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
-import Toast from "@/utils/toast";
+
+import {
+    ActionCard,
+    CardRail,
+    MusicCard,
+    SheetCard,
+} from "@/pages/home/components/homeBody/cardRail";
 
 /**
- * 「我的」页面（概念版结构）
+ * 「我的」页面（概念版结构 · 2026-12 重构）
  *
- * 对照原型：顶部标题 + 右上角圆形按钮（搜索 / 设置齿轮）、
- * 用户信息卡、四宫格入口（收藏 / 最近 / 本地 / 已购 -> 我们换成「我的喜欢 / 收藏歌单」）、
- * 听歌时光机（播放时长 + 播放排行）、我创建的歌单。
+ * 顺序：音乐时光机（置顶，只展示统计）→ 继续收听 → 我的歌单 / 收藏歌单。
+ * 与原型的差别：不登录，所以没有头像与用户名；「最近收听」与「继续收听」
+ * 功能重复，合并到继续收听，点“全部”进入历史记录页。
  *
- * 原型里有而我们没有的（赚钱、VIP、会员中心、已购、AI 作品、社区）一律不做。
+ * 首页的横滑歌单卡、新建/导入入口、歌单列表都迁到这里，首页留给发现内容。
  */
 export default function Mine() {
     const palette = useConceptPalette();
@@ -28,19 +36,15 @@ export default function Mine() {
     const sheets = useSheetsBase();
     const starredSheets = useStarredSheets();
     const stats = usePlayStats();
-    /** 本地音乐是独立模块维护的列表，不在 useSheetsBase 里 */
-    const localMusicList = LocalMusicSheet.useMusicList();
-    /** 最近播放走 musicHistory 的 atom，同样不是普通歌单 */
-    const musicHistory = useMusicHistory();
+    const history = useMusicHistory();
 
     const favoriteSheet = sheets.find(it => it.id === MusicSheet.defaultSheet.id);
     /**
-     * 自建歌单：useSheetsBase() 只含本地歌单（platform 恒为「本地」），
-     * 排除默认「我喜欢」即可。注意不能用 !it.platform 过滤——platform 永远有值。
+     * useSheetsBase() 只含本地歌单（含默认「我喜欢」），platform 恒为「本地」，
+     * 不能用 !it.platform 过滤——那样会把自建歌单全排除。
      */
-    const mySheets = sheets.filter(
-        it => it.id !== MusicSheet.defaultSheet.id,
-    );
+    const mySheets = sheets.filter(it => it.id !== MusicSheet.defaultSheet.id);
+    const recentList = history.slice(0, 8);
 
     const openSheet = (id?: string) => {
         if (id) {
@@ -48,19 +52,20 @@ export default function Mine() {
         }
     };
 
-    const renderEntry = (
+    const renderSheetRow = (
+        key: string,
         icon: IIconName,
-        label: string,
-        count: number,
+        title: string,
+        count: string,
         onPress: () => void,
     ) => (
         <Pressable
-            key={label}
+            key={key}
             accessibilityRole="button"
-            accessibilityLabel={`${label}，${count}`}
+            accessibilityLabel={title}
             onPress={onPress}
             style={({ pressed }) => [
-                styles.entry,
+                styles.sheetRow,
                 {
                     backgroundColor: palette.surfaceGlass,
                     borderColor: palette.divider,
@@ -69,23 +74,30 @@ export default function Mine() {
             ]}>
             <View
                 style={[
-                    styles.entryIcon,
-                    { backgroundColor: palette.accentSoft },
+                    styles.sheetIcon,
+                    { backgroundColor: palette.surfaceMuted },
                 ]}>
-                <Icon name={icon} size={rpx(38)} color={palette.accent} />
+                <Icon name={icon} size={rpx(32)} color={palette.accent} />
             </View>
-            <View style={styles.entryTextWrapper}>
-                <Text style={[styles.entryLabel, { color: palette.text }]}>
-                    {label}
+            <View style={styles.sheetInfo}>
+                <Text
+                    numberOfLines={1}
+                    style={[styles.sheetTitle, { color: palette.text }]}>
+                    {title}
                 </Text>
                 <Text
                     style={[
-                        styles.entryCount,
+                        styles.sheetCount,
                         { color: palette.textTertiary },
                     ]}>
                     {count}
                 </Text>
             </View>
+            <Icon
+                name="arrow-right-end-on-rectangle"
+                size={rpx(28)}
+                color={palette.textTertiary}
+            />
         </Pressable>
     );
 
@@ -114,260 +126,295 @@ export default function Mine() {
                 </View>
             </View>
 
-            {/* 用户卡 */}
-            <View
-                style={[
-                    styles.profileCard,
+            {/* 音乐时光机：置顶，只展示统计，点进去是统计页而非历史列表 */}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="音乐时光机，查看听歌统计"
+                onPress={() => navigate(ROUTE_PATH.MUSIC_TIMELINE)}
+                style={({ pressed }) => [
+                    styles.heroCard,
                     {
-                        backgroundColor: palette.surfaceGlass,
-                        borderColor: palette.divider,
+                        backgroundColor: palette.surface,
+                        shadowColor: palette.shadow,
+                        opacity: pressed ? 0.92 : 1,
                     },
                 ]}>
-                <View
-                    style={[
-                        styles.avatar,
-                        { backgroundColor: palette.accentSoft },
-                    ]}>
-                    <Icon name="user" size={rpx(56)} color={palette.accent} />
+                <View style={styles.heroTop}>
+                    <View
+                        style={[
+                            styles.heroBadge,
+                            { backgroundColor: palette.accentSoft },
+                        ]}>
+                        <Text
+                            style={[
+                                styles.heroBadgeText,
+                                { color: palette.accent },
+                            ]}>
+                            你的听歌记忆
+                        </Text>
+                    </View>
+                    <Icon
+                        name="clock-outline"
+                        size={rpx(38)}
+                        color={palette.accent}
+                    />
                 </View>
-                <View style={styles.profileInfo}>
-                    <Text style={[styles.profileName, { color: palette.text }]}>
-                        FreeTune
+                <View style={styles.heroTitleRow}>
+                    <Text style={[styles.heroTitle, { color: palette.text }]}>
+                        音乐
                     </Text>
                     <Text
                         style={[
-                            styles.profileSub,
-                            { color: palette.textSecondary },
+                            styles.heroTitle,
+                            { color: palette.accent },
                         ]}>
-                        {`本地 ${localMusicList.length} 首 · 收藏歌单 ${
-                            starredSheets.length
-                        } 个`}
+                        时光机
                     </Text>
                 </View>
-            </View>
-
-            {/* 四宫格 */}
-            <View style={styles.entryGrid}>
-                {renderEntry(
-                    "heart",
-                    "我的喜欢",
-                    favoriteSheet?.worksNum ?? 0,
-                    () => openSheet(favoriteSheet?.id),
-                )}
-                {renderEntry(
-                    "bookmark-square",
-                    "收藏歌单",
-                    starredSheets.length,
-                    () => {
-                        if (starredSheets.length) {
-                            navigate(ROUTE_PATH.STARRED_SHEETS);
-                        } else {
-                            Toast.warn("还没有收藏歌单，在插件歌单页点收藏");
-                        }
-                    },
-                )}
-                {renderEntry(
-                    "folder-music-outline",
-                    "本地音乐",
-                    localMusicList.length,
-                    () => navigate(ROUTE_PATH.LOCAL),
-                )}
-                {renderEntry(
-                    "clock-outline",
-                    "最近播放",
-                    musicHistory.length,
-                    () => navigate(ROUTE_PATH.HISTORY),
-                )}
-            </View>
-
-            {/* 听歌时光机 */}
-            <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: palette.text }]}>
-                        听歌时光机
-                    </Text>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="查看播放历史"
-                        onPress={() => navigate(ROUTE_PATH.HISTORY)}>
-                        <Text
-                            style={[
-                                styles.sectionMore,
-                                { color: palette.textTertiary },
-                            ]}>
-                            全部 ›
-                        </Text>
-                    </Pressable>
-                </View>
+                <Text
+                    style={[styles.heroSub, { color: palette.textSecondary }]}>
+                    每一次播放，都留在这里
+                </Text>
                 <View
                     style={[
-                        styles.statCard,
-                        {
-                            backgroundColor: palette.surface,
-                            shadowColor: palette.shadow,
-                        },
-                    ]}>
-                    <View style={styles.statRow}>
-                        <View style={styles.statBlock}>
-                            <Text
-                                style={[
-                                    styles.statValue,
-                                    { color: palette.text },
-                                ]}>
-                                {formatListenDuration(stats.totalListenMs)}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.statLabel,
-                                    { color: palette.textTertiary },
-                                ]}>
-                                累计收听
-                            </Text>
-                        </View>
-                        <View
-                            style={[
-                                styles.statDivider,
-                                { backgroundColor: palette.divider },
-                            ]}
-                        />
-                        <View style={styles.statBlock}>
-                            <Text
-                                style={[
-                                    styles.statValue,
-                                    { color: palette.text },
-                                ]}>
-                                {`${stats.totalPlayCount} 次`}
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.statLabel,
-                                    { color: palette.textTertiary },
-                                ]}>
-                                累计播放
-                            </Text>
-                        </View>
-                    </View>
-
-                    {stats.entries.length ? (
-                        stats.entries.slice(0, 3).map((entry, index) => (
-                            <View key={entry.key} style={styles.rankRow}>
-                                <Text
-                                    style={[
-                                        styles.rankIndex,
-                                        {
-                                            color:
-                                                index === 0
-                                                    ? palette.accent
-                                                    : palette.textTertiary,
-                                        },
-                                    ]}>
-                                    {index + 1}
-                                </Text>
-                                <View style={styles.rankInfo}>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={[
-                                            styles.rankTitle,
-                                            { color: palette.text },
-                                        ]}>
-                                        {entry.title}
-                                    </Text>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={[
-                                            styles.rankArtist,
-                                            {
-                                                color: palette.textSecondary,
-                                            },
-                                        ]}>
-                                        {entry.artist ?? "未知歌手"}
-                                    </Text>
-                                </View>
-                                <Text
-                                    style={[
-                                        styles.rankCount,
-                                        { color: palette.textTertiary },
-                                    ]}>
-                                    {`${entry.playCount} 次`}
-                                </Text>
-                            </View>
-                        ))
-                    ) : (
+                        styles.heroDivider,
+                        { backgroundColor: palette.divider },
+                    ]}
+                />
+                <View style={styles.heroStats}>
+                    <View style={styles.heroStatBlock}>
                         <Text
                             style={[
-                                styles.emptyTip,
+                                styles.heroStatValue,
+                                { color: palette.text },
+                            ]}>
+                            {formatListenDuration(stats.totalListenMs)}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.heroStatLabel,
                                 { color: palette.textTertiary },
                             ]}>
-                            还没有播放记录，听几首歌就有了
+                            累计收听
                         </Text>
-                    )}
+                    </View>
+                    <View style={styles.heroStatBlock}>
+                        <Text
+                            style={[
+                                styles.heroStatValue,
+                                { color: palette.text },
+                            ]}>
+                            {`${stats.totalPlayCount} 次`}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.heroStatLabel,
+                                { color: palette.textTertiary },
+                            ]}>
+                            累计播放
+                        </Text>
+                    </View>
+                    <View style={styles.heroStatBlock}>
+                        <Text
+                            style={[
+                                styles.heroStatValue,
+                                { color: palette.text },
+                            ]}>
+                            {`${stats.entries.length} 首`}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.heroStatLabel,
+                                { color: palette.textTertiary },
+                            ]}>
+                            听过的歌
+                        </Text>
+                    </View>
                 </View>
-            </View>
+                <Text
+                    style={[
+                        styles.heroMore,
+                        { color: palette.accent },
+                    ]}>
+                    查看听歌统计 ›
+                </Text>
+            </Pressable>
 
-            {/* 我创建的歌单 */}
+            {/* 继续收听：点单曲直接播放，点“全部”进入历史记录 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: palette.text }]}>
-                        {`我创建的歌单 ${mySheets.length}`}
+                    <Text
+                        onPress={() => navigate(ROUTE_PATH.HISTORY)}
+                        style={[styles.sectionTitle, { color: palette.text }]}>
+                        继续收听
+                    </Text>
+                    <Text
+                        onPress={() => navigate(ROUTE_PATH.HISTORY)}
+                        style={[
+                            styles.sectionMore,
+                            { color: palette.textTertiary },
+                        ]}>
+                        {recentList.length ? "全部 ›" : ""}
                     </Text>
                 </View>
-                {mySheets.length ? (
-                    mySheets.map(sheet => (
-                        <Pressable
-                            key={sheet.id}
-                            accessibilityRole="button"
-                            accessibilityLabel={sheet.title}
-                            onPress={() => openSheet(sheet.id)}
-                            style={({ pressed }) => [
-                                styles.sheetRow,
-                                {
-                                    backgroundColor: palette.surfaceGlass,
-                                    borderColor: palette.divider,
-                                    opacity: pressed ? 0.75 : 1,
-                                },
-                            ]}>
-                            <View
-                                style={[
-                                    styles.sheetIcon,
-                                    { backgroundColor: palette.surfaceMuted },
-                                ]}>
-                                <Icon
-                                    name="musical-note"
-                                    size={rpx(32)}
-                                    color={palette.accent}
-                                />
-                            </View>
-                            <View style={styles.sheetInfo}>
-                                <Text
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.sheetTitle,
-                                        { color: palette.text },
-                                    ]}>
-                                    {sheet.title}
-                                </Text>
-                                <Text
-                                    style={[
-                                        styles.sheetCount,
-                                        { color: palette.textTertiary },
-                                    ]}>
-                                    {`${sheet.worksNum ?? 0} 首`}
-                                </Text>
-                            </View>
-                            <Icon
-                                name="arrow-right-end-on-rectangle"
-                                size={rpx(30)}
-                                color={palette.textTertiary}
+                {recentList.length ? (
+                    <CardRail>
+                        {recentList.map((musicItem, index) => (
+                            <MusicCard
+                                key={`${musicItem.platform}-${musicItem.id}-${index}`}
+                                musicItem={musicItem}
+                                onPress={() =>
+                                    TrackPlayer.playWithReplacePlayList(
+                                        musicItem,
+                                        history,
+                                    )
+                                }
                             />
-                        </Pressable>
-                    ))
+                        ))}
+                    </CardRail>
                 ) : (
                     <Text
                         style={[
                             styles.emptyTip,
                             { color: palette.textTertiary },
                         ]}>
-                        在首页「我创建的歌单」里新建或导入一个歌单
+                        还没有播放记录，听几首歌这里就会出现
+                    </Text>
+                )}
+            </View>
+
+            {/* 我的歌单：我喜欢 + 自建歌单 + 新建/导入 + 本地音乐 */}
+            <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                    <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                        {`我的歌单 ${sheets.length}`}
+                    </Text>
+                    <View style={styles.sheetActions}>
+                        <IconButton
+                            name="plus"
+                            sizeType="normal"
+                            accessibilityLabel="新建歌单"
+                            onPress={() => showPanel("CreateMusicSheet")}
+                        />
+                        <IconButton
+                            name="inbox-arrow-down"
+                            sizeType="normal"
+                            accessibilityLabel="导入歌单"
+                            onPress={() => showPanel("ImportMusicSheet")}
+                        />
+                    </View>
+                </View>
+                <CardRail>
+                    {favoriteSheet ? (
+                        <SheetCard
+                            title="我喜欢"
+                            cover={favoriteSheet.coverImg ?? favoriteSheet.artwork}
+                            countText={`${favoriteSheet.worksNum ?? 0} 首`}
+                            onPress={() => openSheet(favoriteSheet.id)}
+                        />
+                    ) : null}
+                    {mySheets.map(sheet => (
+                        <SheetCard
+                            key={sheet.id}
+                            title={sheet.title ?? "未命名歌单"}
+                            cover={sheet.coverImg ?? sheet.artwork}
+                            countText={`${sheet.worksNum ?? 0} 首`}
+                            onPress={() => openSheet(sheet.id)}
+                        />
+                    ))}
+                    <ActionCard
+                        icon="plus"
+                        title="新建歌单"
+                        onPress={() => showPanel("CreateMusicSheet")}
+                    />
+                    <ActionCard
+                        icon="inbox-arrow-down"
+                        title="导入歌单"
+                        onPress={() => showPanel("ImportMusicSheet")}
+                    />
+                    <ActionCard
+                        icon="folder-music-outline"
+                        title="本地音乐"
+                        subtitle={
+                            starredSheets.length
+                                ? `收藏 ${starredSheets.length} 个歌单`
+                                : undefined
+                        }
+                        onPress={() => navigate(ROUTE_PATH.LOCAL)}
+                    />
+                </CardRail>
+
+                {/* 列表：自建歌单 */}
+                <Text
+                    style={[
+                        styles.listCaption,
+                        { color: palette.textSecondary },
+                    ]}>
+                    {`我创建的歌单 ${mySheets.length}`}
+                </Text>
+                {mySheets.length ? (
+                    mySheets.map(sheet =>
+                        renderSheetRow(
+                            sheet.id,
+                            "musical-note",
+                            sheet.title ?? "未命名歌单",
+                            `${sheet.worksNum ?? 0} 首`,
+                            () => openSheet(sheet.id),
+                        ),
+                    )
+                ) : (
+                    <Text
+                        style={[
+                            styles.emptyTip,
+                            { color: palette.textTertiary },
+                        ]}>
+                        点上面的「+」新建一个歌单
+                    </Text>
+                )}
+
+                {/* 列表：收藏歌单（插件源，走插件歌单详情） */}
+                <Text
+                    style={[
+                        styles.listCaption,
+                        styles.listCaptionGap,
+                        { color: palette.textSecondary },
+                    ]}>
+                    {`收藏歌单 ${starredSheets.length}`}
+                </Text>
+                {starredSheets.length ? (
+                    <>
+                        {starredSheets.slice(0, 5).map(sheet =>
+                            renderSheetRow(
+                                `starred-${sheet.id}`,
+                                "bookmark-square",
+                                sheet.title ?? "未命名歌单",
+                                sheet.artist ?? "收藏的歌单",
+                                () =>
+                                    navigate(ROUTE_PATH.PLUGIN_SHEET_DETAIL, {
+                                        sheetInfo: sheet,
+                                    }),
+                            ),
+                        )}
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() => navigate(ROUTE_PATH.STARRED_SHEETS)}
+                            style={styles.viewAll}>
+                            <Text
+                                style={[
+                                    styles.viewAllText,
+                                    { color: palette.accent },
+                                ]}>
+                                查看全部收藏 ›
+                            </Text>
+                        </Pressable>
+                    </>
+                ) : (
+                    <Text
+                        style={[
+                            styles.emptyTip,
+                            { color: palette.textTertiary },
+                        ]}>
+                        在插件歌单页点收藏，歌单会出现在这里
                     </Text>
                 )}
             </View>
@@ -382,7 +429,7 @@ const styles = StyleSheet.create({
     content: {
         paddingHorizontal: rpx(32),
         paddingTop: rpx(16),
-        paddingBottom: rpx(48),
+        paddingBottom: rpx(64),
     },
     header: {
         flexDirection: "row",
@@ -401,154 +448,111 @@ const styles = StyleSheet.create({
     headerActionGap: {
         marginLeft: rpx(16),
     },
-    profileCard: {
+    heroCard: {
+        borderRadius: rpx(32),
+        padding: rpx(28),
+        shadowOpacity: 0.7,
+        shadowRadius: rpx(24),
+        shadowOffset: { width: 0, height: rpx(8) },
+        elevation: 3,
+    },
+    heroTop: {
         flexDirection: "row",
         alignItems: "center",
-        padding: rpx(24),
-        borderRadius: rpx(28),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: rpx(24),
+        justifyContent: "space-between",
     },
-    avatar: {
-        width: rpx(104),
-        height: rpx(104),
-        borderRadius: rpx(52),
-        alignItems: "center",
-        justifyContent: "center",
-        marginRight: rpx(20),
+    heroBadge: {
+        paddingHorizontal: rpx(16),
+        paddingVertical: rpx(8),
+        borderRadius: rpx(16),
     },
-    profileInfo: {
-        flex: 1,
-    },
-    profileName: {
-        fontSize: rpx(38),
+    heroBadgeText: {
+        fontSize: rpx(20),
         fontWeight: "600",
     },
-    profileSub: {
+    heroTitleRow: {
+        flexDirection: "row",
+        alignItems: "baseline",
+        marginTop: rpx(18),
+    },
+    heroTitle: {
+        fontSize: rpx(76),
+        fontWeight: "800",
+        letterSpacing: rpx(2),
+        lineHeight: rpx(92),
+    },
+    heroSub: {
         fontSize: rpx(24),
-        marginTop: rpx(8),
+        marginTop: rpx(2),
     },
-    entryGrid: {
+    heroDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: rpx(24),
+    },
+    heroStats: {
         flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-        marginBottom: rpx(8),
     },
-    entry: {
-        width: "48.6%",
-        flexDirection: "row",
-        alignItems: "center",
-        paddingVertical: rpx(22),
-        paddingHorizontal: rpx(20),
-        borderRadius: rpx(24),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: rpx(16),
-    },
-    entryIcon: {
-        width: rpx(72),
-        height: rpx(72),
-        borderRadius: rpx(20),
-        alignItems: "center",
-        justifyContent: "center",
-        marginRight: rpx(16),
-    },
-    entryTextWrapper: {
+    heroStatBlock: {
         flex: 1,
     },
-    entryLabel: {
+    heroStatValue: {
         fontSize: rpx(28),
-        fontWeight: "500",
+        fontWeight: "700",
     },
-    entryCount: {
+    heroStatLabel: {
+        fontSize: rpx(20),
+        marginTop: rpx(8),
+    },
+    heroMore: {
         fontSize: rpx(22),
-        marginTop: rpx(4),
+        marginTop: rpx(24),
     },
     section: {
-        marginTop: rpx(16),
+        marginTop: rpx(36),
     },
     sectionHeader: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         marginBottom: rpx(16),
+        paddingHorizontal: rpx(2),
     },
     sectionTitle: {
-        fontSize: rpx(32),
-        fontWeight: "600",
+        fontSize: rpx(34),
+        fontWeight: "700",
     },
     sectionMore: {
         fontSize: rpx(24),
     },
-    statCard: {
-        borderRadius: rpx(28),
-        padding: rpx(24),
-        shadowOpacity: 0.6,
-        shadowRadius: rpx(20),
-        shadowOffset: { width: 0, height: rpx(6) },
-        elevation: 2,
-    },
-    statRow: {
+    sheetActions: {
         flexDirection: "row",
-        alignItems: "center",
-        marginBottom: rpx(8),
-    },
-    statBlock: {
-        flex: 1,
-        alignItems: "flex-start",
-    },
-    statDivider: {
-        width: StyleSheet.hairlineWidth,
-        height: rpx(56),
-        marginHorizontal: rpx(20),
-    },
-    statValue: {
-        fontSize: rpx(36),
-        fontWeight: "600",
-    },
-    statLabel: {
-        fontSize: rpx(22),
-        marginTop: rpx(6),
-    },
-    rankRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        marginTop: rpx(20),
-    },
-    rankIndex: {
-        width: rpx(40),
-        fontSize: rpx(28),
-        fontWeight: "700",
-    },
-    rankInfo: {
-        flex: 1,
-    },
-    rankTitle: {
-        fontSize: rpx(28),
-    },
-    rankArtist: {
-        fontSize: rpx(22),
-        marginTop: rpx(4),
-    },
-    rankCount: {
-        fontSize: rpx(22),
     },
     emptyTip: {
         fontSize: rpx(24),
-        marginTop: rpx(16),
-        marginLeft: rpx(4),
+        lineHeight: rpx(36),
+        marginTop: rpx(8),
+    },
+    listCaption: {
+        fontSize: rpx(24),
+        marginTop: rpx(24),
+        marginBottom: rpx(12),
+        marginLeft: rpx(2),
+    },
+    listCaptionGap: {
+        marginTop: rpx(36),
     },
     sheetRow: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: rpx(18),
+        paddingVertical: rpx(16),
         paddingHorizontal: rpx(20),
         borderRadius: rpx(24),
         borderWidth: StyleSheet.hairlineWidth,
         marginBottom: rpx(12),
     },
     sheetIcon: {
-        width: rpx(72),
-        height: rpx(72),
+        width: rpx(68),
+        height: rpx(68),
         borderRadius: rpx(18),
         alignItems: "center",
         justifyContent: "center",
@@ -563,5 +567,12 @@ const styles = StyleSheet.create({
     sheetCount: {
         fontSize: rpx(22),
         marginTop: rpx(4),
+    },
+    viewAll: {
+        paddingVertical: rpx(12),
+        alignItems: "center",
+    },
+    viewAllText: {
+        fontSize: rpx(24),
     },
 });
