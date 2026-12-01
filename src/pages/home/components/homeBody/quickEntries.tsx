@@ -9,6 +9,7 @@ import { useMusicHistory } from "@/core/musicHistory";
 import TrackPlayer from "@/core/trackPlayer";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
+import Toast from "@/utils/toast";
 
 interface IEntry {
     key: string;
@@ -52,6 +53,7 @@ const ENTRIES: IEntry[] = [
         onPress: (_navigate, ctx) => {
             const list = ctx.history;
             if (!list.length) {
+                Toast.warn("还没有播放记录，先听几首歌吧");
                 return;
             }
             const picked = list[Math.floor(Math.random() * list.length)];

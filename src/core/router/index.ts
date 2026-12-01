@@ -42,6 +42,8 @@ export const ROUTE_PATH = {
     RECOMMEND_SHEETS: "recommend-sheets",
     /** 歌单详情 */
     PLUGIN_SHEET_DETAIL: "plugin-sheet-detail",
+    /** 收藏歌单列表（插件来源） */
+    STARRED_SHEETS: "starred-sheets",
     /** 历史记录 */
     HISTORY: "history",
     /** 自定义主题 */
@@ -105,6 +107,7 @@ interface RouterParams extends RouterParamsBase {
         pluginHash?: string;
         sheetInfo: IMusic.IMusicSheetItemBase;
     };
+    "starred-sheets": undefined;
 }
 
 /** 路由参数Hook */

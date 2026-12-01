@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import ConceptIconButton from "@/components/base/conceptIconButton";
 import Icon, { IIconName } from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { localMusicSheetId, musicHistorySheetId } from "@/constants/commonConst";
 import LocalMusicSheet from "@/core/localMusicSheet";
 import { useMusicHistory } from "@/core/musicHistory";
 import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
@@ -35,12 +34,12 @@ export default function Mine() {
     const musicHistory = useMusicHistory();
 
     const favoriteSheet = sheets.find(it => it.id === MusicSheet.defaultSheet.id);
+    /**
+     * 自建歌单：useSheetsBase() 只含本地歌单（platform 恒为「本地」），
+     * 排除默认「我喜欢」即可。注意不能用 !it.platform 过滤——platform 永远有值。
+     */
     const mySheets = sheets.filter(
-        it =>
-            it.id !== MusicSheet.defaultSheet.id &&
-            it.id !== localMusicSheetId &&
-            it.id !== musicHistorySheetId &&
-            !it.platform,
+        it => it.id !== MusicSheet.defaultSheet.id,
     );
 
     const openSheet = (id?: string) => {
@@ -160,9 +159,8 @@ export default function Mine() {
                     "收藏歌单",
                     starredSheets.length,
                     () => {
-                        const first = starredSheets?.[0];
-                        if (first) {
-                            openSheet(first.id);
+                        if (starredSheets.length) {
+                            navigate(ROUTE_PATH.STARRED_SHEETS);
                         } else {
                             Toast.warn("还没有收藏歌单，在插件歌单页点收藏");
                         }

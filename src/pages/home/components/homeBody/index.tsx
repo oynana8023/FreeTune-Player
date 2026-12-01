@@ -4,9 +4,8 @@ import { ScrollView } from "react-native-gesture-handler";
 
 import { showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { localPluginPlatform } from "@/constants/commonConst";
 import { useMusicHistory } from "@/core/musicHistory";
-import { useSheetsBase } from "@/core/musicSheet";
+import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import TrackPlayer from "@/core/trackPlayer";
 import { useBreakpoint } from "@/hooks/useOrientation";
@@ -37,25 +36,24 @@ export default function HomeBody() {
 
     const history = useMusicHistory();
     const sheets = useSheetsBase();
+    const starredSheets = useStarredSheets();
 
     // 最近播放最多展示 10 张卡，避免首页过长
     const recentList = history.slice(0, 10);
-    // 我的歌单：过滤掉插件来源的歌单（那些在「收藏歌单」里）
-    const mySheets = sheets.filter(sheet => !sheet.platform).slice(0, 10);
-    const starredCount = sheets.filter(
-        sheet => sheet.platform && sheet.platform !== localPluginPlatform,
-    ).length;
+    /**
+     * 我的歌单：useSheetsBase() 只含本地歌单（自建 + 默认「我喜欢」），
+     * platform 恒为「本地」，不能用 !sheet.platform 过滤——那样会全被排除。
+     * 排除默认「我喜欢」后即为用户自建歌单。
+     */
+    const mySheets = sheets
+        .filter(sheet => sheet.id !== MusicSheet.defaultSheet.id)
+        .slice(0, 10);
+    // 收藏的插件歌单在 useStarredSheets 里，不在 useSheetsBase 中
+    const starredCount = starredSheets.length;
 
+    // mySheets 全部是本地自建歌单，统一走本地歌单详情
     const openSheet = (sheet: IMusic.IMusicItemBase) => {
-        const isLocalSheet = !(
-            sheet.platform && sheet.platform !== localPluginPlatform
-        );
-
-        if (isLocalSheet) {
-            navigate(ROUTE_PATH.LOCAL_SHEET_DETAIL, { id: sheet.id });
-        } else {
-            navigate(ROUTE_PATH.PLUGIN_SHEET_DETAIL, { sheetInfo: sheet });
-        }
+        navigate(ROUTE_PATH.LOCAL_SHEET_DETAIL, { id: sheet.id });
     };
 
     return (
@@ -118,11 +116,7 @@ export default function HomeBody() {
                                 key={sheet.id}
                                 title={sheet.title ?? "未命名歌单"}
                                 cover={sheet.coverImg ?? sheet.artwork}
-                                countText={
-                                    sheet.platform
-                                        ? undefined
-                                        : `${sheet.worksNum ?? 0} 首`
-                                }
+                                countText={`${sheet.worksNum ?? 0} 首`}
                                 onPress={() => openSheet(sheet)}
                             />
                         ))}
