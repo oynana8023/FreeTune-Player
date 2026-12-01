@@ -224,7 +224,7 @@ function ListItemImage(props: IListItemImageProps) {
                     <Icon
                         name={maskIcon}
                         size={iconSizeConst.normal}
-                        color="red"
+                        color="#DF7B45"
                     />
                 </View>
             ) : null}

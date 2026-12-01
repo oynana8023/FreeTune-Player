@@ -47,11 +47,11 @@ const activeToastStore = new GlobalState<IToastConfigInner | null>(null);
 const typeConfig = {
     success: {
         name: "check-circle",
-        color: "#457236",
+        color: "#5C8A4A",
     },
     warn: {
         name: "exclamation-circle",
-        color: "#de7622",
+        color: "#DF7B45",
     },
 } as const;
 
@@ -165,8 +165,8 @@ const styles = StyleSheet.create({
     contentContainer: {
         width: rpx(688),
         height: "100%",
-        borderRadius: rpx(12),
-        backgroundColor: "blue",
+        borderRadius: rpx(24),
+        backgroundColor: "#FBF6EF",
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: rpx(24),

@@ -5,32 +5,41 @@ import { GlobalState } from "@/utils/stateMapper";
 import { CustomizedColors } from "@/hooks/useColors";
 import Color from "color";
 
+/**
+ * 暖阳主题色板（与 constants/conceptTokens.ts 的 conceptLight / conceptDark 同源）。
+ *
+ * 关键点：本项目的公共组件（输入框/按钮/Toast/Loading/列表项/分割线/Dialog/
+ * 面板头部/底部音乐栏等）走 React Navigation 的 theme → useColors()，
+ * 而新页面走 useConceptPalette()。两套入口必须指向同一套暖阳色，
+ * 否则会出现「新页面暖阳、弹窗输入框冷灰蓝」的主题割裂。
+ * 因此这里把默认亮/暗色板直接对齐到暖阳 token，所有 useColors() 组件自动统一。
+ */
 export const lightTheme = {
     id: "p-light",
     ..._DefaultTheme,
     colors: {
         ..._DefaultTheme.colors,
         background: "transparent",
-        text: "#333333",
-        textSecondary: Color("#333333").alpha(0.7).toString(),
-        primary: "#f17d34",
-        pageBackground: "#fafafa",
-        shadow: "#000",
-        appBar: "#f17d34",
-        appBarText: "#fefefe",
-        musicBar: "#f2f2f2",
-        musicBarText: "#333333",
-        divider: "rgba(0,0,0,0.1)",
-        listActive: "rgba(0,0,0,0.1)", // 在手机上表现是ripple
-        mask: "rgba(51,51,51,0.2)",
-        backdrop: "#f0f0f0",
-        tabBar: "#f0f0f0",
-        placeholder: "#eaeaea",
-        success: "#08A34C",
-        danger: "#FC5F5F",
-        info: "#0A95C8",
-        card: "#e2e2e288",
-        notification: "#f0f0f0",
+        text: "#3B2E25",
+        textSecondary: Color("#3B2E25").alpha(0.7).toString(),
+        primary: "#DF7B45",
+        pageBackground: "#FBF6EF",
+        shadow: "rgba(150,105,70,0.16)",
+        appBar: "#FBE3C6",
+        appBarText: "#3B2E25",
+        musicBar: "rgba(255,255,255,0.92)",
+        musicBarText: "#3B2E25",
+        divider: "rgba(150,105,70,0.12)",
+        listActive: "rgba(223,123,69,0.12)", // 在手机上表现是ripple
+        mask: "rgba(59,46,37,0.42)",
+        backdrop: "#FBF6EF",
+        tabBar: "rgba(255,255,255,0.92)",
+        placeholder: "#F7EDE1",
+        success: "#5C8A4A",
+        danger: "#D9603F",
+        info: "#DF7B45",
+        card: "rgba(255,255,255,0.9)",
+        notification: "#FFFFFF",
     },
 };
 
@@ -40,26 +49,26 @@ export const darkTheme = {
     colors: {
         ..._DarkTheme.colors,
         background: "transparent",
-        text: "#fcfcfc",
-        textSecondary: Color("#fcfcfc").alpha(0.7).toString(),
-        primary: "#3FA3B5",
-        pageBackground: "#202020",
-        shadow: "#999",
-        appBar: "#262626",
-        appBarText: "#fcfcfc",
-        musicBar: "#262626",
-        musicBarText: "#fcfcfc",
-        divider: "rgba(255,255,255,0.1)",
-        listActive: "rgba(255,255,255,0.1)", // 在手机上表现是ripple
-        mask: "rgba(33,33,33,0.8)",
-        backdrop: "#303030",
-        tabBar: "#303030",
-        placeholder: "#424242",
-        success: "#08A34C",
-        danger: "#FC5F5F",
-        info: "#0A95C8",
-        card: "#33333388",
-        notification: "#303030",
+        text: "#F5EADF",
+        textSecondary: Color("#F5EADF").alpha(0.7).toString(),
+        primary: "#F0A26E",
+        pageBackground: "#211915",
+        shadow: "rgba(0,0,0,0.34)",
+        appBar: "#3A2A22",
+        appBarText: "#F5EADF",
+        musicBar: "rgba(33,25,21,0.94)",
+        musicBarText: "#F5EADF",
+        divider: "rgba(255,255,255,0.08)",
+        listActive: "rgba(240,162,110,0.14)", // 在手机上表现是ripple
+        mask: "rgba(20,14,10,0.72)",
+        backdrop: "#322720",
+        tabBar: "rgba(33,25,21,0.94)",
+        placeholder: "#3A2D25",
+        success: "#8FB77A",
+        danger: "#E0795A",
+        info: "#F0A26E",
+        card: "rgba(50,39,32,0.92)",
+        notification: "#322720",
     },
 };
 
@@ -73,7 +82,8 @@ const themeStore = new GlobalState(darkTheme);
 const backgroundStore = new GlobalState<IBackgroundInfo | null>(null);
 
 function setup() {
-    const currentTheme = Config.getConfig("theme.selectedTheme") ?? "p-dark";
+    // 默认暖阳亮色；老用户已持久化的选择不受影响
+    const currentTheme = Config.getConfig("theme.selectedTheme") ?? "p-light";
 
     if (currentTheme === "p-dark") {
         themeStore.setValue(darkTheme);

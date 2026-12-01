@@ -16,7 +16,8 @@ import MusicInfo from "./musicInfo";
 import Icon from "@/components/base/icon.tsx";
 
 function CircularPlayBtn() {
-    const progress = useProgress();
+    // 底部圆形进度条 1s 刷新即可，减少常驻组件的渲染频率
+    const progress = useProgress(1000);
     const musicState = useMusicState();
     const colors = useColors();
 

@@ -5,30 +5,35 @@ import Slider from "@react-native-community/slider";
 import timeformat from "@/utils/timeformat";
 import { fontSizeConst } from "@/constants/uiConst";
 import TrackPlayer, { useProgress } from "@/core/trackPlayer";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 interface ITimeLabelProps {
     time: number;
+    color?: string;
 }
 
 function TimeLabel(props: ITimeLabelProps) {
     return (
-        <Text style={style.text}>{timeformat(Math.max(props.time, 0))}</Text>
+        <Text style={[style.text, { color: props.color }]}>
+            {timeformat(Math.max(props.time, 0))}
+        </Text>
     );
 }
 
 export default function SeekBar() {
     const progress = useProgress(1000);
+    const fg = usePlayerForeground();
     const [tmpProgress, setTmpProgress] = useState<number | null>(null);
     const slidingRef = useRef(false);
 
     return (
         <View style={style.wrapper}>
-            <TimeLabel time={tmpProgress ?? progress.position} />
+            <TimeLabel time={tmpProgress ?? progress.position} color={fg.secondary} />
             <Slider
                 style={style.slider}
-                minimumTrackTintColor={"#cccccc"}
-                maximumTrackTintColor={"#999999"}
-                thumbTintColor={"#dddddd"}
+                minimumTrackTintColor={fg.accent}
+                maximumTrackTintColor={fg.dim}
+                thumbTintColor={fg.primary}
                 minimumValue={0}
                 maximumValue={progress.duration}
                 onSlidingStart={() => {
@@ -49,7 +54,7 @@ export default function SeekBar() {
                 }}
                 value={progress.position}
             />
-            <TimeLabel time={progress.duration} />
+            <TimeLabel time={progress.duration} color={fg.secondary} />
         </View>
     );
 }
@@ -72,6 +77,5 @@ const style = StyleSheet.create({
     text: {
         fontSize: fontSizeConst.description,
         includeFontPadding: false,
-        color: "#cccccc",
     },
 });

@@ -227,10 +227,6 @@ function HomeDrawer(props: any) {
 export default memo(HomeDrawer, () => true);
 
 const style = StyleSheet.create({
-    wrapper: {
-        flex: 1,
-        backgroundColor: "#999999",
-    },
     scrollWrapper: {
         paddingTop: rpx(12),
     },

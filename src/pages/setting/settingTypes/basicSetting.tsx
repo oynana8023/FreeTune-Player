@@ -690,7 +690,7 @@ function LyricSetting() {
                 <Slider
                     style={lyricStyles.slider}
                     minimumTrackTintColor={colors.primary}
-                    maximumTrackTintColor={colors.text ?? "#999999"}
+                    maximumTrackTintColor={colors.placeholder}
                     thumbTintColor={colors.primary}
                     minimumValue={0}
                     step={0.01}
@@ -711,7 +711,7 @@ function LyricSetting() {
                 <Slider
                     style={lyricStyles.slider}
                     minimumTrackTintColor={colors.primary}
-                    maximumTrackTintColor={colors.text ?? "#999999"}
+                    maximumTrackTintColor={colors.placeholder}
                     thumbTintColor={colors.primary}
                     minimumValue={0}
                     value={topPercent ?? 0}
@@ -732,7 +732,7 @@ function LyricSetting() {
                 <Slider
                     style={lyricStyles.slider}
                     minimumTrackTintColor={colors.primary}
-                    maximumTrackTintColor={colors.text ?? "#999999"}
+                    maximumTrackTintColor={colors.placeholder}
                     thumbTintColor={colors.primary}
                     minimumValue={0}
                     step={0.01}
@@ -753,7 +753,7 @@ function LyricSetting() {
                 <Slider
                     style={lyricStyles.slider}
                     minimumTrackTintColor={colors.primary}
-                    maximumTrackTintColor={colors.text ?? "#999999"}
+                    maximumTrackTintColor={colors.placeholder}
                     thumbTintColor={colors.primary}
                     minimumValue={Math.round(rpx(18))}
                     step={0.5}

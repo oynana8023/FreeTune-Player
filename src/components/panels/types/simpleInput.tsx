@@ -108,7 +108,7 @@ const style = StyleSheet.create({
     },
     input: {
         margin: rpx(24),
-        borderRadius: rpx(12),
+        borderRadius: rpx(20),
         fontSize: fontSizeConst.content,
         lineHeight: fontSizeConst.content * 1.5,
         padding: rpx(12),

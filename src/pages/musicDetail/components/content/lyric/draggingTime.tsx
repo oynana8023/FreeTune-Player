@@ -4,12 +4,14 @@ import rpx from "@/utils/rpx";
 import timeformat from "@/utils/timeformat";
 import { fontSizeConst } from "@/constants/uiConst";
 import { useProgress } from "@/core/trackPlayer";
+import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 
 export default function DraggingTime(props: { time: number }) {
     const progress = useProgress();
+    const fg = usePlayerForeground();
 
     return (
-        <Text style={style.draggingTimeText}>
+        <Text style={[style.draggingTimeText, { color: fg.primary }]}>
             {timeformat(
                 Math.max(Math.min(props.time, progress.duration ?? 0), 0),
             )}
@@ -19,7 +21,6 @@ export default function DraggingTime(props: { time: number }) {
 
 const style = StyleSheet.create({
     draggingTimeText: {
-        color: "#dddddd",
         paddingHorizontal: rpx(8),
         paddingVertical: rpx(6),
         borderRadius: rpx(12),

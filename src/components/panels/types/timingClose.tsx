@@ -12,6 +12,7 @@ import Checkbox from "@/components/base/checkbox";
 import { Pressable } from "react-native-gesture-handler";
 import { useI18N } from "@/core/i18n";
 import { showDialog } from "@/components/dialogs/useDialog";
+import { useConceptPalette } from "@/constants/conceptTokens";
 
 
 const shortCutTimes = [10, 20, 30, 45, 60] as const;
@@ -37,6 +38,7 @@ function CountDownHeader() {
 export default function TimingClose() {
     const closeAfterPlay = useCloseAfterPlayEnd();
     const countDown = useScheduleCloseCountDown();
+    const palette = useConceptPalette();
 
     const isCountingDown = countDown !== null;
     const { t } = useI18N();
@@ -52,7 +54,7 @@ export default function TimingClose() {
                     <Divider />
                     <View style={styles.bodyContainer}>
                         {shortCutTimes.map((time, index) => (
-                            <TouchableOpacity style={styles.timeItem} key={index} activeOpacity={0.6} onPress={() => {
+                            <TouchableOpacity style={[styles.timeItem, { backgroundColor: palette.accentSoft }]} key={index} activeOpacity={0.6} onPress={() => {
                                 setScheduleClose(
                                     Date.now() + time * 60000,
                                 );
@@ -60,7 +62,7 @@ export default function TimingClose() {
                                 <ThemeText>{time}</ThemeText>
                             </TouchableOpacity>
                         ))}
-                        <TouchableOpacity style={styles.timeItem} key='customize' activeOpacity={0.6} onPress={() => {
+                        <TouchableOpacity style={[styles.timeItem, { backgroundColor: palette.accentSoft }]} key='customize' activeOpacity={0.6} onPress={() => {
                             showDialog("SetScheduleCloseTimeDialog", {
                                 onOk: (minutes: number) => {
                                     setScheduleClose(Date.now() + minutes * 60000);
@@ -78,10 +80,10 @@ export default function TimingClose() {
                             <ThemeText style={styles.bottomLineText}>{t("panel.timingClose.closeAfterPlay")}</ThemeText>
                         </Pressable>
                         {isCountingDown && (
-                            <TouchableOpacity style={styles.cancelButton} onPress={() => {
+                            <TouchableOpacity style={[styles.cancelButton, { backgroundColor: palette.accent }]} onPress={() => {
                                 setScheduleClose(null);
                             }}>
-                                <ThemeText style={styles.cancelButtonText}>{t("panel.timingClose.cancelScheduleClose")}</ThemeText>
+                                <ThemeText style={[styles.cancelButtonText, { color: palette.onAccent }]}>{t("panel.timingClose.cancelScheduleClose")}</ThemeText>
                             </TouchableOpacity>
                         )}
                     </View>
@@ -111,8 +113,7 @@ const styles = StyleSheet.create({
     },
     timeItem: {
         flex: 1,
-        backgroundColor: "#99999999",
-        borderRadius: rpx(12),
+        borderRadius: rpx(20),
         alignItems: "center",
         justifyContent: "center",
     },
@@ -126,13 +127,11 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     cancelButton: {
-        paddingHorizontal: rpx(16),
-        paddingVertical: rpx(8),
-        backgroundColor: "#ff666699",
-        borderRadius: rpx(8),
+        paddingHorizontal: rpx(20),
+        paddingVertical: rpx(10),
+        borderRadius: rpx(28),
     },
     cancelButtonText: {
-        color: "#ffffff",
         fontSize: rpx(24),
     },
     closeAfterPlayContainer: {

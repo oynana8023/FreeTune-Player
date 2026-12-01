@@ -6,11 +6,10 @@ import MusicBar from "@/components/musicBar";
 import globalStyle from "@/constants/globalStyle";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import ConceptBackground from "@/components/base/conceptBackground";
-import { fontSizeConst } from "@/constants/uiConst";
 import { useI18N } from "@/core/i18n";
 import { useParams } from "@/core/router";
 import rpx from "@/utils/rpx";
-import React, { useState } from "react";
+import React, { useDeferredValue, useMemo, useState } from "react";
 import { StyleSheet } from "react-native";
 import SearchResult from "./searchResult";
 
@@ -27,16 +26,20 @@ function filterMusic(query: string, musicList: IMusic.IMusicItem[]) {
 
 export default function SearchMusicList() {
     const { musicList, musicSheet } = useParams<"search-music-list">();
-    const [result, setResult] = useState<IMusic.IMusicItem[]>(musicList ?? []);
     const [query, setQuery] = useState("");
 
     const palette = useConceptPalette();
     const { t } = useI18N();
 
+    // 用 deferred value 让输入保持流畅，过滤大歌单时不阻塞打字
+    const deferredQuery = useDeferredValue(query);
+    const result = useMemo(
+        () => filterMusic(deferredQuery.trim(), musicList ?? []),
+        [deferredQuery, musicList],
+    );
+
     const onChangeSearch = (_: string) => {
         setQuery(_);
-        // useTransition做优化
-        setResult(filterMusic(_.trim(), musicList ?? []));
     };
 
     return (
@@ -63,23 +66,11 @@ export default function SearchMusicList() {
 }
 
 const style = StyleSheet.create({
-    appbar: {
-        shadowColor: "transparent",
-        backgroundColor: "#2b333eaa",
-    },
     searchBar: {
         minWidth: rpx(375),
         flex: 1,
         borderRadius: rpx(64),
         height: rpx(64),
         fontSize: rpx(32),
-    },
-    input: {
-        padding: 0,
-        color: "#666666",
-        height: rpx(64),
-        fontSize: fontSizeConst.subTitle,
-        textAlignVertical: "center",
-        includeFontPadding: false,
     },
 });

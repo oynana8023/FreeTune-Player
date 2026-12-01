@@ -284,6 +284,7 @@ export default function Lyric(props: IProps) {
                                                         style={[
                                                             styles.linkText,
                                                             fontSizeStyle,
+                                                            { color: fg.accent },
                                                         ]}>
                                                         {t("lyric.unlinkLyric")}
                                                     </Text>
@@ -351,7 +352,11 @@ export default function Lyric(props: IProps) {
                                     });
                                 }}>
                                 <Text
-                                    style={[styles.searchLyric, fontSizeStyle]}>
+                                    style={[
+                                        styles.searchLyric,
+                                        fontSizeStyle,
+                                        { color: fg.accent },
+                                    ]}>
                                     {t("lyric.searchLyric")}
                                 </Text>
                             </TapGestureHandler>
@@ -375,7 +380,12 @@ export default function Lyric(props: IProps) {
                                     +(meta?.offset ?? 0)
                                 }
                             />
-                            <View style={styles.singleLine} />
+                            <View
+                                style={[
+                                    styles.singleLine,
+                                    { backgroundColor: fg.secondary },
+                                ]}
+                            />
 
                             <IconButtonWithGesture
                                 style={styles.playIcon}
@@ -422,7 +432,7 @@ const styles = StyleSheet.create({
         maxWidth: "80%",
     },
     linkText: {
-        color: "#66ccff",
+        color: "#DF7B45",
         textDecorationLine: "underline",
     },
     draggingTime: {
@@ -437,14 +447,14 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
     },
     draggingTimeText: {
-        color: "#8A9199",
+        color: "#5A3A2E",
         fontSize: fontSizeConst.description,
         width: rpx(90),
     },
     singleLine: {
         width: "67%",
         height: 1,
-        backgroundColor: "#cccccc",
+        backgroundColor: "#98836F",
         opacity: 0.4,
     },
     playIcon: {
@@ -457,7 +467,7 @@ const styles = StyleSheet.create({
         paddingVertical: rpx(10),
         textAlign: "center",
         alignSelf: "center",
-        color: "#66eeff",
+        color: "#DF7B45",
         textDecorationLine: "underline",
     },
 });

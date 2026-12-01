@@ -75,7 +75,7 @@ export default function MusicItem(props: IMusicItemProps) {
                         {LocalMusicSheet.isLocalMusic(musicItem) && (
                             <Icon
                                 style={styles.icon}
-                                color="#11659a"
+                                color="#DF7B45"
                                 name="check-circle"
                                 size={rpx(22)}
                             />

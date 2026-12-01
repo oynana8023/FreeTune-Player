@@ -58,6 +58,6 @@ const style = StyleSheet.create({
         paddingVertical: rpx(24),
         paddingHorizontal: rpx(48),
         borderRadius: rpx(36),
-        backgroundColor: "rgba(128, 128, 128, 0.2)",
+        backgroundColor: "rgba(223, 123, 69, 0.14)",
     },
 });

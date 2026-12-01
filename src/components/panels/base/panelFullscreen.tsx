@@ -186,7 +186,8 @@ const style = StyleSheet.create({
         zIndex: 15000,
     },
     mask: {
-        backgroundColor: "#000",
+        // 暖棕调遮罩，比纯黑更贴合暖阳主题
+        backgroundColor: "#2C1D14",
         opacity: 0.5,
     },
     wrapper: {

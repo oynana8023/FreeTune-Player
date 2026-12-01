@@ -96,8 +96,8 @@ export default function MarkdownDialog(props: IMarkdownDialogProps) {
             blockquote {
                 margin: 16px 0;
                 padding: 4px 16px;
-                border-left: 4px solid ${colors.primary || "#007AFF"};
-                background-color: rgba(0, 122, 255, 0.05);
+                border-left: 4px solid ${colors.primary || "#DF7B45"};
+                background-color: rgba(223, 123, 69, 0.06);
                 border-radius: 4px;
             }
             
@@ -121,14 +121,14 @@ export default function MarkdownDialog(props: IMarkdownDialogProps) {
             }
             
             a {
-                color: ${colors.primary || "#007AFF"};
+                color: ${colors.primary || "#DF7B45"};
                 text-decoration: none;
                 border-bottom: 1px solid transparent;
                 transition: border-color 0.2s ease;
             }
             
             a:hover {
-                border-bottom-color: ${colors.primary || "#007AFF"};
+                border-bottom-color: ${colors.primary || "#DF7B45"};
             }
             
             table {
@@ -175,11 +175,11 @@ export default function MarkdownDialog(props: IMarkdownDialogProps) {
             
             .img-placeholder:hover {
                 background-color: rgba(0, 0, 0, 0.05);
-                border-color: ${colors.primary || "#007AFF"};
+                border-color: ${colors.primary || "#DF7B45"};
             }
             
             .img-placeholder.loading {
-                color: ${colors.primary || "#007AFF"};
+                color: ${colors.primary || "#DF7B45"};
             }
             
             .img-loaded {

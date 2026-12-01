@@ -39,10 +39,10 @@ export default function LinkText(props: ILinkTextProps) {
 
 const style = StyleSheet.create({
     linkText: {
-        color: "#66ccff",
+        color: "#DF7B45",
         textDecorationLine: "underline",
     },
     pressed: {
-        color: Color("#66ccff").alpha(0.4).toString(),
+        color: Color("#DF7B45").alpha(0.4).toString(),
     },
 });

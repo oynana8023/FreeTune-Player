@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
         marginLeft: rpx(4),
     },
     countBadgeBg: {
-        backgroundColor: "rgba(12,18,24,0.45)",
+        backgroundColor: "rgba(59,46,37,0.5)",
     },
     cardTitle: {
         fontSize: rpx(26),

@@ -256,7 +256,7 @@ function BottomButton(props: {
 
 const styles = StyleSheet.create({
     bottomBtn: {
-        borderRadius: rpx(8),
+        borderRadius: rpx(36),
         flex: 1,
         flexShrink: 0,
         justifyContent: "center",
@@ -280,14 +280,14 @@ const styles = StyleSheet.create({
         height: "100%",
         left: 0,
         top: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        backgroundColor: "rgba(44, 29, 20, 0.5)",
     },
     dialogContainer: {
         position: "absolute",
         width: "80%",
         zIndex: 16310,
-        borderRadius: rpx(16),
-        backgroundColor: "red",
+        borderRadius: rpx(24),
+        backgroundColor: "transparent",
         shadowOffset: {
             width: 0,
             height: 2,

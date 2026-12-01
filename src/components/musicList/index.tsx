@@ -35,6 +35,10 @@ interface IMusicListProps {
 }
 const ITEM_HEIGHT = rpx(120);
 
+// 稳定 key：With list 更新/排序时避免复用错位（同一首歌可能出现在多个来源）
+const keyExtractor = (item: IMusic.IMusicItem, index: number) =>
+    `${item.platform}-${item.id}-${index}`;
+
 /** 音乐列表 */
 export default function MusicList(props: IMusicListProps) {
     const {
@@ -116,6 +120,7 @@ export default function MusicList(props: IMusicListProps) {
                 }
                 extraData={highlightMusicItem}
                 data={musicList ?? []}
+                keyExtractor={keyExtractor}
                 estimatedItemSize={ITEM_HEIGHT}
                 onScrollBeginDrag={handleScrollBegin}
                 onScrollEndDrag={handleScrollEnd}
