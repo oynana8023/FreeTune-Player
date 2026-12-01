@@ -2,10 +2,14 @@ import PluginManager from "@/core/pluginManager";
 import {
     CACHE_TTL,
     isFresh,
-    readCache,
     readEnvelope,
-    writeCache,
 } from "@/utils/queryCache";
+import {
+    getDiscoverCacheKey,
+    getMemoryCache,
+    writeDiscoverCache,
+} from "@/utils/discoverPrefetch";
+import { mapWithConcurrency, withTimeout } from "@/utils/asyncUtils";
 
 /**
  * 「每日惊喜」数据源：从所有已安装音源插件的排行榜里随机抽歌。
@@ -30,40 +34,50 @@ function shuffle<T>(list: T[]): T[] {
     return arr;
 }
 
-/** 用启用插件的 hash 组成缓存 key 后缀，插件变动后缓存自动失效 */
+/** 缓存 key（统一由 discoverPrefetch 计算，保证预热能读到） */
 function cacheKey(): string {
-    try {
-        const hashes = PluginManager.getSortedPluginsWithAbility("getTopLists")
-            .map(p => p.hash)
-            .sort()
-            .join(",");
-        return `discover.surpriseSongs.${hashes}`;
-    } catch {
-        return "discover.surpriseSongs";
-    }
+    return getDiscoverCacheKey("surpriseSongs");
 }
 
-/** 真正走网络：并发遍历所有插件榜单随机抽歌（并发替代串行，显著加速首屏） */
+/** 单个插件/单次榜单请求的超时上限（毫秒）——防止请求 hang 住拖死刷新 */
+const REQ_TIMEOUT = 6000;
+/** 并发上限：避免一次刷新发起几十个请求把 JS 线程打满 */
+const CONCURRENCY = 2;
+
+/** 真正走网络：受控并发遍历插件榜单随机抽歌，每个请求都有超时保护 */
 async function fetchFromNetwork(count: number): Promise<IMusic.IMusicItem[]> {
     const plugins = PluginManager.getSortedPluginsWithAbility("getTopLists");
 
-    // 并发拉取每个插件抽中的榜单详情，避免串行逐个 await 拖慢首屏
-    const perPlugin = await Promise.all(
-        plugins.map(async plugin => {
+    // 并发上限 + 超时：既快又不会瞬时打满线程；单个请求 hang 也会在 6s 内结束
+    const perPlugin = await mapWithConcurrency(
+        plugins,
+        CONCURRENCY,
+        async plugin => {
             try {
-                const groups = await plugin.methods?.getTopLists?.();
+                const groups = await withTimeout(
+                    Promise.resolve(plugin.methods?.getTopLists?.()),
+                    REQ_TIMEOUT,
+                    [] as IMusic.IMusicSheetGroupItem[],
+                );
                 const boards = (groups ?? []).flatMap(g => g?.data ?? []);
                 const picked = shuffle(boards).slice(0, 4);
-                const details = await Promise.all(
-                    picked.map(board =>
-                        plugin.methods?.getTopListDetail?.(board, 1).catch(() => null),
-                    ),
+                const details = await mapWithConcurrency(
+                    picked,
+                    CONCURRENCY,
+                    board =>
+                        withTimeout(
+                            Promise.resolve(
+                                plugin.methods?.getTopListDetail?.(board, 1),
+                            ).catch(() => null),
+                            REQ_TIMEOUT,
+                            null,
+                        ),
                 );
                 return details.flatMap(d => d?.musicList ?? []);
             } catch {
                 return [] as IMusic.IMusicItem[];
             }
-        }),
+        },
     );
     const collected = perPlugin.flat();
 
@@ -110,7 +124,7 @@ export async function fetchSurpriseSongs(
     // 无缓存或强制刷新：走网络
     const list = await fetchFromNetwork(count);
     if (list.length) {
-        writeCache(key, list);
+        writeDiscoverCache(key, list);
     }
     return list;
 }
@@ -119,19 +133,22 @@ export async function fetchSurpriseSongs(
 function refreshInBackground(key: string, count: number) {
     fetchFromNetwork(count)
         .then(list => {
-            if (list.length) writeCache(key, list);
+            if (list.length) writeDiscoverCache(key, list);
         })
         .catch(() => {});
 }
 
 /**
- * 拉取 Banner 用的前 n 首推荐歌。
- * 首屏同步读缓存立即返回；无缓存时后台拉取并通过 onData 回调更新。
+ * 拉取 Banner 用的前 n 首推荐歌（同步）。
+ * 优先读内存快照（启动时已预热），其次读磁盘缓存——两者都命中则首帧直接出数据。
  */
 export function getBannerSongsSync(
     n = 3,
 ): IMusic.IMusicItem[] | null {
-    const cached = readCache<IMusic.IMusicItem[]>(cacheKey());
+    const key = cacheKey();
+    const cached =
+        getMemoryCache<IMusic.IMusicItem[]>(key) ??
+        readEnvelope<IMusic.IMusicItem[]>(key)?.data;
     return cached?.length ? cached.slice(0, n) : null;
 }
 

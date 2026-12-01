@@ -12,8 +12,22 @@ import getOrCreateMMKV from "@/utils/getOrCreateMMKV";
 
 const store = getOrCreateMMKV("App.QueryCache", true);
 
-/** 缓存条目数上限（插件指纹隔离后实际 key 很少，留足余量） */
-const MAX_ENTRIES = 24;
+/**
+ * 受保护的核心缓存 key 前缀：首页秒出依赖这三份数据。
+ * 榜单封面这类派生缓存每个榜单一个 key、会累积很多，绝不能把核心缓存挤掉——
+ * 否则启动首页就会变空。淘汰时一律跳过这些前缀。
+ */
+const PROTECTED_PREFIXES = [
+    "discover.surpriseSongs.",
+    "discover.recommendSheets.",
+    "discover.topList.",
+    // 注意：不含 discover.topListCover. —— 封面是派生数据，可优先淘汰
+];
+const isProtected = (key: string) =>
+    PROTECTED_PREFIXES.some(prefix => key.startsWith(prefix));
+
+/** 缓存条目数上限（受保护的核心 key 不计入淘汰，封面等派生缓存可宽松些） */
+const MAX_ENTRIES = 60;
 /** 缓存总体积上限（约 1.5 MB，远端歌单/榜单元数据文本量很小） */
 const MAX_BYTES = 1.5 * 1024 * 1024;
 /** trim 节流间隔：避免高频写入时反复 getAllKeys */
@@ -95,10 +109,15 @@ export function trimCache(force = false, protectKey?: string): void {
             if (total <= MAX_BYTES) return;
         }
 
-        // 收集 {key, ts, size}，解析失败的脏 key 直接删除
-        const entries: { key: string; ts: number; size: number }[] = [];
+        // 收集 {key, ts, size} 作为「可淘汰候选」。
+        // 受保护的核心 key 与本次 protectKey 都不进候选池 —— 永远不会被淘汰。
+        const candidates: { key: string; ts: number; size: number }[] = [];
+        let protectedCount = 0;
         for (const key of keys) {
-            if (key === protectKey) continue;
+            if (key === protectKey || isProtected(key)) {
+                protectedCount += 1;
+                continue;
+            }
             const raw = store.getString(key);
             if (!raw) continue;
             let ts = 0;
@@ -113,15 +132,18 @@ export function trimCache(force = false, protectKey?: string): void {
                 store.delete(key);
                 continue;
             }
-            entries.push({ key, ts, size: raw.length * 2 });
+            candidates.push({ key, ts, size: raw.length * 2 });
         }
 
+        // 受保护的核心 key 不计入数量上限，只让派生缓存受 MAX_ENTRIES 约束
+        const candidateLimit = Math.max(0, MAX_ENTRIES - protectedCount);
+
         // 最旧优先淘汰
-        entries.sort((a, b) => a.ts - b.ts);
-        let keptCount = keys.length - (keys.length - entries.length); // = entries + protected
-        let keptBytes = entries.reduce((sum, e) => sum + e.size, 0);
-        for (const entry of entries) {
-            if (keptCount <= MAX_ENTRIES && keptBytes <= MAX_BYTES) break;
+        candidates.sort((a, b) => a.ts - b.ts);
+        let keptCount = candidates.length;
+        let keptBytes = candidates.reduce((sum, e) => sum + e.size, 0);
+        for (const entry of candidates) {
+            if (keptCount <= candidateLimit && keptBytes <= MAX_BYTES) break;
             store.delete(entry.key);
             keptCount -= 1;
             keptBytes -= entry.size;

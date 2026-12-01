@@ -11,13 +11,17 @@ import Banner from "./banner";
 import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import { CACHE_TTL, isFresh, readEnvelope } from "@/utils/queryCache";
 import {
-    CACHE_TTL,
-    isFresh,
-    readEnvelope,
-    writeCache,
-} from "@/utils/queryCache";
+    getDiscoverCacheKey,
+    getMemoryCache,
+    writeDiscoverCache,
+} from "@/utils/discoverPrefetch";
+import { mapWithConcurrency, withTimeout } from "@/utils/asyncUtils";
 import { resolveTopListCover } from "@/utils/topListCover";
+
+/** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
+const REQ_TIMEOUT = 6000;
 
 /** 下拉刷新需要等待的板块数量（Banner / 推荐歌单 / 排行榜） */
 const SECTION_COUNT = 3;
@@ -48,6 +52,7 @@ export default function HomeBody() {
 
     const [refreshToken, setRefreshToken] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    const refreshingRef = useRef(false);
     const pendingRef = useRef(0);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -58,27 +63,32 @@ export default function HomeBody() {
         }
     };
 
+    // 统一的「结束转圈」出口：清空计数、定时器与状态，避免散落多处不一致
+    const stopRefreshing = useCallback(() => {
+        clearRefreshTimer();
+        pendingRef.current = 0;
+        refreshingRef.current = false;
+        setRefreshing(false);
+    }, []);
+
     const onSectionDone = useCallback(() => {
         pendingRef.current = Math.max(0, pendingRef.current - 1);
         if (pendingRef.current === 0) {
-            clearRefreshTimer();
-            setRefreshing(false);
+            stopRefreshing();
         }
-    }, []);
+    }, [stopRefreshing]);
 
     const onRefresh = useCallback(() => {
-        if (refreshing) return;
+        if (refreshingRef.current) return;
+        refreshingRef.current = true;
         pendingRef.current = SECTION_COUNT;
         setRefreshing(true);
         setRefreshToken(token => token + 1);
-        // 兜底：若某板块异常未完成，8s 后强制结束转圈
+        // 兜底：单个插件请求已带 6s 超时；这里再留 12s 总闸门，
+        // 即便某板块异常未回调，也一定会结束转圈，绝不出现「一直转」。
         clearRefreshTimer();
-        timeoutRef.current = setTimeout(() => {
-            pendingRef.current = 0;
-            setRefreshing(false);
-            timeoutRef.current = null;
-        }, 8000);
-    }, [refreshing]);
+        timeoutRef.current = setTimeout(stopRefreshing, 12000);
+    }, [stopRefreshing]);
 
     useEffect(() => () => clearRefreshTimer(), []);
 
@@ -116,11 +126,27 @@ export default function HomeBody() {
 }
 
 /** 板块一：宝藏歌单 · 为你推荐 */
+type SheetsCacheData = {
+    sheets: IMusic.IMusicSheetItemBase[];
+    hash: string;
+};
+
 function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
-    const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>([]);
-    const [pluginHash, setPluginHash] = useState<string | undefined>();
+    const cacheKey = getDiscoverCacheKey("recommendSheets");
+    // 首帧直接读内存快照（启动预热过），无快照再读磁盘——避免初始空白
+    const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>(
+        () =>
+            getMemoryCache<SheetsCacheData>(cacheKey)?.sheets ??
+            readEnvelope<SheetsCacheData>(cacheKey)?.data?.sheets ??
+            [],
+    );
+    const [pluginHash, setPluginHash] = useState<string | undefined>(
+        () =>
+            getMemoryCache<SheetsCacheData>(cacheKey)?.hash ??
+            readEnvelope<SheetsCacheData>(cacheKey)?.data?.hash,
+    );
     const [noPlugin, setNoPlugin] = useState(false);
 
     useEffect(() => {
@@ -142,15 +168,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
         setNoPlugin(false);
 
-        // 缓存键带上插件指纹，插件变动后自动失效
-        const cacheKey = `discover.recommendSheets.${plugins
-            .map(p => p.hash)
-            .sort()
-            .join(",")}`;
-        const env = readEnvelope<{
-            sheets: IMusic.IMusicSheetItemBase[];
-            hash: string;
-        }>(cacheKey);
+        const env = readEnvelope<SheetsCacheData>(cacheKey);
 
         // 命中缓存先秒出（无论是否强制刷新）
         if (env?.data?.sheets?.length) {
@@ -171,18 +189,24 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
 
         (async () => {
             try {
-                const res = await plugins[0].methods?.getRecommendSheetsByTag?.(
-                    { title: "", id: "" },
-                    1,
+                const res = await withTimeout(
+                    Promise.resolve(
+                        plugins[0].methods?.getRecommendSheetsByTag?.(
+                            { title: "", id: "" },
+                            1,
+                        ),
+                    ),
+                    REQ_TIMEOUT,
+                    null,
                 );
                 if (alive && res?.data?.length) {
                     const data = {
                         sheets: res.data.slice(0, 8),
                         hash: plugins[0].hash,
-                    };
+                    } as SheetsCacheData;
                     setPluginHash(data.hash);
                     setSheets(data.sheets);
-                    writeCache(cacheKey, data);
+                    writeDiscoverCache(cacheKey, data);
                 }
             } catch {
                 // 插件失败则保留缓存/空态
@@ -193,7 +217,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         return () => {
             alive = false;
         };
-    }, [refreshToken]);
+    }, [refreshToken, cacheKey]);
 
     return (
         <View style={styles.section}>
@@ -242,7 +266,14 @@ type TopListEntry = {
 function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
-    const [items, setItems] = useState<TopListEntry[]>([]);
+    const cacheKey = getDiscoverCacheKey("topList");
+    // 首帧读内存快照/磁盘缓存，避免启动空白
+    const [items, setItems] = useState<TopListEntry[]>(
+        () =>
+            getMemoryCache<TopListEntry[]>(cacheKey) ??
+            readEnvelope<TopListEntry[]>(cacheKey)?.data ??
+            [],
+    );
     const [noPlugin, setNoPlugin] = useState(false);
 
     useEffect(() => {
@@ -263,10 +294,6 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
         setNoPlugin(false);
 
-        const cacheKey = `discover.topList.${plugins
-            .map(p => p.hash)
-            .sort()
-            .join(",")}`;
         const env = readEnvelope<TopListEntry[]>(cacheKey);
 
         // 命中缓存先秒出
@@ -286,16 +313,20 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
 
         (async () => {
-            // 依次尝试各插件，取到榜单即止
+            // 依次尝试各插件，取到榜单即止（每个请求带超时，封面解析限制并发）
             let done = false;
             for (const plugin of plugins) {
                 try {
-                    const groups = await plugin.methods?.getTopLists?.();
+                    const groups = await withTimeout(
+                        Promise.resolve(plugin.methods?.getTopLists?.()),
+                        REQ_TIMEOUT,
+                        null,
+                    );
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
                         done = true;
                         const boards = flat.slice(0, 8);
-                        // 先用榜单自身封面秒出，再并发补齐缺失/默认封面
+                        // 先用榜单自身封面秒出，再受控并发补齐缺失/默认封面
                         const basic: TopListEntry[] = boards.map(item => ({
                             item,
                             hash: plugin.hash,
@@ -303,18 +334,25 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                         }));
                         setItems(basic);
 
-                        const resolved: TopListEntry[] = await Promise.all(
-                            basic.map(async entry => ({
-                                ...entry,
-                                cover: await resolveTopListCover(
-                                    plugin,
-                                    entry.item,
-                                ),
-                            })),
-                        );
+                        const resolved: TopListEntry[] =
+                            await mapWithConcurrency(
+                                basic,
+                                2,
+                                async entry => ({
+                                    ...entry,
+                                    cover: await withTimeout(
+                                        resolveTopListCover(
+                                            plugin,
+                                            entry.item,
+                                        ),
+                                        REQ_TIMEOUT,
+                                        entry.cover,
+                                    ),
+                                }),
+                            );
                         if (alive) {
                             setItems(resolved);
-                            writeCache(cacheKey, resolved);
+                            writeDiscoverCache(cacheKey, resolved);
                         }
                         break;
                     }
@@ -322,15 +360,12 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     // 换下一个插件
                 }
             }
-            if (!done) {
-                // 全部插件失败也要结束本轮转圈
-            }
             finish();
         })();
         return () => {
             alive = false;
         };
-    }, [refreshToken]);
+    }, [refreshToken, cacheKey]);
 
     return (
         <View style={styles.section}>

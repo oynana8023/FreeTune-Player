@@ -1,6 +1,7 @@
 import { RequestStateCode } from "@/constants/commonConst";
 import PluginManager from "@/core/pluginManager";
 import { resetMediaItem } from "@/utils/mediaUtils";
+import { withTimeout } from "@/utils/asyncUtils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export default function (pluginHash: string, tag: ICommon.IUnique) {
@@ -32,10 +33,20 @@ export default function (pluginHash: string, tag: ICommon.IUnique) {
                 } else {
                     setRequestState(RequestStateCode.PENDING_REST_PAGE);
                 }
-                const res = await plugin.methods?.getRecommendSheetsByTag?.(
-                    tag,
-                    pageRef.current,
+                const res = await withTimeout(
+                    Promise.resolve(
+                        plugin.methods?.getRecommendSheetsByTag?.(
+                            tag,
+                            pageRef.current,
+                        ),
+                    ),
+                    8000,
+                    null,
                 );
+                if (!res) {
+                    setRequestState(RequestStateCode.FINISHED);
+                    return;
+                }
 
                 if (res.isEnd) {
                     setRequestState(RequestStateCode.FINISHED);
@@ -74,7 +85,17 @@ export default function (pluginHash: string, tag: ICommon.IUnique) {
             setRequestState(RequestStateCode.PENDING_FIRST_PAGE);
             pageRef.current = 1;
             currentTagRef.current = tag.id;
-            const res = await plugin.methods?.getRecommendSheetsByTag?.(tag, 1);
+            const res = await withTimeout(
+                Promise.resolve(
+                    plugin.methods?.getRecommendSheetsByTag?.(tag, 1),
+                ),
+                8000,
+                null,
+            );
+            if (!res) {
+                setRequestState(RequestStateCode.FINISHED);
+                return;
+            }
             if (res.isEnd) {
                 setRequestState(RequestStateCode.FINISHED);
             } else {

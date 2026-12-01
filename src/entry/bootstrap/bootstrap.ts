@@ -20,6 +20,7 @@ import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
 import Toast from "@/utils/toast";
 import { trimCache } from "@/utils/queryCache";
+import { prefetchDiscoverData } from "@/utils/discoverPrefetch";
 import * as SplashScreen from "expo-splash-screen";
 import {  Linking, Platform } from "react-native";
 import { PERMISSIONS, check, request } from "react-native-permissions";
@@ -95,6 +96,12 @@ async function bootstrapImpl() {
     await PluginManager.setup();
     logger.mark("插件初始化完成");
     trace("插件初始化完成");
+
+    // 插件就绪后立刻把发现页上次缓存读进内存快照。
+    // 此刻启动页仍在显示，首页挂载时可直接读内存秒出，不必等 effect/网络。
+    try {
+        prefetchDiscoverData();
+    } catch { }
 
     await initTrackPlayer(logger).catch(err => {
         // 初始化播放器出错，延迟初始化

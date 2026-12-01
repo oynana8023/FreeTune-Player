@@ -3,6 +3,7 @@ import PluginManager from "@/core/pluginManager";
 import { produce } from "immer";
 import { useAtom } from "jotai";
 import { useCallback } from "react";
+import { withTimeout } from "@/utils/asyncUtils";
 import { pluginsTopListAtom } from "../store/atoms";
 
 export default function useGetTopList() {
@@ -34,7 +35,11 @@ export default function useGetTopList() {
                         };
                     }),
                 );
-                const result = await plugin?.methods?.getTopLists();
+                const result = await withTimeout(
+                    Promise.resolve(plugin?.methods?.getTopLists?.()),
+                    8000,
+                    [] as Awaited<ReturnType<NonNullable<typeof plugin.methods.getTopLists>>>,
+                );
                 setPluginsTopList(
                     produce(draft => {
                         draft[pluginHash] = {
