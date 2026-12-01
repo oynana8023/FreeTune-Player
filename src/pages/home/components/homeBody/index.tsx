@@ -10,7 +10,6 @@ import { ROUTE_PATH, useNavigate } from "@/core/router";
 import Banner from "./banner";
 import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
-import TopListItem from "@/components/mediaItem/topListItem";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import {
     CACHE_TTL,
@@ -24,7 +23,8 @@ import {
  *
  * 结构：Banner（内含随机歌曲推荐，点击进「每日惊喜」）→
  * 宝藏歌单·为你推荐（横向歌单卡，右上「全部」进推荐歌单页）→
- * 音乐排行·独属于你（榜单条目，右上「全部」进排行榜页）。
+ * 音乐排行·独属于你（横向榜单卡，与歌单排版对齐，封面优先榜单 logo、
+ * 缺失/默认图时回退榜单第一首歌封面；右上「全部」进排行榜页）。
  * 三个圆形快捷入口已删除：个性推荐/排行榜由下方板块承接，
  * 随便听听被「每日惊喜」取代。
  */
@@ -144,13 +144,60 @@ function SheetsSection() {
     );
 }
 
+type TopListEntry = {
+    item: IMusic.IMusicSheetItemBase;
+    hash: string;
+    /** 已解析好的封面（可能是榜单 logo，也可能是第一首歌的封面） */
+    cover?: string;
+};
+
+/** 默认/占位封面：空串，或明显的默认图 URL（含 default/placeholder/transparent 等） */
+function isPlaceholderCover(cover?: string): boolean {
+    if (!cover) return true;
+    const lower = cover.toLowerCase();
+    return (
+        lower.includes("default") ||
+        lower.includes("placeholder") ||
+        lower.includes("transparent") ||
+        lower.includes("nopic") ||
+        lower.includes("noimage")
+    );
+}
+
+/**
+ * 解析榜单封面：
+ * 1) 榜单自身有有效 logo 直接用；
+ * 2) 没有或为默认图 → 取榜单第一首歌的封面。
+ * 结果写入独立缓存，避免每次冷启动都去请求榜单详情。
+ */
+async function resolveTopListCover(
+    plugin: ReturnType<
+        typeof PluginManager.getSortedPluginsWithAbility
+    >[number],
+    item: IMusic.IMusicSheetItemBase,
+): Promise<string | undefined> {
+    const ownCover = item.coverImg ?? item.artwork;
+    if (!isPlaceholderCover(ownCover)) {
+        return ownCover;
+    }
+    try {
+        const detail = await plugin.methods?.getTopListDetail?.(item, 1);
+        const firstSong = detail?.musicList?.[0];
+        const fallback = firstSong?.artwork;
+        if (typeof fallback === "string" && !isPlaceholderCover(fallback)) {
+            return fallback;
+        }
+    } catch {
+        // 详情拉取失败则保持 undefined，由卡片显示默认占位图
+    }
+    return undefined;
+}
+
 /** 板块二：音乐排行 · 独属于你 */
 function TopListSection() {
     const palette = useConceptPalette();
     const navigate = useNavigate();
-    const [items, setItems] = useState<
-        { item: IMusic.IMusicSheetItemBase; hash: string }[]
-    >([]);
+    const [items, setItems] = useState<TopListEntry[]>([]);
     const [noPlugin, setNoPlugin] = useState(false);
 
     useEffect(() => {
@@ -162,12 +209,11 @@ function TopListSection() {
             return;
         }
 
-        type TopListCache = { item: IMusic.IMusicSheetItemBase; hash: string }[];
         const cacheKey = `discover.topList.${plugins
             .map(p => p.hash)
             .sort()
             .join(",")}`;
-        const env = readEnvelope<TopListCache>(cacheKey);
+        const env = readEnvelope<TopListEntry[]>(cacheKey);
 
         // 命中缓存先秒出
         if (env?.data?.length) {
@@ -184,12 +230,28 @@ function TopListSection() {
                     const groups = await plugin.methods?.getTopLists?.();
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
-                        const data = flat.slice(0, 4).map(item => ({
+                        const boards = flat.slice(0, 8);
+                        // 先用榜单自身封面秒出，再并发补齐缺失/默认封面
+                        const basic: TopListEntry[] = boards.map(item => ({
                             item,
                             hash: plugin.hash,
+                            cover: item.coverImg ?? item.artwork,
                         }));
-                        setItems(data);
-                        writeCache(cacheKey, data);
+                        setItems(basic);
+
+                        const resolved: TopListEntry[] = await Promise.all(
+                            basic.map(async entry => ({
+                                ...entry,
+                                cover: await resolveTopListCover(
+                                    plugin,
+                                    entry.item,
+                                ),
+                            })),
+                        );
+                        if (alive) {
+                            setItems(resolved);
+                            writeCache(cacheKey, resolved);
+                        }
                         return;
                     }
                 } catch {
@@ -212,13 +274,21 @@ function TopListSection() {
                 />
             </View>
             {items.length ? (
-                items.map(({ item, hash }) => (
-                    <TopListItem
-                        key={`${hash}-${item.id}`}
-                        topListItem={item}
-                        pluginHash={hash}
-                    />
-                ))
+                <CardRail>
+                    {items.map(({ item, hash, cover }) => (
+                        <SheetCard
+                            key={`${hash}-${item.id}`}
+                            title={item.title ?? "排行榜"}
+                            cover={cover}
+                            onPress={() =>
+                                navigate(ROUTE_PATH.TOP_LIST_DETAIL, {
+                                    pluginHash: hash,
+                                    topList: item,
+                                })
+                            }
+                        />
+                    ))}
+                </CardRail>
             ) : (
                 <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
                     {noPlugin
