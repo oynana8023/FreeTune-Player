@@ -1,5 +1,5 @@
-import useColors from "@/hooks/useColors";
 import useOrientation from "@/hooks/useOrientation";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx, { vh } from "@/utils/rpx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -48,7 +48,7 @@ export default function (props: IPanelBaseProps) {
     } = props;
     const snapPoint = useSharedValue(0);
 
-    const colors = useColors();
+    const palette = useConceptPalette();
     const [loading, setLoading] = useState(true); // 是否处于弹出状态
     const timerRef = useRef<any>();
     const safeAreaInsets = useSafeAreaInsets();
@@ -169,7 +169,7 @@ export default function (props: IPanelBaseProps) {
                     height: height,
                 },
                 {
-                    backgroundColor: colors.backdrop,
+                    backgroundColor: palette.surface,
                 },
                 panelAnimated,
             ]}>

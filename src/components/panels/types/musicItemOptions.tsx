@@ -6,7 +6,6 @@ import ThemeText from "@/components/base/themeText";
 import { ImgAsset } from "@/constants/assetsConst";
 import Clipboard from "@react-native-clipboard/clipboard";
 
-import { getMediaUniqueKey } from "@/utils/mediaUtils";
 import FastImage from "@/components/base/fastImage";
 import Toast from "@/utils/toast";
 import LocalMusicSheet from "@/core/localMusicSheet";
@@ -59,24 +58,6 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const associatedLrc = getMediaExtraProperty(musicItem, "associatedLrc");
 
     const options: IOption[] = [
-        {
-            icon: "identification",
-            title: `ID: ${getMediaUniqueKey(musicItem)}`,
-            onPress: () => {
-                mediaCache.setMediaCache(musicItem);
-                Clipboard.setString(
-                    JSON.stringify(
-                        {
-                            platform: musicItem.platform,
-                            id: musicItem.id,
-                        },
-                        null,
-                        "",
-                    ),
-                );
-                Toast.success(t("toast.copiedToClipboard"));
-            },
-        },
         {
             icon: "user",
             title: t("panel.musicItemOptions.author", { artist: musicItem.artist }),

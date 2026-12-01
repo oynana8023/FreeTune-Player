@@ -45,13 +45,11 @@ export default function PlayerHeader(props: IProps) {
                         opacity: pressed ? 0.6 : 1,
                     },
                 ]}>
-                <View style={styles.chevronWrap}>
-                    <Icon
-                        name="arrow-long-left"
-                        size={rpx(34)}
-                        color={fg.primary}
-                    />
-                </View>
+                <Icon
+                    name="arrow-left"
+                    size={rpx(38)}
+                    color={fg.primary}
+                />
             </Pressable>
 
             {/* 居中歌名 + 歌手 */}
@@ -102,10 +100,6 @@ const styles = StyleSheet.create({
         borderRadius: rpx(44),
         alignItems: "center",
         justifyContent: "center",
-    },
-    // arrow-long-left 指向左，旋转 -90° 变成向下的收起箭头
-    chevronWrap: {
-        transform: [{ rotate: "270deg" }],
     },
     titleGroup: {
         flex: 1,

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
 
 import FastImage from "@/components/base/fastImage";
 import { ImgAsset } from "@/constants/assetsConst";
@@ -8,7 +7,7 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx from "@/utils/rpx";
 
 interface IProps {
-    /** 唱片直径 */
+    /** 封面直径 */
     size: number;
     artwork?: string;
     /** 是否随播放旋转 */
@@ -18,11 +17,12 @@ interface IProps {
 }
 
 /**
- * 黑胶唱片（概念版的播放页主视觉）
+ * 播放页主视觉：旋转的圆形封面（暖阳主题）
  *
- * 结构：渐变唱片盘 → 同心纹路 → 圆形封面标签 → 中心孔 → 唱臂。
- * 旋转用原生驱动（useNativeDriver），暂停时停在当前角度，不归零。
- * art work 为空时回落到默认封面，不会出现空洞。
+ * 之前用「黑胶唱片 + 唱臂 + 纹路 + 中心孔」，真机上深棕盘面和背景糊在一起，
+ * 只剩唱臂的白色小方块露出来，被用户当成"奇怪的标志"，封面本身反而看不清。
+ * 这里回归本质：一个干净的圆形封面——真实 artwork 裁成圆、暖阳描边、缓慢旋转，
+ * 不再堆唱臂/纹路/孔洞等装饰。点击跳歌词页由外层 RoundCover 处理。
  */
 export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
     const palette = useConceptPalette();
@@ -41,7 +41,7 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
         const animation = Animated.loop(
             Animated.timing(rotateValue, {
                 toValue: 1,
-                duration: 24000,
+                duration: 30000,
                 easing: Easing.linear,
                 useNativeDriver: true,
             }),
@@ -58,167 +58,48 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
         outputRange: ["0deg", "360deg"],
     });
 
-    // 暖阳主题：中心封面占比更大（预览图二的「唱片中心是封面」观感）
-    const labelSize = size * 0.64;
-
     return (
         <View style={{ width: size, height: size }}>
-            <Animated.View
+            {/* 暖阳描边圆环 */}
+            <View
                 style={[
-                    styles.disc,
-                    { width: size, height: size, borderRadius: size / 2 },
-                    { transform: [{ rotate }] },
+                    styles.ring,
+                    {
+                        width: size,
+                        height: size,
+                        borderRadius: size / 2,
+                        borderColor: palette.surface,
+                    },
                 ]}>
-                <LinearGradient
-                    // 暖棕黑胶：深棕盘面 + 暖光，比冷灰更贴暖阳主题
-                    colors={["#4A3529", "#241A14", "#3A2A21"]}
+                <Animated.View
                     style={[
-                        styles.discFill,
-                        { borderRadius: size / 2 },
-                    ]}
-                />
-                {/* 唱片纹路 */}
-                {[0.94, 0.86, 0.78].map(ratio => (
-                    <View
-                        key={ratio}
-                        style={[
-                            styles.groove,
-                            {
-                                width: size * ratio,
-                                height: size * ratio,
-                                borderRadius: (size * ratio) / 2,
-                            },
-                        ]}
-                    />
-                ))}
-                {/* 封面标签 */}
-                <View
-                    style={[
-                        styles.label,
+                        styles.cover,
                         {
-                            width: labelSize,
-                            height: labelSize,
-                            borderRadius: labelSize / 2,
+                            width: size,
+                            height: size,
+                            borderRadius: size / 2,
+                            transform: [{ rotate }],
                         },
                     ]}>
                     <FastImage
-                        style={{
-                            width: labelSize,
-                            height: labelSize,
-                            borderRadius: labelSize / 2,
-                        }}
+                        style={StyleSheet.absoluteFillObject}
                         source={artwork}
                         placeholderSource={ImgAsset.albumDefault}
                     />
-                </View>
-                {/* 中心孔 */}
-                <View
-                    style={[
-                        styles.hole,
-                    ]}
-                />
-                {/* 盘面高光 */}
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={[
-                        "rgba(255,235,210,0.22)",
-                        "rgba(255,235,210,0)",
-                        "rgba(255,220,190,0.08)",
-                    ]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[
-                        styles.gloss,
-                        { borderRadius: size / 2 },
-                    ]}
-                />
-            </Animated.View>
-
-            {/* 唱臂 */}
-            <View
-                pointerEvents="none"
-                style={[styles.armWrapper, { width: size * 0.34 }]}>
-                <View
-                    style={[
-                        styles.armPivot,
-                        { backgroundColor: palette.iconButtonBg },
-                    ]}
-                />
-                <View
-                    style={styles.arm}
-                />
-                <View
-                    style={styles.armHead}
-                />
+                </Animated.View>
             </View>
         </View>
     );
 }
 
-const ARM_WIDTH = rpx(7);
-
 const styles = StyleSheet.create({
-    disc: {
+    ring: {
         alignItems: "center",
         justifyContent: "center",
+        borderWidth: rpx(6),
         overflow: "hidden",
     },
-    discFill: {
-        ...StyleSheet.absoluteFillObject,
-    },
-    groove: {
-        position: "absolute",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,233,210,0.10)",
-    },
-    label: {
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: rpx(3),
-        borderColor: "rgba(251,230,205,0.55)",
+    cover: {
         overflow: "hidden",
-    },
-    hole: {
-        position: "absolute",
-        width: rpx(14),
-        height: rpx(14),
-        borderRadius: rpx(7),
-        backgroundColor: "#2A1A12",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,233,210,0.4)",
-    },
-    gloss: {
-        ...StyleSheet.absoluteFillObject,
-    },
-    armWrapper: {
-        position: "absolute",
-        right: -rpx(4),
-        top: rpx(6),
-        height: "70%",
-        alignItems: "flex-end",
-        transform: [{ rotate: "16deg" }],
-    },
-    armPivot: {
-        width: rpx(40),
-        height: rpx(40),
-        borderRadius: rpx(20),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,233,210,0.45)",
-    },
-    arm: {
-        width: ARM_WIDTH,
-        flex: 1,
-        backgroundColor: "rgba(255,233,210,0.72)",
-        borderRadius: ARM_WIDTH / 2,
-        marginRight: rpx(16),
-        marginTop: -rpx(4),
-    },
-    armHead: {
-        width: rpx(26),
-        height: rpx(44),
-        backgroundColor: "rgba(255,240,220,0.9)",
-        borderRadius: rpx(8),
-        marginRight: rpx(4),
-        marginTop: -rpx(44),
     },
 });

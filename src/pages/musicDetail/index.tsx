@@ -24,10 +24,11 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 /**
  * 播放页（暖阳主题）
  *
- * 顶部：圆形收起 + 居中歌名歌手 + 右上角封面；
- * 中部：会旋转的黑胶唱片 + 右侧竖排按钮（喜欢 / 设置 / 更多，均为真实功能）；
- * 下部：歌名 + 副标题；
+ * 顶部：向左返回箭头 + 居中歌名歌手 + 右上角封面；
+ * 中部：旋转的圆形封面 + 右侧竖排按钮（喜欢 / 更多，均为真实功能）；
+ * 下部：歌词预览（当前句+下一句，点击进完整歌词页）+ 歌手副标题；
  * 底部：进度条 + 三圆按钮 + 循环/评论/列表。
+ * 背景走暖阳渐变 token，与全 App 主题一致。
  * 折叠双栏时右栏直接展示歌词，无需跳页。
  */
 export default function MusicDetail() {
@@ -71,7 +72,12 @@ export default function MusicDetail() {
                             />
                             <CoverSideActions />
                         </View>
-                        <SongInfo />
+                        <SongInfo
+                            onPress={() =>
+                                !dualPane &&
+                                navigate(ROUTE_PATH.LYRIC_DETAIL)
+                            }
+                        />
                         <PlayerBottom />
                     </View>
                     {dualPane ? (
@@ -85,12 +91,11 @@ export default function MusicDetail() {
     );
 }
 
-/** 唱片右侧竖排按钮：喜欢 / 设置（设置页里含音质等）/ 更多，均为真实功能 */
+/** 封面右侧竖排按钮：喜欢 / 更多，均为真实功能（设置入口只在"我的"页） */
 function CoverSideActions() {
     const musicItem = useCurrentMusic();
     const isFavorite = useFavorite(musicItem);
     const palette = useConceptPalette();
-    const navigate = useNavigate();
 
     return (
         <SideActions
@@ -116,13 +121,6 @@ function CoverSideActions() {
                             );
                         }
                     },
-                },
-                {
-                    key: "setting",
-                    icon: "cog-8-tooth",
-                    label: "设置",
-                    onPress: () =>
-                        navigate(ROUTE_PATH.SETTING, { type: "basic" }),
                 },
                 {
                     key: "more",
