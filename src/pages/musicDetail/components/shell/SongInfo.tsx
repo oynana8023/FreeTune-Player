@@ -14,10 +14,8 @@ interface IProps {
 /**
  * 封面下方的歌词预览 + 歌曲信息
  *
- * 用户要求：中间封面下方"显示一部分歌词"，点这块进入完整歌词页。
- * - 有歌词：显示当前句（高亮）+ 下一句（弱化），最多两行
- * - 无歌词：显示"暂无歌词 · 点此搜索"的友好提示
- * - 底部保留歌手 · 专辑小字
+ * 显示当前句前后共 5 行歌词（当前句高亮，其余弱化），往上靠紧跟圆圈。
+ * 点这块进入完整歌词页。无歌词时给友好提示。
  * 全部使用暖阳前景 token，与主题一致。
  */
 export default function SongInfo({ onPress }: IProps) {
@@ -27,8 +25,18 @@ export default function SongInfo({ onPress }: IProps) {
     const { lyrics } = useLyricState();
 
     const idx = current?.index ?? -1;
-    const currentText = idx >= 0 ? lyrics[idx]?.lrc : undefined;
-    const nextText = idx >= 0 ? lyrics[idx + 1]?.lrc : undefined;
+    // 当前句前后各取 2 行，共 5 行
+    const start = Math.max(0, idx - 2);
+    const lines: { key: number; text: string; active: boolean }[] = [];
+    if (idx >= 0 && lyrics?.length) {
+        for (let i = start; i < Math.min(start + 5, lyrics.length); i++) {
+            lines.push({
+                key: i,
+                text: lyrics[i]?.lrc ?? "",
+                active: i === idx,
+            });
+        }
+    }
 
     return (
         <Pressable
@@ -40,21 +48,25 @@ export default function SongInfo({ onPress }: IProps) {
                 { opacity: pressed ? 0.7 : 1 },
             ]}>
             <View style={styles.lyricBox}>
-                {currentText ? (
-                    <>
+                {lines.length ? (
+                    lines.map(line => (
                         <Text
+                            key={line.key}
                             numberOfLines={1}
-                            style={[styles.currentLyric, { color: fg.primary }]}>
-                            {currentText}
+                            style={[
+                                styles.lyricLine,
+                                line.active
+                                    ? styles.currentLyric
+                                    : styles.otherLyric,
+                                {
+                                    color: line.active
+                                        ? fg.primary
+                                        : fg.dim,
+                                },
+                            ]}>
+                            {line.text}
                         </Text>
-                        {nextText ? (
-                            <Text
-                                numberOfLines={1}
-                                style={[styles.nextLyric, { color: fg.dim }]}>
-                                {nextText}
-                            </Text>
-                        ) : null}
-                    </>
+                    ))
                 ) : (
                     <Text
                         style={[styles.currentLyric, { color: fg.secondary }]}>
@@ -78,28 +90,28 @@ const styles = StyleSheet.create({
         width: "100%",
         alignItems: "center",
         paddingHorizontal: rpx(48),
-        paddingTop: rpx(12),
+        paddingTop: rpx(4),
     },
     lyricBox: {
-        minHeight: rpx(80),
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: "flex-start",
+        minHeight: rpx(200),
+    },
+    lyricLine: {
+        textAlign: "center",
+        includeFontPadding: false,
     },
     currentLyric: {
         fontSize: rpx(32),
-        fontWeight: "600",
-        textAlign: "center",
-        includeFontPadding: false,
+        fontWeight: "700",
     },
-    nextLyric: {
+    otherLyric: {
         fontSize: rpx(26),
-        textAlign: "center",
-        marginTop: rpx(8),
-        includeFontPadding: false,
+        marginTop: rpx(10),
     },
     subtitle: {
-        fontSize: rpx(24),
-        marginTop: rpx(10),
+        fontSize: rpx(23),
+        marginTop: rpx(12),
         textAlign: "center",
         includeFontPadding: false,
     },

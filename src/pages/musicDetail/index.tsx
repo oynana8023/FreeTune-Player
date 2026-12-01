@@ -20,6 +20,7 @@ import { useCurrentMusic } from "@/core/trackPlayer";
 import { showPanel } from "@/components/panels/usePanel";
 import MusicSheet, { useFavorite } from "@/core/musicSheet";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import rpx from "@/utils/rpx";
 
 /**
  * 播放页（暖阳主题）
@@ -70,7 +71,9 @@ export default function MusicDetail() {
                                     navigate(ROUTE_PATH.LYRIC_DETAIL)
                                 }
                             />
-                            <CoverSideActions />
+                            <View style={styles.sideWrap}>
+                                <CoverSideActions />
+                            </View>
                         </View>
                         <SongInfo
                             onPress={() =>
@@ -78,6 +81,7 @@ export default function MusicDetail() {
                                 navigate(ROUTE_PATH.LYRIC_DETAIL)
                             }
                         />
+                        <View style={styles.spacer} />
                         <PlayerBottom />
                     </View>
                     {dualPane ? (
@@ -153,11 +157,22 @@ const style = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+    // 圆圈紧跟顶栏靠上，不再 flex:1 居中，消除上下大片留白
     stage: {
-        flex: 1,
         flexDirection: "row",
-        alignItems: "center",
-        paddingLeft: 8,
-        paddingRight: 8,
+        alignItems: "flex-start",
+        paddingTop: rpx(8),
+        paddingLeft: rpx(16),
+        paddingRight: rpx(16),
+    },
+    // 侧边按钮下移，与圆圈中部大致齐平偏下
+    sideWrap: {
+        position: "absolute",
+        right: rpx(8),
+        top: "34%",
+    },
+    // 撑开圆圈/歌词与底部控制条之间的剩余空间
+    spacer: {
+        flex: 1,
     },
 });

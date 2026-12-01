@@ -25,7 +25,7 @@ export default function RoundCover(props: IProps) {
     const musicState = useMusicState();
 
     const { width, height } = getWindowSize();
-    const discSize = Math.min(width, height) * 0.66;
+    const discSize = Math.min(width, height) * 0.58;
     const paused = musicIsPaused(musicState);
 
     const artwork =
