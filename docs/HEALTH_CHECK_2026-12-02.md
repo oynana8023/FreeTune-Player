@@ -35,7 +35,7 @@
 
 **全局字体适配在 iOS 失效**（`ios/`）
 - 霞鹜文楷（LXGW WenKai，SIL OFL 1.1）此前仅打包在 Android assets，iOS 无字体文件、无 `UIAppFonts` 声明。
-- 修复：字体与 OFL 许可证复制至 `ios/MusicFree/Fonts/`，在 `project.pbxproj` 注册 FileReference / Group / Resources build phase，在 `Info.plist` 增加 `UIAppFonts`。plist 合法性、ID 引用配对、括号平衡均已校验。
+- 修复：字体与 OFL 许可证复制至 `ios/FreeTune/Fonts/`，在 `project.pbxproj` 注册 FileReference / Group / Resources build phase，在 `Info.plist` 增加 `UIAppFonts`。plist 合法性、ID 引用配对、括号平衡均已校验。
 
 ### 中
 
@@ -72,7 +72,7 @@
 
 ## 六、变更文件清单
 
-代码与配置：`src/utils/surpriseSongs.ts`、`src/pages/home/components/homeBody/banner.tsx`、`src/pages/surpriseSongs/index.tsx`、`src/components/panels/types/lyricSettings.tsx`、`src/components/panels/types/simpleInput.tsx`、`src/components/panels/types/playList/body.tsx`、`src/pages/home/components/drawer/index.tsx`、`src/pages/setting/settingTypes/basicSetting.tsx`、`src/pages/setting/index.tsx`、`src/native/lyricUtil/index.ts`、`ios/MusicFree.xcodeproj/project.pbxproj`、`ios/MusicFree/Info.plist`、`ios/MusicFree/Fonts/*`，以及 ESLint 自动格式化的 20+ 文件。
+代码与配置：`src/utils/surpriseSongs.ts`、`src/pages/home/components/homeBody/banner.tsx`、`src/pages/surpriseSongs/index.tsx`、`src/components/panels/types/lyricSettings.tsx`、`src/components/panels/types/simpleInput.tsx`、`src/components/panels/types/playList/body.tsx`、`src/pages/home/components/drawer/index.tsx`、`src/pages/setting/settingTypes/basicSetting.tsx`、`src/pages/setting/index.tsx`、`src/native/lyricUtil/index.ts`、`ios/FreeTune.xcodeproj/project.pbxproj`、`ios/FreeTune/Info.plist`、`ios/FreeTune/Fonts/*`，以及 ESLint 自动格式化的 20+ 文件。
 
 ## 七、用户反馈补充修订（2026-12-02 第二轮）
 
@@ -241,3 +241,86 @@
 **验证**：TSC 0 错误、ESLint 0 error（仅既有 exhaustive-deps 警告）。
 
 **版本**：`package.json` 1.0.1→1.0.2，`versionCode` 自动换算 1000002；version.json 同步变更日志与 v1.0.2 apk 直链；编译验签后发布 Release v1.0.2。
+
+## 十八、第十三轮（2026-12-02，覆盖 v1.0.2）：文案精简 + 更新弹窗 + 下载复用 + 代码品质
+
+用户反馈：① 不要把基础功能（主题/字体/下载器/板块）当亮点吹，一句话带过二创优化即可，仓库与软件内文案都改；② 更新弹窗「跳过此版本」与正文重叠，UI 要好看吸引眼球；③ 下载后未授权、开启权限返回后已下载的包识别不到，被要求重下；④ 检查代码品质（便于维护/定位 bug/更稳，不是单纯删代码）；⑤ 覆盖 v1.0.2。
+
+**一、文案精简**（`README.md`、`aboutSetting.tsx`）
+- 删除 6 条亮点罗列与"重新设计/原创功能"等表述，改为一句：基于原作者源码二创，重新设计界面 UI、拓展榜单等板块、统一美化字体视觉。保留 AGPL 署名与出处（法律要求）。
+
+**二、更新弹窗 UI**（`downloadDialog.tsx`）
+- 根因：把多行日志/按钮/复选框全塞进 `Dialog.Actions`，而 Actions 外层是 `actionsContainer`（固定 `height: rpx(88)` + `flexDirection: row`），多行内容溢出导致「跳过此版本」压在正文上。
+- 重构：不再使用 `Dialog.Actions`；改为自定义「渐变头图（下载图标 + 发现新版本 + 版本徽章 + 副标题）」+ 独立 `ScrollView` 日志区（圆点列表）+ 普通 `View` footer（主按钮/进度条/提示 + 跳过复选框与次要链接分行）。各区块独立布局，彻底消除重叠。
+
+**三、下载复用修复**（`appInstaller.ts`、`downloadDialog.tsx`）
+- 根因：`downloadAndInstallApk` 每次无条件 `unlink` 已存在文件再下载，权限返回后重入即重下。
+- 修复：`prepareApk` 先用 `stat().size > 1MB` 校验本地 APK，完整则直接复用（`reused:true`）跳过下载，残缺才删后重下；拆出 `installPreparedApk(filePath)` 供「已下载仅缺权限」时直接安装；弹窗 `needPermission` 态记住 filePath，按钮文案「已下载，点此继续安装」，点击直接调安装不再下载；文件名带版本号天然区分版本。
+
+**四、代码品质**（提高可维护性，非删代码）
+- 可定位性：`checkUpdate.ts`（更新源请求/解析/当前版本获取）、`banner.tsx`（推荐歌曲加载）、`index.tsx`（插件 getTopLists / 封面后台解析）的空 catch 与异常补 `errorLog`，失败可查插件 hash / 具体源。
+- 稳定性：`useCheckUpdate.ts` 的 `.then` 补 `.catch`，`compare(skipVersion)` 脏值包 try/catch，防未处理 Promise rejection。
+- 陈旧闭包：`banner.tsx` 与 `homeBody/index.tsx` 的 `onRefreshDone` 改用 ref 固定，消除 4 条 exhaustive-deps 警告，全项目改动文件 ESLint 现 0 error / 0 warning。
+- 去重：`appInstaller.fileNameFromUrl` 复用 `fileUtils.getFileName`，避免重复 URL 解析实现。
+
+**验证**：TSC 0 错误、ESLint 0 error / 0 warning、Metro bundle 通过、Gradle assembleRelease 成功、APK 验签与版本号核对通过。
+**交付**：覆盖 v1.0.2 的两个 APK + Release 正文，同步 changelog / version.json。
+
+## 十九、第十四轮（2026-12-02，覆盖 v1.0.2）：原作者非必要残留彻底清理 + iOS 工程重命名
+
+用户要求：全项目（代码 + 仓库 + 资源）排查 MusicFree 原作者留下的非必要图片/代码/标志，并清理。用户选定「标准清理 + iOS 工程重命名」，AGPL 法定署名与 logo 一律保留。
+
+**必须保留（AGPL-3.0 法律义务，未动）**：LICENSE；README / aboutSetting / PRIVACY_POLICY 中「基于 maotoumao/MusicFree、原作者猫头猫、AGPL-3.0」署名出处；package.json author 字段；AndroidManifest 的 `musicfree` scheme（旧插件安装链接兼容别名，属功能需要）；戴耳机黑猫 logo（用户选择保留）。
+
+**已清理的非必要残留**：
+- 图片：`src/assets/imgs/author.jpg`（作者头像）、`wechat_channel.jpg`（公众号二维码）——均已无源码引用；`.imgs/` 18 张上游 README 截图；`drawable-mdpi` 中对应的 author/wechat_channel 构建副本。
+- 文档：`readme.upstream.md`、`readme-en.upstream.md`（含公众号/B站/小红书/X/二维码等大量推广）；README.md 两处对其引用改指上游仓库链接（署名出处仍在）。
+- 配置/模板：ISSUE 模板 Q&A 链接 musicfree.catcat.work → 本项目 Issues；config.yml discussions → 本项目 Issues；`settings.gradle` rootProject.name MusicFree → FreeTune；`package-lock.json` name/version 同步为 freetune-player/1.0.2。
+- iOS 工程重命名：`ios/MusicFree*` → `ios/FreeTune*`（目录、xcodeproj、scheme `FreeTuneNew`→`FreeTune`、测试文件、target/product/scheme 全部引用）；Podfile；Bundle ID 保持 com.freetune.player。pbxproj 括号平衡、ID 引用配对、8 个本地 path 存在性均校验通过。相关文档旧路径同步更新。
+
+**复检**：src 无 author/wechat 图片；无上游 README 存档与 .imgs；非 changelog/历史记录中已无原作者推广渠道链接；构建配置无 MusicFree 项目名；法定署名全部保留。
+**说明**：`android/app/src/main/assets/index.android.bundle` 为旧构建产物，仍含 16 处 wechat_channel/author 资源注册，下次 Metro 打包自动消失，不影响运行（源码引用已删）。本轮仅同步源码，未重编 APK。
+**验证**：iOS pbxproj 结构校验通过；未改任何运行时逻辑，纯资源/命名/文档清理。
+
+### 十九·补（同轮）：git 跟踪 bundle 与 build 产物残留清零
+
+用户追加要求「确认为非必要残留的全部清理」，聚焦上一轮唯一未动的 `index.android.bundle`（git 跟踪文件）。
+
+**bundle 残留分析**（`android/app/src/main/assets/index.android.bundle`，旧产物 4.3M）
+- 非必要残留：`wechat_channel` 注册 1 处、`wechatChannel`（ImgAsset 引用 + 关于页二维码组件）2 处 —— 旧代码残留，源码已删。
+- 必须保留：`maotoumao/MusicFree` 署名链接、`musicfree://install/` 兼容 scheme、`musicfree://fake-audio` 内部协议、`__musicfree_require` 插件沙箱注入 —— 分别属法定署名与功能代码，不动。
+
+**处理**：`npx react-native bundle --platform android --dev false` 重新打包覆盖 bundle（临时资源输出到 /tmp 避免污染 res）。
+**验证**：新 bundle 中 wechat_channel / wechatChannel / author.jpg / src_assets_imgs_author / src_assets_imgs_wechat_channel 全部 0 处；maotoumao/MusicFree、musicfree://install/、AGPL 署名仍在；临时资源目录无 author/wechat 图片。
+**build 产物**：删除 `android/app/build/` 下 generated / intermediates 中的 6 个 author/wechat 图片与 .flat 副本（gitignore 产物，物理清除）。
+**最终复检**：推广渠道链接、残留文件名、MusicFree 项目名全部 0；README 与 bundle 署名出处保留；TSC --noEmit 通过。本轮仅清理产物与源码，未重编 APK、未提交推送。
+
+## 二十、第十四轮·补（2026-12-02，覆盖 v1.0.2）：基本设置页精简
+
+用户反馈：基本设置页很多无用设置，是上游作者开发的功能；要求结合 App 整体判断哪些删、哪些留、哪些补。选定「中度精简 + 暂不补充新功能」。
+
+**方法**：逐项扫描 30+ 配置项在 `src/` 的实际消费点（排除设置页自身/类型/迁移定义）。结论：绝大多数设置项都有真实业务消费，并非摆设；"显得无用"主因是分类多(8个)、极客微调项与常用项混排。
+
+**删除**（唯一死配置）：`basic.musicDetailDefault`（打开详情页默认展示封面）——全项目仅设置页自读写，详情页 `musicDetail/index.tsx` 根本不读它。彻底移除：`basicSetting.tsx` 的 radio + useAppConfig、`config.d.ts` 类型、`appConfig.ts` 迁移映射、三语言 i18n 的 3 个 key、i18n 类型声明。
+
+**收拢**（默认折叠「高级设置」，非删除）：详情页常亮、关联歌词方式、启动自动播放、播放失败自动暂停、播放音质缺失时、下载音质缺失时、桌面歌词开关+5个微调滑块(LyricSetting)。折叠态仅显示一行「展开更多设置」；展开后显示各项并在末尾提供「收起」。点顶部「高级设置」标签会自动展开再定位，规避折叠态无 item 的滚动失效。
+
+**保留**（常用/核心，直接展示）：历史条数、通知栏关闭按钮、搜索/专辑点击行为、歌单排序、自动更新插件、与其他应用同时播放、播放失败换音源、被打断时行为、默认播放/下载音质、下载路径/并发数、移动网络开关、缓存上限与清除。
+
+**补充**：本轮不做（用户选暂不补充）。
+**勘误（同日复核）**：上一版曾把「定时关闭/播放倍速」误记为「缺失的高频候选」——实为排查不严谨（只看设置页未做全项目搜索）。经复核二者早已完整实现且可用：定时关闭 = `timingClose.tsx` + `utils/scheduleClose.ts` + `setScheduleCloseTimeDialog.tsx`，入口在侧边栏与歌曲操作面板，支持 10/20/30/45/60 分钟快捷键、自定义、"播完再关"、取消与实时倒计时；播放速度 = `playRate.tsx`（底层 `TrackPlayer.setRate`），入口在歌曲操作面板，含 0.5x~2.0x 七档。二者以底部弹窗面板承载，属播放时即时操作，比塞进设置页更合理，无需补充。
+
+**改动文件**：`basicSetting.tsx`、`appConfig.ts`、`config.d.ts`、`types/core/i18n/index.d.ts`、三语言 json。
+**验证**：TSC 0 错误；ESLint 0 error / 0 warning（顺手修了 parseInt radix 与 useEffect 依赖）；Metro bundle 通过；死配置残留扫描 0 处。未重编 APK、未提交推送。
+
+## 二十一、第十五轮（2026-12-02，覆盖 v1.0.2）：播放页实时音质标识
+
+用户反馈：已有切换音质功能，但播放时看不到「当前播放的是什么音质」，也不知道切换后是否生效。希望在歌名旁等醒目位置显示当前音质。
+
+**关键发现**：项目已有响应式状态 `useMusicQuality()`（读取 `qualityAtom`），而 `trackPlayer.changeQuality()` 只在成功拿到新音源后才调用 `setQuality()` 更新它——因此该状态天然代表「实际生效的音质」，用它展示最准确，且切换成功后胶囊自动刷新。该 hook 此前无任何组件使用，本轮首次启用。
+
+**改动**：
+- `PlayerHeader.tsx`（播放页/歌词页共用顶部栏）：歌名右侧新增音质胶囊，显示「低音质/标准音质/高音质/超高音质」（复用已有 i18n key，三语言同步）；颜色走暖阳前景 token（accent 字 + glassBg 底 + accent 描边）+ 按压反馈；点击胶囊直接 `showPanel("MusicQuality")` 打开切换面板。定义 `QUALITY_I18N_KEY`（as const）保证 i18n.t 字面量类型。
+- `musicQuality.tsx`（音质切换面板）：当前生效项高亮（primary 色 + bold）+ 右侧对勾图标，仅 `type === "play"` 场景标记；面板 item 改横向布局（space-between）。让「打开面板即可见当前项」，与胶囊形成闭环。
+
+**验证**：TSC 0 错误；ESLint 0 error/0 warning（--fix 修正 1 处缩进）；Metro bundle 打包通过。未改业务逻辑，未重编 APK、未提交推送。

@@ -36,16 +36,16 @@ FreeTune 的播放页支持三种折叠形态布局：
 
 ### 1. 拷贝文件
 
-把以下两个文件复制到 `ios/MusicFree/` 目录（与 `AppDelegate.mm` 同级）：
+把以下两个文件复制到 `ios/FreeTune/` 目录（与 `AppDelegate.mm` 同级）：
 
 ```
-native-references/ios/FTDuoModule.swift  →  ios/MusicFree/FTDuoModule.swift
-native-references/ios/FTDuoModule.m      →  ios/MusicFree/FTDuoModule.m
+native-references/ios/FTDuoModule.swift  →  ios/FreeTune/FTDuoModule.swift
+native-references/ios/FTDuoModule.m      →  ios/FreeTune/FTDuoModule.m
 ```
 
 ### 2. 加入 Xcode Target
 
-1. 用 Xcode 打开 `ios/MusicFree.xcworkspace`（**注意是 workspace，不是 xcodeproj**）
+1. 用 Xcode 打开 `ios/FreeTune.xcworkspace`（**注意是 workspace，不是 xcodeproj**）
 2. 在左侧 Project navigator 里右键 `MusicFree` 分组 → **Add Files to "MusicFree"...**
 3. 选中 `FTDuoModule.swift` 和 `FTDuoModule.m`
 4. ⚠️ 关键：Targets 里**勾选 `MusicFree`**，不要只勾 "Add to targets" 之外的选项

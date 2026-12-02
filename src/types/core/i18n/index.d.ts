@@ -281,9 +281,6 @@ export interface ILanguageData {
     // 基本设置相关
     "basicSettings.common": string; // 通用
     "basicSettings.maxHistoryLength": string; // 最大历史记录长度
-    "basicSettings.musicDetailDefault": string; // 音乐详情默认
-    "basicSettings.musicDetailDefault.album": string; // 专辑
-    "basicSettings.musicDetailDefault.lyric": string; // 歌词
     "basicSettings.musicDetailAwake": string; // 唤醒音乐详情
     "basicSettings.associateLyricType": string; // 关联歌词类型
     "basicSettings.associateLyricType.input": string; // 输入
@@ -336,6 +333,9 @@ export interface ILanguageData {
     "basicSettings.useCelluarNetworkPlay": string; // 使用移动网络播放
     "basicSettings.useCelluarNetworkDownload": string; // 使用移动网络下载
     
+    "basicSettings.advanced": string; // 高级设置
+    "basicSettings.advanced.expand": string; // 展开更多设置
+    "basicSettings.advanced.collapse": string; // 收起
     "basicSettings.lyric": string; // 歌词
     "basicSettings.lyric.autoSearchLyric": string; // 歌词缺失时自动搜索歌词
     "basicSettings.lyric.showStatusBarLyric": string; // 开启桌面歌词

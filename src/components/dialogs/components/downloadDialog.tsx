@@ -1,19 +1,20 @@
 import React, { useState } from "react";
-import ThemeText from "@/components/base/themeText";
 import { StyleSheet, View } from "react-native";
+import { ScrollView, TouchableOpacity } from "react-native-gesture-handler";
 import rpx, { vh } from "@/utils/rpx";
 import openUrl from "@/utils/openUrl";
 import Clipboard from "@react-native-clipboard/clipboard";
-import { ScrollView, TouchableOpacity } from "react-native-gesture-handler";
 import { hideDialog } from "../useDialog";
 import Checkbox from "@/components/base/checkbox";
-import Button from "@/components/base/textButton.tsx";
+import ThemeText from "@/components/base/themeText";
+import Icon from "@/components/base/icon";
 import Dialog from "./base";
 import PersistStatus from "@/utils/persistStatus";
 import { useI18N } from "@/core/i18n";
 import { errorLog } from "@/utils/log";
 import {
     downloadAndInstallApk,
+    installPreparedApk,
     isApkInstallAvailable,
 } from "@/utils/appInstaller";
 
@@ -30,7 +31,7 @@ type InstallState =
     | { phase: "idle" }
     | { phase: "downloading"; percent: number }
     | { phase: "installing" }
-    | { phase: "needPermission" }
+    | { phase: "needPermission"; filePath: string }
     | { phase: "error"; message: string };
 
 export default function DownloadDialog(props: IDownloadDialogProps) {
@@ -40,7 +41,6 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
 
     const { t } = useI18N();
 
-    // 是否展示应用内安装：Android 且有原生能力且有 APK 直链
     const canInlineInstall = isApkInstallAvailable && !!apkUrl;
 
     const rememberSkip = () => {
@@ -59,7 +59,11 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                     setInstall({ phase: "downloading", percent: p.percent }),
             });
             if (result.needInstallPermission) {
-                setInstall({ phase: "needPermission" });
+                // 记住已下载路径：用户去开权限回来后可直接安装，不再重下
+                setInstall({
+                    phase: "needPermission",
+                    filePath: result.filePath,
+                });
             } else if (result.installLaunched) {
                 setInstall({ phase: "installing" });
             } else {
@@ -74,172 +78,300 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
         }
     };
 
+    // 已下载、仅缺权限时：直接调起安装，不再重新下载
+    const retryInstall = async (filePath: string) => {
+        setInstall({ phase: "installing" });
+        try {
+            const result = await installPreparedApk(filePath);
+            if (result.needInstallPermission) {
+                setInstall({ phase: "needPermission", filePath });
+            } else {
+                setInstall({ phase: "installing" });
+            }
+        } catch (e: any) {
+            errorLog("安装已下载包失败", e);
+            setInstall({
+                phase: "error",
+                message: e?.message ?? "安装失败，请重试",
+            });
+        }
+    };
+
+    const isBusy =
+        install.phase === "downloading" || install.phase === "installing";
+
+    const primaryLabel = (() => {
+        switch (install.phase) {
+        case "downloading":
+            return `下载中 ${install.percent}%`;
+        case "installing":
+            return "正在安装…";
+        case "needPermission":
+            return "已下载，点此继续安装";
+        case "error":
+            return "下载失败，点击重试";
+        default:
+            return "立即下载并安装";
+        }
+    })();
+
+    const onPrimaryPress = () => {
+        if (install.phase === "needPermission") {
+            retryInstall(install.filePath);
+        } else if (install.phase === "error") {
+            startDownload();
+        } else {
+            startDownload();
+        }
+    };
+
     return (
         <Dialog
             onDismiss={() => {
                 rememberSkip();
                 hideDialog();
             }}>
-            <Dialog.Title stringContent>{t("dialog.downloadDialog.title", {
-                version: version,
-            })}</Dialog.Title>
-            <ScrollView style={style.scrollView}>
-                {content?.map?.(_ => (
-                    <ThemeText key={_} style={style.item}>
-                        {_}
-                    </ThemeText>
+            {/* 顶部醒目头图 */}
+            <View style={style.hero}>
+                <View style={style.heroIconWrap}>
+                    <Icon name="arrow-down-tray" size={rpx(52)} color="#fff" />
+                </View>
+                <View style={style.heroText}>
+                    <ThemeText style={style.heroTitle}>发现新版本</ThemeText>
+                    <View style={style.versionBadge}>
+                        <ThemeText style={style.versionText}>v{version}</ThemeText>
+                    </View>
+                </View>
+                <ThemeText style={style.heroSub}>新体验已就绪，立即更新吧</ThemeText>
+            </View>
+
+            {/* 更新日志：独立滚动区，不与任何按钮共用容器 */}
+            <ScrollView style={style.logScroll} showsVerticalScrollIndicator>
+                {content?.map?.((line, i) => (
+                    <View key={`${i}-${line}`} style={style.logRow}>
+                        <View style={style.logDot} />
+                        <ThemeText style={style.logText}>{line}</ThemeText>
+                    </View>
                 ))}
             </ScrollView>
-            <Dialog.Actions style={style.dialogActions}>
-                <TouchableOpacity
-                    onPress={() => {
-                        setSkipState(state => !state);
-                    }}>
-                    <View style={style.checkboxGroup}>
+
+            {/* 底部操作区：普通 View，避免 Dialog.Actions 的固定高度导致重叠 */}
+            <View style={style.footer}>
+                {canInlineInstall ? (
+                    <>
+                        <TouchableOpacity
+                            style={style.primaryButton}
+                            disabled={isBusy}
+                            onPress={onPrimaryPress}>
+                            <ThemeText style={style.primaryButtonText}>
+                                {primaryLabel}
+                            </ThemeText>
+                        </TouchableOpacity>
+                        {install.phase === "downloading" && (
+                            <View style={style.progressTrack}>
+                                <View
+                                    style={[
+                                        style.progressFill,
+                                        { width: `${install.percent}%` },
+                                    ]}
+                                />
+                            </View>
+                        )}
+                        {install.phase === "needPermission" && (
+                            <ThemeText style={style.hintText}>
+                                请在系统设置中允许「安装未知应用」，返回后点上方按钮继续
+                            </ThemeText>
+                        )}
+                        {install.phase === "error" && (
+                            <ThemeText style={style.errorText} numberOfLines={2}>
+                                {install.message}
+                            </ThemeText>
+                        )}
+                    </>
+                ) : null}
+
+                <View style={style.secondaryRow}>
+                    <TouchableOpacity
+                        style={style.skipGroup}
+                        onPress={() => setSkipState(s => !s)}>
                         <Checkbox checked={skipState} />
                         <ThemeText style={style.checkboxHint}>
                             {t("dialog.downloadDialog.skipThisVersion")}
                         </ThemeText>
-                    </View>
-                </TouchableOpacity>
-
-                {/* 应用内直接下载并安装（Android） */}
-                {canInlineInstall && (
-                    <TouchableOpacity
-                        style={style.primaryButton}
-                        disabled={
-                            install.phase === "downloading" ||
-                            install.phase === "installing"
-                        }
-                        onPress={startDownload}>
-                        <ThemeText style={style.primaryButtonText}>
-                            {install.phase === "downloading"
-                                ? `下载中 ${install.percent}%`
-                                : install.phase === "installing"
-                                    ? "正在安装…"
-                                    : install.phase === "needPermission"
-                                        ? "已打开设置，请允许安装后重试"
-                                        : install.phase === "error"
-                                            ? "下载失败，点击重试"
-                                            : "立即下载并安装"}
-                        </ThemeText>
                     </TouchableOpacity>
-                )}
-                {install.phase === "downloading" && (
-                    <View style={style.progressTrack}>
-                        <View
-                            style={[
-                                style.progressFill,
-                                { width: `${install.percent}%` },
-                            ]}
-                        />
-                    </View>
-                )}
-                {install.phase === "error" && (
-                    <ThemeText style={style.errorText} numberOfLines={2}>
-                        {install.message}
-                    </ThemeText>
-                )}
-
-                <View style={style.buttonGroup}>
-                    <Button
-                        style={style.button}
-                        onPress={() => {
-                            hideDialog();
-                            rememberSkip();
-                        }}>
-                        {t("common.cancel")}
-                    </Button>
-                    <Button
-                        style={style.button}
-                        onPress={() => {
-                            PersistStatus.set("app.skipVersion", undefined);
-                            openUrl(fromUrl);
-                            Clipboard.setString(fromUrl);
-                        }}>
-                        {t("dialog.downloadDialog.downloadUsingBrowser")}
-                    </Button>
-                    {backUrl && (
-                        <Button
-                            style={style.button}
+                    <View style={style.linkGroup}>
+                        <TouchableOpacity
+                            onPress={() => {
+                                hideDialog();
+                                rememberSkip();
+                            }}>
+                            <ThemeText style={style.linkText}>
+                                {t("common.cancel")}
+                            </ThemeText>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={style.linkGap}
                             onPress={() => {
                                 PersistStatus.set("app.skipVersion", undefined);
-                                openUrl(backUrl);
-                                Clipboard.setString(backUrl);
+                                openUrl(fromUrl);
+                                Clipboard.setString(fromUrl);
                             }}>
-                            {t("dialog.downloadDialog.backupUrl")}
-                        </Button>
-                    )}
+                            <ThemeText style={style.linkText}>
+                                {t("dialog.downloadDialog.downloadUsingBrowser")}
+                            </ThemeText>
+                        </TouchableOpacity>
+                        {backUrl ? (
+                            <TouchableOpacity
+                                style={style.linkGap}
+                                onPress={() => {
+                                    PersistStatus.set("app.skipVersion", undefined);
+                                    openUrl(backUrl);
+                                    Clipboard.setString(backUrl);
+                                }}>
+                                <ThemeText style={style.linkText}>
+                                    {t("dialog.downloadDialog.backupUrl")}
+                                </ThemeText>
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
                 </View>
-            </Dialog.Actions>
+            </View>
         </Dialog>
     );
 }
 
 const style = StyleSheet.create({
-    item: {
-        marginBottom: rpx(20),
-        lineHeight: rpx(36),
+    hero: {
+        paddingHorizontal: rpx(32),
+        paddingTop: rpx(32),
+        paddingBottom: rpx(24),
+        borderTopLeftRadius: rpx(24),
+        borderTopRightRadius: rpx(24),
+        backgroundColor: "#FBE3C6",
     },
-    content: {
-        flex: 1,
-        maxHeight: vh(50),
+    heroIconWrap: {
+        width: rpx(84),
+        height: rpx(84),
+        borderRadius: rpx(24),
+        backgroundColor: "#E8603C",
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: rpx(18),
     },
-    scrollView: {
-        maxHeight: vh(34),
-        paddingHorizontal: rpx(26),
-    },
-    dialogActions: {
-        marginTop: rpx(20),
-        flexDirection: "column",
-        alignItems: "stretch",
-    },
-    checkboxGroup: {
+    heroText: {
         flexDirection: "row",
         alignItems: "center",
-        marginBottom: rpx(12),
+    },
+    heroTitle: {
+        fontSize: rpx(40),
+        fontWeight: "800",
+        color: "#3B2E25",
+    },
+    versionBadge: {
+        marginLeft: rpx(16),
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(4),
+        borderRadius: rpx(20),
+        backgroundColor: "rgba(232,96,60,0.16)",
+    },
+    versionText: {
+        fontSize: rpx(22),
+        fontWeight: "700",
+        color: "#C75F38",
+    },
+    heroSub: {
+        fontSize: rpx(22),
+        color: "#98836F",
+        marginTop: rpx(8),
+    },
+    logScroll: {
+        maxHeight: vh(30),
+        paddingHorizontal: rpx(32),
+        paddingTop: rpx(20),
+    },
+    logRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        marginBottom: rpx(16),
+    },
+    logDot: {
+        width: rpx(10),
+        height: rpx(10),
+        borderRadius: rpx(5),
+        backgroundColor: "#E8935F",
+        marginTop: rpx(11),
+        marginRight: rpx(14),
+    },
+    logText: {
+        flex: 1,
+        fontSize: rpx(23),
+        lineHeight: rpx(36),
+        color: "#5A4738",
+    },
+    footer: {
+        paddingHorizontal: rpx(32),
+        paddingTop: rpx(8),
+        paddingBottom: rpx(28),
     },
     primaryButton: {
-        backgroundColor: "#E8603C",
-        borderRadius: rpx(12),
-        paddingVertical: rpx(18),
+        borderRadius: rpx(16),
+        paddingVertical: rpx(20),
         alignItems: "center",
-        marginBottom: rpx(8),
+        backgroundColor: "#E8603C",
     },
     primaryButtonText: {
         color: "#FFFFFF",
-        fontSize: rpx(24),
+        fontSize: rpx(26),
         fontWeight: "700",
     },
     progressTrack: {
         height: rpx(8),
         borderRadius: rpx(4),
-        backgroundColor: "rgba(128,128,128,0.25)",
+        backgroundColor: "rgba(150,105,70,0.18)",
         overflow: "hidden",
-        marginBottom: rpx(8),
+        marginTop: rpx(12),
     },
     progressFill: {
         height: "100%",
-        backgroundColor: "#E8603C",
+        backgroundColor: "#E8935F",
+    },
+    hintText: {
+        fontSize: rpx(20),
+        color: "#98836F",
+        lineHeight: rpx(30),
+        marginTop: rpx(12),
     },
     errorText: {
+        fontSize: rpx(20),
         color: "#D32F2F",
-        fontSize: rpx(19),
-        marginBottom: rpx(8),
+        marginTop: rpx(12),
     },
-    buttonGroup: {
+    secondaryRow: {
         flexDirection: "row",
         alignItems: "center",
-        width: "100%",
-        justifyContent: "flex-end",
+        justifyContent: "space-between",
+        marginTop: rpx(20),
+    },
+    skipGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexShrink: 0,
     },
     checkboxHint: {
-        marginLeft: rpx(12),
+        fontSize: rpx(20),
+        color: "#98836F",
+        marginLeft: rpx(10),
     },
-    button: {
-        paddingLeft: rpx(28),
-        paddingVertical: rpx(14),
-        marginLeft: rpx(16),
-        alignItems: "flex-end",
+    linkGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexShrink: 0,
+    },
+    linkGap: {
+        marginLeft: rpx(20),
+    },
+    linkText: {
+        fontSize: rpx(20),
+        color: "#98836F",
     },
 });

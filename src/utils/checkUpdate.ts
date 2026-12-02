@@ -1,6 +1,7 @@
 import axios from "axios";
 import { compare } from "compare-versions";
 import DeviceInfo from "react-native-device-info";
+import { errorLog } from "@/utils/log";
 
 /**
  * 版本检查（FreeTune 独立维护版）
@@ -61,15 +62,27 @@ function parseInfo(raw: unknown): IUpdateInfo["data"] | undefined {
 }
 
 export default async function checkUpdate(): Promise<IUpdateInfo | undefined> {
-    const currentVersion = DeviceInfo.getVersion();
+    let currentVersion: string;
+    try {
+        currentVersion = DeviceInfo.getVersion();
+    } catch (e) {
+        errorLog("获取当前版本失败", String(e));
+        return undefined;
+    }
 
     // 并发拉取所有更新源；单个源失败不影响其它源
     const infos = await Promise.all(
         updateList.map(async url => {
             try {
                 const resp = await axios.get(url, { timeout: 8000 });
-                return parseInfo(resp?.data);
-            } catch {
+                const info = parseInfo(resp?.data);
+                if (!info) {
+                    errorLog("更新源返回数据格式异常", url);
+                }
+                return info;
+            } catch (e) {
+                // 单源失败是常态（网络/CDN），记录具体源便于定位，不影响其它源
+                errorLog("更新源请求失败", `${url} ${String(e)}`);
                 return undefined;
             }
         }),

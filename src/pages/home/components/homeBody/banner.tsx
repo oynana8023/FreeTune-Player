@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
 
@@ -9,6 +9,7 @@ import {
     getBannerSongsSync,
 } from "@/utils/surpriseSongs";
 import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
+import { errorLog } from "@/utils/log";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
 
@@ -140,6 +141,9 @@ function sceneKeyForHour(hour: number): string {
 }
 
 export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
+    // 固定回调引用，避免刷新 effect 因父组件重渲染产生陈旧闭包
+    const onRefreshDoneRef = useRef(onRefreshDone);
+    onRefreshDoneRef.current = onRefreshDone;
     const navigate = useNavigate();
     const [sceneKey, setSceneKey] = useState(() =>
         sceneKeyForHour(new Date().getHours()),
@@ -173,9 +177,9 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
             .then(list => {
                 if (alive && list.length) setSongs(list);
             })
-            .catch(() => {})
+            .catch(e => errorLog("Banner 推荐歌曲加载失败", e))
             .finally(() => {
-                if (alive && notify) onRefreshDone?.();
+                if (alive && notify) onRefreshDoneRef.current?.();
             });
         return () => {
             alive = false;

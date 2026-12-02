@@ -116,7 +116,6 @@ export default function BasicSetting() {
     const playQualityOrder = useAppConfig("basic.playQualityOrder");
     const defaultDownloadQuality = useAppConfig("basic.defaultDownloadQuality");
     const downloadQualityOrder = useAppConfig("basic.downloadQualityOrder");
-    const musicDetailDefault = useAppConfig("basic.musicDetailDefault");
     const musicDetailAwake = useAppConfig("basic.musicDetailAwake");
     const maxHistoryLen = useAppConfig("basic.maxHistoryLen");
     const autoUpdatePlugin = useAppConfig("basic.autoUpdatePlugin");
@@ -134,9 +133,12 @@ export default function BasicSetting() {
     const sectionListRef = useRef<SectionList | null>(null);
     // const titleListRef = useRef<FlatList | null>(null);
 
+    // 高级设置默认折叠，避免小众项淹没常用项
+    const [advancedExpanded, setAdvancedExpanded] = useState(false);
+
     useEffect(() => {
         refreshCacheSize();
-    }, []);
+    }, [refreshCacheSize]);
 
     const basicOptions = [
         {
@@ -147,31 +149,6 @@ export default function BasicSetting() {
                     "basic.maxHistoryLen",
                     [20, 50, 100, 200, 500],
                     maxHistoryLen ?? 50,
-                ),
-                createRadio(
-                    t("basicSettings.musicDetailDefault"),
-                    "basic.musicDetailDefault",
-                    ["album", "lyric"],
-                    musicDetailDefault ?? "album",
-                    {
-                        album: t("basicSettings.musicDetailDefault.album"),
-                        lyric: t("basicSettings.musicDetailDefault.lyric"),
-                    },
-                ),
-                createSwitch(
-                    t("basicSettings.musicDetailAwake"),
-                    "basic.musicDetailAwake",
-                    musicDetailAwake ?? false,
-                ),
-                createRadio(
-                    t("basicSettings.associateLyricType"),
-                    "basic.associateLyricType",
-                    ["input", "search"],
-                    associateLyricType ?? "search",
-                    {
-                        input: t("basicSettings.associateLyricType.input"),
-                        search: t("basicSettings.associateLyricType.search"),
-                    },
                 ),
                 createSwitch(
                     t("basicSettings.showExitOnNotification"),
@@ -243,19 +220,9 @@ export default function BasicSetting() {
                     notInterrupt ?? false,
                 ),
                 createSwitch(
-                    t("basicSettings.autoPlayWhenAppStart"),
-                    "basic.autoPlayWhenAppStart",
-                    autoPlayWhenAppStart ?? false,
-                ),
-                createSwitch(
                     t("basicSettings.tryChangeSourceWhenPlayFail"),
                     "basic.tryChangeSourceWhenPlayFail",
                     tryChangeSourceWhenPlayFail ?? false,
-                ),
-                createSwitch(
-                    t("basicSettings.autoStopWhenError"),
-                    "basic.autoStopWhenError",
-                    autoStopWhenError ?? false,
                 ),
                 createRadio(
                     t("basicSettings.tempRemoteDuck"),
@@ -290,16 +257,6 @@ export default function BasicSetting() {
                         standard: t("musicQuality.standard"),
                         high: t("musicQuality.high"),
                         super: t("musicQuality.super"),
-                    },
-                ),
-                createRadio(
-                    t("basicSettings.playQualityOrder"),
-                    "basic.playQualityOrder",
-                    ["asc", "desc"],
-                    playQualityOrder ?? "asc",
-                    {
-                        asc: t("basicSettings.playQualityOrder.asc"),
-                        desc: t("basicSettings.playQualityOrder.desc"),
                     },
                 ),
             ],
@@ -358,16 +315,6 @@ export default function BasicSetting() {
                         super: t("musicQuality.super"),
                     },
                 ),
-                createRadio(
-                    t("basicSettings.downloadQualityOrder"),
-                    "basic.downloadQualityOrder",
-                    ["asc", "desc"],
-                    downloadQualityOrder ?? "asc",
-                    {
-                        asc: t("basicSettings.downloadQualityOrder.asc"),
-                        desc: t("basicSettings.downloadQualityOrder.desc"),
-                    },
-                ),
             ],
         },
         {
@@ -386,9 +333,79 @@ export default function BasicSetting() {
             ],
         },
         {
-            title: t("basicSettings.lyric"),
-            data: [],
-            footer: <LyricSetting />,
+            title: t("basicSettings.advanced"),
+            // 默认折叠；展开后才显示小众项与桌面歌词微调
+            data: advancedExpanded
+                ? [
+                    createSwitch(
+                        t("basicSettings.musicDetailAwake"),
+                        "basic.musicDetailAwake",
+                        musicDetailAwake ?? false,
+                    ),
+                    createRadio(
+                        t("basicSettings.associateLyricType"),
+                        "basic.associateLyricType",
+                        ["input", "search"],
+                        associateLyricType ?? "search",
+                        {
+                            input: t("basicSettings.associateLyricType.input"),
+                            search: t("basicSettings.associateLyricType.search"),
+                        },
+                    ),
+                    createSwitch(
+                        t("basicSettings.autoPlayWhenAppStart"),
+                        "basic.autoPlayWhenAppStart",
+                        autoPlayWhenAppStart ?? false,
+                    ),
+                    createSwitch(
+                        t("basicSettings.autoStopWhenError"),
+                        "basic.autoStopWhenError",
+                        autoStopWhenError ?? false,
+                    ),
+                    createRadio(
+                        t("basicSettings.playQualityOrder"),
+                        "basic.playQualityOrder",
+                        ["asc", "desc"],
+                        playQualityOrder ?? "asc",
+                        {
+                            asc: t("basicSettings.playQualityOrder.asc"),
+                            desc: t("basicSettings.playQualityOrder.desc"),
+                        },
+                    ),
+                    createRadio(
+                        t("basicSettings.downloadQualityOrder"),
+                        "basic.downloadQualityOrder",
+                        ["asc", "desc"],
+                        downloadQualityOrder ?? "asc",
+                        {
+                            asc: t("basicSettings.downloadQualityOrder.asc"),
+                            desc: t("basicSettings.downloadQualityOrder.desc"),
+                        },
+                    ),
+                ]
+                : [],
+            footer: advancedExpanded ? (
+                <>
+                    <LyricSetting />
+                    <ListItem
+                        withHorizontalPadding
+                        heightType="small"
+                        onPress={() => setAdvancedExpanded(false)}>
+                        <ListItem.Content
+                            title={t("basicSettings.advanced.collapse")}
+                        />
+                        <ThemeText style={styles.centerText}>▴</ThemeText>
+                    </ListItem>
+                </>
+            ) : (
+                <ListItem
+                    withHorizontalPadding
+                    heightType="small"
+                    onPress={() => setAdvancedExpanded(true)}>
+                    <ListItem.Content title={t("basicSettings.advanced.expand")} />
+                    <ThemeText style={styles.centerText}>▾</ThemeText>
+                </ListItem>
+            ),
         },
         {
             title: t("basicSettings.cache"),
@@ -407,7 +424,7 @@ export default function BasicSetting() {
                             title: t("dialog.setCacheTitle"),
                             placeholder: t("dialog.setCachePlaceholder"),
                             onOk(text, closePanel) {
-                                let val = parseInt(text);
+                                let val = parseInt(text, 10);
                                 if (val < 100) {
                                     val = 100;
                                 } else if (val > 8192) {
@@ -498,6 +515,14 @@ export default function BasicSetting() {
                 renderItem={({ item, index }) => (
                     <TouchableOpacity
                         onPress={() => {
+                            // 点「高级设置」标签时若处于折叠态，先展开再定位，
+                            // 避免折叠态下该 section 无 item 导致滚动定位失效
+                            if (
+                                item === t("basicSettings.advanced") &&
+                                !advancedExpanded
+                            ) {
+                                setAdvancedExpanded(true);
+                            }
                             sectionListRef.current?.scrollToLocation({
                                 sectionIndex: index,
                                 itemIndex: 0,

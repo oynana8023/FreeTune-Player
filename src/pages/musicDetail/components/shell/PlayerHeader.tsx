@@ -1,15 +1,29 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 
 import FastImage from "@/components/base/fastImage";
 import Icon from "@/components/base/icon";
 import { ImgAsset } from "@/constants/assetsConst";
-import { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
+import { showPanel } from "@/components/panels/usePanel";
+import TrackPlayer, {
+    useCurrentMusic,
+    useMusicQuality,
+    useMusicState,
+} from "@/core/trackPlayer";
+import { useI18N } from "@/core/i18n";
 import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import Text from "@/components/base/appText";
+
+/** 音质 key 到 i18n 文案 key 的映射（供胶囊展示，as const 保留字面量类型） */
+const QUALITY_I18N_KEY = {
+    low: "musicQuality.low",
+    standard: "musicQuality.standard",
+    high: "musicQuality.high",
+    super: "musicQuality.super",
+} as const;
 
 interface IProps {
     /** 点右上角方形封面：播放页进歌词页，歌词页返回播放页 */
@@ -28,9 +42,25 @@ export default function PlayerHeader(props: IProps) {
     const musicItem = useCurrentMusic();
     const fg = usePlayerForeground();
     const musicState = useMusicState();
+    const quality = useMusicQuality();
+    const i18n = useI18N();
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
+
+    /** 点击音质胶囊：打开音质切换面板（切换成功后胶囊会自动刷新） */
+    const handleQualityPress = useCallback(() => {
+        if (!musicItem) {
+            return;
+        }
+        showPanel("MusicQuality", {
+            musicItem,
+            type: "play",
+            async onQualityPress(nextQuality: IMusic.IQualityKey) {
+                await TrackPlayer.changeQuality(nextQuality);
+            },
+        });
+    }, [musicItem]);
 
     return (
         <View style={styles.header}>
@@ -53,13 +83,34 @@ export default function PlayerHeader(props: IProps) {
                 />
             </Pressable>
 
-            {/* 居中歌名 + 歌手 */}
+            {/* 居中歌名（含当前音质胶囊）+ 歌手 */}
             <View style={styles.titleGroup}>
-                <Text
-                    numberOfLines={1}
-                    style={[styles.title, { color: fg.primary }]}>
-                    {musicItem?.title ?? "--"}
-                </Text>
+                <View style={styles.titleRow}>
+                    <Text
+                        numberOfLines={1}
+                        style={[styles.title, { color: fg.primary }]}>
+                        {musicItem?.title ?? "--"}
+                    </Text>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`当前音质：${i18n.t(
+                            QUALITY_I18N_KEY[quality],
+                        )}，点击切换`}
+                        onPress={handleQualityPress}
+                        style={({ pressed }) => [
+                            styles.qualityBadge,
+                            {
+                                backgroundColor: fg.glassBg,
+                                borderColor: fg.accent,
+                                opacity: pressed ? 0.6 : 1,
+                            },
+                        ]}>
+                        <Text
+                            style={[styles.qualityText, { color: fg.accent }]}>
+                            {i18n.t(QUALITY_I18N_KEY[quality])}
+                        </Text>
+                    </Pressable>
+                </View>
                 <Text
                     numberOfLines={1}
                     style={[styles.artist, { color: fg.secondary }]}>
@@ -107,10 +158,31 @@ const styles = StyleSheet.create({
         alignItems: "center",
         marginHorizontal: rpx(16),
     },
+    titleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        maxWidth: "100%",
+    },
     title: {
         fontSize: rpx(34),
         fontWeight: "700",
         includeFontPadding: false,
+        flexShrink: 1,
+    },
+    qualityBadge: {
+        marginLeft: rpx(12),
+        paddingHorizontal: rpx(12),
+        paddingVertical: rpx(2),
+        borderRadius: rpx(8),
+        borderWidth: rpx(1),
+        flexShrink: 0,
+    },
+    qualityText: {
+        fontSize: rpx(20),
+        fontWeight: "600",
+        includeFontPadding: false,
+        lineHeight: rpx(28),
     },
     artist: {
         fontSize: rpx(22),

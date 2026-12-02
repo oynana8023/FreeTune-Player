@@ -73,7 +73,7 @@
 
 ### 3.1 `PrivacyInfo.xcprivacy` 现有条目依据
 
-仓库中 `ios/MusicFree/PrivacyInfo.xcprivacy` 声明的必选理由 API：
+仓库中 `ios/FreeTune/PrivacyInfo.xcprivacy` 声明的必选理由 API：
 
 | API 类别 | 理由代码 | 为什么需要 |
 |---|---|---|

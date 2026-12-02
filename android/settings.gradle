@@ -13,7 +13,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension){ ex ->
   ].toList()
   ex.autolinkLibrariesFromCommand(command)
 }
-rootProject.name = 'MusicFree'
+rootProject.name = 'FreeTune'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
 

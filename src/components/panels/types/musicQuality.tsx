@@ -2,6 +2,8 @@ import React, { Fragment } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 import ThemeText from "@/components/base/themeText";
+import Icon from "@/components/base/icon";
+import useColors from "@/hooks/useColors";
 
 import { qualityKeys, qualityText } from "@/utils/qualities";
 import { sizeFormatter } from "@/utils/fileUtils";
@@ -12,6 +14,7 @@ import { hidePanel } from "../usePanel";
 import Divider from "@/components/base/divider";
 import PanelHeader from "../base/panelHeader";
 import { useI18N } from "@/core/i18n";
+import { useMusicQuality } from "@/core/trackPlayer";
 
 interface IMusicQualityProps {
     type?: "play" | "download";
@@ -27,6 +30,9 @@ interface IMusicQualityProps {
 export default function MusicQuality(props: IMusicQualityProps) {
     const safeAreaInsets = useSafeAreaInsets();
     const i18n = useI18N();
+    const colors = useColors();
+    // 播放场景标记当前生效音质；下载场景不使用
+    const currentQuality = useMusicQuality();
 
     const { musicItem, onQualityPress, type = "play" } = props ?? {};
 
@@ -54,6 +60,8 @@ export default function MusicQuality(props: IMusicQualityProps) {
                             },
                         ]}>
                         {qualityKeys.map(key => {
+                            const isCurrent =
+                                type === "play" && key === currentQuality;
                             return (
                                 <Fragment key={`frag-${key}`}>
                                     <Pressable
@@ -63,7 +71,15 @@ export default function MusicQuality(props: IMusicQualityProps) {
                                             onQualityPress(key, musicItem);
                                             hidePanel();
                                         }}>
-                                        <ThemeText>
+                                        <ThemeText
+                                            color={
+                                                isCurrent
+                                                    ? colors.primary
+                                                    : undefined
+                                            }
+                                            fontWeight={
+                                                isCurrent ? "bold" : undefined
+                                            }>
                                             {qualityText[key]}{" "}
                                             {musicItem.qualities?.[key]?.size
                                                 ? `(${sizeFormatter(
@@ -72,6 +88,13 @@ export default function MusicQuality(props: IMusicQualityProps) {
                                                 )})`
                                                 : ""}
                                         </ThemeText>
+                                        {isCurrent && (
+                                            <Icon
+                                                name="check"
+                                                color={colors.primary}
+                                                size={rpx(32)}
+                                            />
+                                        )}
                                     </Pressable>
                                 </Fragment>
                             );
@@ -95,6 +118,8 @@ const style = StyleSheet.create({
     },
     item: {
         height: rpx(96),
-        justifyContent: "center",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
     },
 });

@@ -58,7 +58,6 @@ class AppConfig implements IAppConfig {
                     "setting.basic.downloadQualityOrder",
                     "basic.downloadQualityOrder",
                 ],
-                ["setting.basic.musicDetailDefault", "basic.musicDetailDefault"],
                 ["setting.basic.musicDetailAwake", "basic.musicDetailAwake"],
                 ["setting.basic.debug.errorLog", "debug.errorLog"],
                 ["setting.basic.debug.traceLog", "debug.traceLog"],

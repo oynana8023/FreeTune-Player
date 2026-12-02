@@ -5,31 +5,20 @@ import DeviceInfo from "react-native-device-info";
 import Divider from "@/components/base/divider";
 import LinkText from "@/components/base/linkText";
 import ThemeText from "@/components/base/themeText";
-import { useConceptPalette } from "@/constants/conceptTokens";
 import useCheckUpdate from "@/hooks/useCheckUpdate.ts";
 import useOrientation from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 
 /**
- * 关于页（FreeTune 独立二创版）
+ * 关于页（FreeTune 二创版）
  *
- * 项目性质：基于 maotoumao/MusicFree 开源源码进行的二次创作 / 深度定制版本，
- * 不是上游的官方分支，也不是简单的"维护移植"，而是拥有独立设计语言与功能路线
- * 的衍生作品。上游作者的署名与代码出处按 AGPL-3.0 保留（法律要求，不可删除）。
+ * 项目性质：基于 maotoumao/MusicFree 开源源码的二次创作。
+ * 只说明「在原版基础上做了哪些美化与拓展」，不罗列具体技术栈或基础功能，
+ * 避免把寻常实现包装成亮点。上游署名与出处按 AGPL-3.0 保留（法律要求）。
  */
-const FEATURES = [
-    { title: "暖阳主题", desc: "奶油白底 · 杏橙主色 · 昼夜双形态，统一设计语言" },
-    { title: "音乐时光机", desc: "统计你的收听时长、播放次数与音乐口味画像" },
-    { title: "每日榜单", desc: "一路狂飙 / 今日尝鲜 / 大家都在听，每日上新" },
-    { title: "应用内更新", desc: "发现新版本可直接下载安装，无需跳转浏览器" },
-    { title: "响应式适配", desc: "折叠屏 / 平板 / 分屏自动重排布局" },
-    { title: "插件化音源", desc: "播放与搜索能力由插件提供，自由安装、不内置音源" },
-];
-
 export default function AboutSetting() {
     const checkAndShowResult = useCheckUpdate();
     const orientation = useOrientation();
-    const palette = useConceptPalette();
 
     return (
         <View
@@ -61,12 +50,8 @@ export default function AboutSetting() {
                     <LinkText linkTo="https://github.com/maotoumao/MusicFree">
                         MusicFree
                     </LinkText>
-                    开源源码进行
-                    <ThemeText fontWeight="bold">二次创作与深度定制</ThemeText>
-                    的免费音乐播放器。它拥有独立的「暖阳」设计语言、音乐时光机、
-                    每日榜单与响应式布局，是一份功能和视觉都重新打磨过的
-                    <ThemeText fontWeight="bold">衍生作品</ThemeText>
-                    ，并非上游的官方版本。
+                    源码进行的<ThemeText fontWeight="bold">二次创作</ThemeText>
+                    。我们在原版基础上重新设计了界面 UI、拓展了榜单等功能板块，并统一美化了字体与视觉呈现。
                 </ThemeText>
                 <ThemeText style={style.content}>
                     项目仓库：
@@ -75,28 +60,6 @@ export default function AboutSetting() {
                     </LinkText>
                     ，问题反馈与新版本发布都在这里。
                 </ThemeText>
-
-                <Divider style={style.content} />
-
-                <ThemeText fontSize="title" style={style.sectionTitle}>
-                    项目亮点
-                </ThemeText>
-                {FEATURES.map(f => (
-                    <View key={f.title} style={style.featureRow}>
-                        <View
-                            style={[
-                                style.featureDot,
-                                { backgroundColor: palette.accent },
-                            ]}
-                        />
-                        <View style={style.featureBody}>
-                            <ThemeText fontWeight="bold" style={style.featureTitle}>
-                                {f.title}
-                            </ThemeText>
-                            <ThemeText style={style.featureDesc}>{f.desc}</ThemeText>
-                        </View>
-                    </View>
-                ))}
 
                 <Divider style={style.content} />
 
@@ -159,33 +122,6 @@ const style = StyleSheet.create({
     content: {
         marginTop: rpx(24),
         lineHeight: rpx(48),
-    },
-    sectionTitle: {
-        marginTop: rpx(12),
-    },
-    featureRow: {
-        flexDirection: "row",
-        alignItems: "flex-start",
-        marginTop: rpx(22),
-    },
-    featureDot: {
-        width: rpx(12),
-        height: rpx(12),
-        borderRadius: rpx(6),
-        marginTop: rpx(14),
-        marginRight: rpx(18),
-    },
-    featureBody: {
-        flex: 1,
-    },
-    featureTitle: {
-        fontSize: rpx(28),
-        lineHeight: rpx(40),
-    },
-    featureDesc: {
-        fontSize: rpx(23),
-        lineHeight: rpx(36),
-        marginTop: rpx(2),
     },
     scrollView: {
         flex: 1,

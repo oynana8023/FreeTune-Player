@@ -160,7 +160,7 @@ cd android
 
 ```bash
 cd ios && pod install        # 安装 CocoaPods 依赖
-open MusicFree.xcworkspace   # 用 workspace，不是 xcodeproj
+open FreeTune.xcworkspace   # 用 workspace，不是 xcodeproj
 ```
 
 - 将 **Bundle Identifier** 改为你自己的唯一 ID（如 `com.yourname.freetune`）。
@@ -301,7 +301,7 @@ npx eslint src --ext .ts,.tsx
 cd android && ./gradlew bundleRelease
 
 # iOS 依赖 & 打开工程
-cd ios && pod install && open MusicFree.xcworkspace
+cd ios && pod install && open FreeTune.xcworkspace
 
 # 生成 Android 签名
 keytool -genkeypair -v -storetype PKCS12 -keystore freetune-release.keystore \

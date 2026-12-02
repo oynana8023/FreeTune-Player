@@ -25,6 +25,7 @@ import {
     withTimeoutKeepFetching,
 } from "@/utils/asyncUtils";
 import { resolveTopListCover } from "@/utils/topListCover";
+import { errorLog } from "@/utils/log";
 import Text from "@/components/base/appText";
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
@@ -141,6 +142,8 @@ type SheetsCacheData = {
 function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
+    const onRefreshDoneRef = useRef(onRefreshDone);
+    onRefreshDoneRef.current = onRefreshDone;
     const cacheKey = getDiscoverCacheKey("recommendSheets");
     // 首帧直接读内存快照（启动预热过），无快照再读磁盘——避免初始空白
     const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>(
@@ -174,7 +177,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         let alive = true;
         const notify = refreshToken > 0;
         const finish = () => {
-            if (alive && notify) onRefreshDone?.();
+            if (alive && notify) onRefreshDoneRef.current?.();
         };
 
         const plugins = PluginManager.getSortedPluginsWithAbility(
@@ -300,6 +303,8 @@ function withoutFeatured(list: TopListEntry[]): TopListEntry[] {
 function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
+    const onRefreshDoneRef = useRef(onRefreshDone);
+    onRefreshDoneRef.current = onRefreshDone;
     const cacheKey = getDiscoverCacheKey("topList");
     // 首帧读内存快照/磁盘缓存，避免启动空白
     const [items, setItems] = useState<TopListEntry[]>(() =>
@@ -331,7 +336,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         let alive = true;
         const notify = refreshToken > 0;
         const finish = () => {
-            if (alive && notify) onRefreshDone?.();
+            if (alive && notify) onRefreshDoneRef.current?.();
         };
 
         const plugins =
@@ -413,11 +418,17 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                                     writeDiscoverCache(cacheKey, resolved);
                                 }
                             })
-                            .catch(() => {});
+                            .catch(e =>
+                                errorLog(
+                                    "排行榜封面后台解析失败",
+                                    `${plugin.hash} ${String(e)}`,
+                                ),
+                            );
                         break;
                     }
-                } catch {
-                    // 换下一个插件
+                } catch (e) {
+                    // 该插件榜单拉取失败，换下一个；记录插件便于定位音源问题
+                    errorLog("插件 getTopLists 失败", `${plugin.hash} ${String(e)}`);
                 }
             }
             // 成功分支已提前 finish；这里只兜底所有插件都失败的情况
