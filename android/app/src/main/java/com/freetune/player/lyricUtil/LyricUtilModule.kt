@@ -40,8 +40,15 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
     fun showStatusBarLyric(initLyric: String?, options: ReadableMap?, promise: Promise) {
         try {
             UiThreadUtil.runOnUiThread {
+                // 构造 View 的异常不能被外层 try 捕获（异步 lambda），就地保护
                 if (lyricView == null) {
-                    lyricView = LyricView(reactContext)
+                    val created = runCatching { LyricView(reactContext) }
+                    if (created.isFailure) {
+                        Log.w("LyricUtilModule", "create LyricView failed", created.exceptionOrNull())
+                        promise.reject("Exception", created.exceptionOrNull()?.message)
+                        return@runOnUiThread
+                    }
+                    lyricView = created.getOrNull()
                 }
 
                 val mapOptions = mutableMapOf<String, Any>().apply {

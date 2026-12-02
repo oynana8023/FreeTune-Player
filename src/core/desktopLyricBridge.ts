@@ -67,12 +67,17 @@ class DesktopLyricBridge implements IInjectable {
 
     /** 把全部状态同步到原生卡片。开启桌面歌词后也应调用一次。 */
     syncAll() {
-        this.syncStyle();
-        this.syncLocked();
-        this.syncFavorite();
-        RNTrackPlayer.getPlaybackState()
-            .then(({ state }) => LyricUtil.setDesktopPlaying(!musicIsPaused(state)))
-            .catch(() => undefined);
+        // 启动早期各服务可能尚未就绪，任何一步失败都不能中断 bootstrap
+        try {
+            this.syncStyle();
+            this.syncLocked();
+            this.syncFavorite();
+            RNTrackPlayer.getPlaybackState()
+                .then(({ state }) => LyricUtil.setDesktopPlaying(!musicIsPaused(state)))
+                .catch(() => undefined);
+        } catch (e) {
+            errorLog("桌面歌词状态同步失败", e);
+        }
     }
 
     /**
@@ -123,15 +128,20 @@ class DesktopLyricBridge implements IInjectable {
     }
 
     private syncFavorite() {
-        const musicItem = this.trackPlayer.currentMusic;
-        if (!musicItem) {
+        try {
+            const musicItem = this.trackPlayer.currentMusic;
+            if (!musicItem) {
+                LyricUtil.setDesktopFavorite(false);
+                return;
+            }
+            const favoriteSheet = MusicSheet.getSortedMusicListBySheetId(
+                MusicSheet.defaultSheet.id,
+            );
+            LyricUtil.setDesktopFavorite(favoriteSheet ? favoriteSheet.has(musicItem) : false);
+        } catch (e) {
+            errorLog("桌面歌词收藏态同步失败", e);
             LyricUtil.setDesktopFavorite(false);
-            return;
         }
-        const favorite = MusicSheet.getSortedMusicListBySheetId(
-            MusicSheet.defaultSheet.id,
-        ).has(musicItem);
-        LyricUtil.setDesktopFavorite(favorite);
     }
 
     private async onAction(action: DesktopLyricAction, locked?: boolean) {

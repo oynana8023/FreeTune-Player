@@ -8,12 +8,13 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.DisplayMetrics
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,13 +32,14 @@ import com.facebook.react.bridge.ReactApplicationContext
  * - 控制栏：收藏 / 上一首 / 播放暂停 / 下一首 / 设置；所有动作通过
  *   emitDeviceEvent("DesktopLyricControl", {action}) 回调 JS 执行。
  *
- * 说明：本类不再继承 Activity（旧实现继承 Activity 是无意义的写法），
- * 改为纯 View 容器，生命周期完全由 LyricUtilModule 管理。
+ * 稳定性约定（重要）：悬浮窗是辅助功能，任何异常都不得导致主 App 崩溃。
+ * 所有异步 UI 操作统一走 postSafe，异常在此被吞掉并记日志，绝不逃逸到主线程。
  */
 @SuppressLint("InflateParams", "ViewConstructor")
 class LyricView(private val reactContext: ReactApplicationContext) {
 
     companion object {
+        private const val TAG = "FreeTuneLyric"
         private const val EVENT = "DesktopLyricControl"
         private const val AUTO_HIDE_MS = 5000L
         private const val TOUCH_SLOP_DP = 6f
@@ -77,6 +79,20 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private data class Btn(val action: String, val view: TextView)
     private val buttons = mutableListOf<Btn>()
 
+    /**
+     * 所有异步 UI 操作的统一入口：任何异常都在这里被捕获记录，
+     * 绝不允许逃逸到主线程导致进程崩溃。
+     */
+    private fun postSafe(action: () -> Unit) {
+        mainHandler.post {
+            try {
+                action()
+            } catch (t: Throwable) {
+                Log.e(TAG, "async operation failed", t)
+            }
+        }
+    }
+
     private val autoHideRunnable = Runnable {
         if (added && expanded && !dragging && !locked) {
             expanded = false
@@ -97,7 +113,6 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             when (hex.length) {
                 6 -> Color.parseColor("#FF$hex")
                 8 -> {
-                    // 项目里旧配置存的是 RRGGBBAA
                     val a = hex.substring(6, 8)
                     val rgb = hex.substring(0, 6)
                     Color.parseColor("#$a$rgb")
@@ -114,7 +129,6 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(18f).toFloat()
             val a = (cardOpacity.coerceIn(0.15f, 1f) * 255).toInt()
-            // 卡片底固定暖奶油色（暖阳主题 surface），保证任意壁纸都清晰
             setColor(Color.argb(a, 0xFB, 0xF6, 0xEF))
             setStroke(dp(1f), Color.argb((a * 0.5f).toInt(), 0xFF, 0xFF, 0xFF))
         }
@@ -148,7 +162,6 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             setPadding(pad, dp(8f), pad, dp(8f))
         }
 
-        // 顶部行：拖拽提示点 + 锁定按钮（两种形态都显示锁定按钮）
         val topRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -169,7 +182,6 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         topRow.addView(lockBtn)
         root?.addView(topRow)
 
-        // 控制栏（展开时显示）
         controlRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -178,14 +190,13 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        controlRow?.addView(makeButton("♡", "favorite"))   // 收藏
-        controlRow?.addView(makeButton("⏮", "prev"))       // 上一首
-        controlRow?.addView(makeButton("▶", "playPause"))  // 播放/暂停
-        controlRow?.addView(makeButton("⏭", "next"))       // 下一首
-        controlRow?.addView(makeButton("⚙", "settings"))   // 设置
+        controlRow?.addView(makeButton("♡", "favorite"))
+        controlRow?.addView(makeButton("⏮", "prev"))
+        controlRow?.addView(makeButton("▶", "playPause"))
+        controlRow?.addView(makeButton("⏭", "next"))
+        controlRow?.addView(makeButton("⚙", "settings"))
         root?.addView(controlRow)
 
-        // 歌词文本
         lyricText = TextView(reactContext).apply {
             text = initText ?: "FreeTune"
             setTextColor(rgba2argb(lyricColor))
@@ -193,7 +204,6 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             gravity = textAlign or Gravity.CENTER_VERTICAL
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            // 轻微描边阴影，保证任意壁纸可读
             setShadowLayer(dp(2f).toFloat(), 0f, 0f, Color.argb(120, 0, 0, 0))
             layoutParams = LinearLayout.LayoutParams(
                 dp(220f),
@@ -224,7 +234,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 startY = lp.y
                 dragging = false
                 resetAutoHide()
-                return true // 自己接管，手动做点击命中
+                return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (locked) return true
@@ -246,13 +256,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                     dragging = false
                     return true
                 }
-                // 未拖动 → 当作点击，手动命中按钮
                 val action = hitTest(event.rawX, event.rawY)
-                if (action != null) {
-                    performAction(action)
-                } else {
-                    onLyricAreaTap()
-                }
+                if (action != null) performAction(action) else onLyricAreaTap()
                 resetAutoHide()
                 return true
             }
@@ -299,7 +304,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                     putString("action", "lockChanged")
                     putBoolean("locked", locked)
                 }
-                reactContext.emitDeviceEvent(EVENT, args)
+                runCatching { reactContext.emitDeviceEvent(EVENT, args) }
             }
             else -> emit(action)
         }
@@ -307,10 +312,12 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun emit(action: String) {
-        reactContext.emitDeviceEvent(
-            EVENT,
-            Arguments.createMap().apply { putString("action", action) },
-        )
+        runCatching {
+            reactContext.emitDeviceEvent(
+                EVENT,
+                Arguments.createMap().apply { putString("action", action) },
+            )
+        }.onFailure { Log.w(TAG, "emit failed", it) }
     }
 
     private fun resetAutoHide() {
@@ -342,59 +349,91 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     // ================= 对外 API（供 LyricUtilModule 调用）=================
 
     fun showLyricWindow(initText: String?, options: Map<String, Any>) {
-        mainHandler.post {
-            try {
-                (options["color"] as? String)?.let { lyricColor = it }
-                (options["fontSize"] as? Number)?.let { lyricFontSize = it.toFloat() }
-                (options["opacity"] as? Number)?.let { cardOpacity = it.toFloat() }
-                (options["align"] as? Number)?.let { textAlign = it.toInt() }
+        postSafe {
+            // 无悬浮窗权限时静默跳过，绝不崩溃
+            if (!Settings.canDrawOverlays(reactContext)) {
+                Log.w(TAG, "no overlay permission, skip showing lyric card")
+                return@postSafe
+            }
+            (options["color"] as? String)?.let { lyricColor = it }
+            (options["fontSize"] as? Number)?.let { lyricFontSize = it.toFloat() }
+            (options["opacity"] as? Number)?.let { cardOpacity = it.toFloat() }
+            (options["align"] as? Number)?.let { textAlign = it.toInt() }
 
-                if (!added) {
-                    val metrics = DisplayMetrics()
+            if (!added) {
+                val metrics = DisplayMetrics()
+                try {
                     @Suppress("DEPRECATION")
                     windowManager.defaultDisplay.getMetrics(metrics)
                     windowWidth = metrics.widthPixels
                     windowHeight = metrics.heightPixels
-
-                    layoutParams = WindowManager.LayoutParams().apply {
-                        type = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
-                            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
-                        else
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        width = dp(248f)
-                        height = WindowManager.LayoutParams.WRAP_CONTENT
-                        gravity = Gravity.TOP or Gravity.START
-                        flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        format = PixelFormat.TRANSLUCENT
-                    }
-
-                    // 默认位置：屏幕底部往上三分之一（即 y ≈ 66% 屏高），水平居中
-                    val topPct = (options["topPercent"] as? Number)?.toDouble() ?: 0.66
-                    val leftPct = (options["leftPercent"] as? Number)?.toDouble() ?: 0.5
-                    layoutParams?.x = (leftPct * (windowWidth - layoutParams!!.width)).toInt().coerceAtLeast(0)
-                    layoutParams?.y = (topPct * windowHeight).toInt()
-                        .coerceIn(0, (windowHeight - dp(120f)).coerceAtLeast(0))
-
-                    buildView(initText)
-                    windowManager.addView(root, layoutParams)
-                    added = true
-                    expanded = true
-                    applyExpandedState()
-                    resetAutoHide()
-                } else {
-                    initText?.let { setText(it) }
+                } catch (e: Exception) {
+                    Log.w(TAG, "getMetrics failed, use resources fallback", e)
+                    windowWidth = reactContext.resources.displayMetrics.widthPixels
+                    windowHeight = reactContext.resources.displayMetrics.heightPixels
                 }
-            } catch (e: Exception) {
-                hideLyricWindow()
-                throw e
+                if (windowWidth <= 0 || windowHeight <= 0) {
+                    Log.w(TAG, "invalid display size, skip")
+                    return@postSafe
+                }
+
+                layoutParams = WindowManager.LayoutParams().apply {
+                    type = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+                        WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+                    else
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    width = dp(248f)
+                    height = WindowManager.LayoutParams.WRAP_CONTENT
+                    gravity = Gravity.TOP or Gravity.START
+                    flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    format = PixelFormat.TRANSLUCENT
+                }
+
+                val topPct = (options["topPercent"] as? Number)?.toDouble() ?: 0.66
+                val leftPct = (options["leftPercent"] as? Number)?.toDouble() ?: 0.5
+                val lp = layoutParams
+                if (lp == null) {
+                    Log.w(TAG, "layoutParams null, skip")
+                    return@postSafe
+                }
+                lp.x = (leftPct * (windowWidth - lp.width)).toInt().coerceAtLeast(0)
+                lp.y = (topPct * windowHeight).toInt()
+                    .coerceIn(0, (windowHeight - dp(120f)).coerceAtLeast(0))
+
+                buildView(initText)
+                val view = root
+                if (view == null) {
+                    Log.w(TAG, "buildView returned null, skip")
+                    return@postSafe
+                }
+                try {
+                    windowManager.addView(view, lp)
+                } catch (e: Exception) {
+                    Log.w(TAG, "addView failed, skip lyric card", e)
+                    runCatching { windowManager.removeView(view) }
+                    root = null
+                    controlRow = null
+                    lyricText = null
+                    lockBtn = null
+                    buttons.clear()
+                    layoutParams = null
+                    added = false
+                    return@postSafe
+                }
+                added = true
+                expanded = true
+                applyExpandedState()
+                resetAutoHide()
+            } else {
+                initText?.let { setText(it) }
             }
         }
     }
 
     fun hideLyricWindow() {
-        mainHandler.post {
+        postSafe {
             mainHandler.removeCallbacks(autoHideRunnable)
             if (added) {
                 runCatching { windowManager.removeView(root) }
@@ -410,92 +449,93 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     fun setText(text: String) {
-        mainHandler.post { lyricText?.text = text }
+        postSafe { lyricText?.text = text }
     }
 
     fun setAlign(gravity: Int) {
-        mainHandler.post {
+        postSafe {
             textAlign = gravity
             lyricText?.gravity = gravity or Gravity.CENTER_VERTICAL
         }
     }
 
     fun setTopPercent(pct: Double) {
-        mainHandler.post {
-            val lp = layoutParams ?: return@post
+        postSafe {
+            val lp = layoutParams ?: return@postSafe
             lp.y = (pct.coerceIn(0.0, 1.0) * windowHeight).toInt()
             runCatching { windowManager.updateViewLayout(root, lp) }
         }
     }
 
     fun setLeftPercent(pct: Double) {
-        mainHandler.post {
-            val lp = layoutParams ?: return@post
+        postSafe {
+            val lp = layoutParams ?: return@postSafe
             lp.x = (pct.coerceIn(0.0, 1.0) * (windowWidth - lp.width)).toInt()
             runCatching { windowManager.updateViewLayout(root, lp) }
         }
     }
 
     fun setColors(textColor: String?, backgroundColor: String?) {
-        mainHandler.post {
+        postSafe {
             textColor?.let {
                 lyricColor = it
                 lyricText?.setTextColor(rgba2argb(it))
-            }
-            backgroundColor?.let {
-                // 保留兼容：旧接口把背景色写进来时映射为卡片底色透明度不变
             }
             applyCardBackground()
         }
     }
 
     fun setWidth(pct: Double) {
-        mainHandler.post {
-            val lp = layoutParams ?: return@post
+        postSafe {
+            val lp = layoutParams ?: return@postSafe
             lp.width = (pct.coerceIn(0.3, 1.0) * windowWidth).toInt().coerceAtMost(dp(360f))
             runCatching { windowManager.updateViewLayout(root, lp) }
         }
     }
 
     fun setFontSize(fontSize: Float) {
-        mainHandler.post {
-            lyricFontSize = fontSize
-            lyricText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize)
+        postSafe {
+            if (!fontSize.isNaN() && !fontSize.isInfinite() && fontSize > 0f) {
+                lyricFontSize = fontSize
+                lyricText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize)
+            }
         }
     }
 
     /** 桌面歌词样式：歌词颜色 / 字号 / 卡片透明度 */
     fun setDesktopStyle(color: String?, fontSize: Float?, opacity: Float?) {
-        mainHandler.post {
+        postSafe {
             color?.let {
                 lyricColor = it
                 lyricText?.setTextColor(rgba2argb(it))
             }
             fontSize?.let {
-                lyricFontSize = it
-                lyricText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, it)
+                if (!it.isNaN() && !it.isInfinite() && it > 0f) {
+                    lyricFontSize = it
+                    lyricText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, it)
+                }
             }
-            opacity?.let { cardOpacity = it }
+            opacity?.let { if (!it.isNaN() && !it.isInfinite()) cardOpacity = it }
             applyCardBackground()
         }
     }
 
     fun setPlaying(playing: Boolean) {
-        mainHandler.post {
+        postSafe {
             isPlaying = playing
             updatePlayIcon()
         }
     }
 
     fun setFavorite(favorite: Boolean) {
-        mainHandler.post {
+        postSafe {
             isFavorite = favorite
             updateFavoriteIcon()
         }
     }
 
     fun setLocked(lock: Boolean) {
-        mainHandler.post {
+        postSafe {
             locked = lock
             updateLockIcon()
             if (lock) {
@@ -507,8 +547,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     /** 主动展开卡片（锁定时不展开） */
     fun expand() {
-        mainHandler.post {
-            if (locked) return@post
+        postSafe {
+            if (locked) return@postSafe
             expanded = true
             applyExpandedState()
             resetAutoHide()
