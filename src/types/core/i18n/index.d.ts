@@ -132,6 +132,7 @@ export interface ILanguageData {
 
     // 榜单相关
     "topList.title": string; // 榜单
+    "topList.allGroups": string; // 更多榜单分组
 
     // 歌单详情相关
     "sheetDetail.totalMusicCount": string; // 歌曲总数

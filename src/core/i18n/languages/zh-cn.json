@@ -96,6 +96,7 @@
     "searchPage.artistResultWorksNum": "{count} 个作品",
     "searchPage.comingSoon": "敬请期待",
     "topList.title": "榜单",
+    "topList.allGroups": "更多榜单",
     "sheetDetail.totalMusicCount": "共 {count} 首",
     "sheetDetail.editSheetInfo": "编辑歌单信息",
     "sheetDetail.batchEditMusic": "批量编辑歌曲",

@@ -56,6 +56,18 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         /** 歌词窗口默认占屏宽比例（原固定 280dp 太窄，长句会被挤成多排） */
         private const val DEFAULT_WIDTH_PERCENT = 0.90f
 
+        /**
+         * 歌词容器固定高度。
+         * 关键：以前窗口高度是 WRAP_CONTENT，用户调字号时文字行高变化 →
+         * 卡片跟着变高变矮，观感像「容器在抖」。改成固定高度的容器后，
+         * 改字号只影响字形本身，卡片尺寸完全不动（用户明确要求）。
+         */
+        private const val LYRIC_BOX_SINGLE_DP = 70f
+        private const val LYRIC_BOX_DUAL_DP = 106f
+
+        private const val MIN_FONT_SIZE = 11f
+        private const val MAX_FONT_SIZE = 24f
+
         // 暖阳预设配色：每套 = [原文色, 译文色]
         // 默认暖阳杏橙 + 奶油白，其余为暖阳系衍生色，均带浅色译文保证任意壁纸清晰。
         private val PRESETS = arrayOf(
@@ -82,12 +94,16 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var customRow: LinearLayout? = null
     private var topRow: LinearLayout? = null
     private var unlockBar: TextView? = null
+    private var lyricBox: LinearLayout? = null
     private var lyricOriginal: TextView? = null
     private var lyricTranslation: TextView? = null
     private var dualLineBtn: TextView? = null
     private var opacityLabel: TextView? = null
     private var widthLabel: TextView? = null
     private var sizeLabel: TextView? = null
+
+    /** 液态玻璃背景（复用同一个实例，透明度变化时只更新参数） */
+    private var glassBg: LiquidGlassDrawable? = null
 
     private var windowWidth = 0
     private var windowHeight = 0
@@ -192,15 +208,17 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             root?.setPadding(0, 0, 0, 0)
             return
         }
-        root?.setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(18f).toFloat()
-            val a = (cardOpacity.coerceIn(0.15f, 1f) * 255).toInt()
-            setColor(Color.argb(a, 0xFB, 0xF6, 0xEF))
-            setStroke(dp(1f), Color.argb((a * 0.5f).toInt(), 0xFF, 0xFF, 0xFF))
+        root?.setPadding(dp(12f), dp(9f), dp(12f), dp(12f))
+        // 液态玻璃 3D 背景：多层渐变 + 高光 + 内阴影，替代原来单调的素色底
+        val bg = glassBg ?: LiquidGlassDrawable(
+            cornerRadius = dp(22f).toFloat(),
+            cardOpacity = cardOpacity,
+            accentColor = rgba2argb(lyricColor),
+        ).also { glassBg = it }
+        bg.update(cardOpacity, rgba2argb(lyricColor))
+        if (root?.background !== bg) {
+            root?.background = bg
         }
-        root?.background = bg
     }
 
     // ---------- 视图构建 ----------
@@ -209,14 +227,15 @@ class LyricView(private val reactContext: ReactApplicationContext) {
      * 控制栏圆形矢量图标按钮。
      * 全部用 IconView 自绘，不再使用 emoji（emoji 在国产 ROM 上是彩色卡通图，
      * 与暖阳 UI 的扁平暖棕线稿风格冲突）。
+     * 尺寸 42dp（播放键 50dp）+ 间距 6dp：上一版 32dp 太小，手指很难点中。
      */
-    private fun makeIcon(icon: IconView.Icon, action: String, sizeDp: Float = 34f): IconView {
+    private fun makeIcon(icon: IconView.Icon, action: String, sizeDp: Float = 42f): IconView {
         return IconView(reactContext).apply {
             this.icon = icon
             val size = dp(sizeDp)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginStart = dp(5f)
-                marginEnd = dp(5f)
+                marginStart = dp(6f)
+                marginEnd = dp(6f)
             }
         }.also { buttons.add(Btn(action, it)) }
     }
@@ -259,7 +278,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         val closeBtn = IconView(reactContext).apply {
             icon = IconView.Icon.CLOSE
             showBackground = false
-            layoutParams = LinearLayout.LayoutParams(dp(24f), dp(24f))
+            layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
+                bottomMargin = dp(2f)
+            }
         }.also { buttons.add(Btn("close", it)) }
         topRow?.addView(closeBtn)
         root?.addView(topRow)
@@ -289,6 +310,17 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         buttons.add(Btn("unlock", unlockBar!!))
         root?.addView(unlockBar)
 
+        // ---- 歌词容器：高度固定，改字号时窗口尺寸不变 ----
+        lyricBox = LinearLayout(reactContext).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(if (dualLine) LYRIC_BOX_DUAL_DP else LYRIC_BOX_SINGLE_DP),
+            )
+        }
+        root?.addView(lyricBox)
+
         // ---- 歌词：第 1 行当前句；第 2 行在「双排」时显示（译文或下一句）----
         lyricOriginal = TextView(reactContext).apply {
             text = originalText
@@ -306,9 +338,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6f) }
+            )
         }
-        root?.addView(lyricOriginal)
+        lyricBox?.addView(lyricOriginal)
 
         lyricTranslation = TextView(reactContext).apply {
             text = translationText
@@ -316,7 +348,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize - 2f)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             gravity = Gravity.CENTER
-            maxLines = 2
+            // 第二行固定一行，超出省略：容器高度固定，不能让译文把卡片撑高
+            maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             breakStrategy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
                 android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY else 0
@@ -324,24 +357,24 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(3f) }
+            ).apply { topMargin = dp(4f) }
         }
-        root?.addView(lyricTranslation)
+        lyricBox?.addView(lyricTranslation)
 
-        // ---- 控制栏：全部矢量线稿图标，无 emoji、无 NEW 角标 ----
+        // ---- 控制栏：全部矢量线稿图标，尺寸放大到 42dp（播放 50dp）便于点击 ----
         controlRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(10f) }
+            ).apply { topMargin = dp(8f) }
         }
-        controlRow?.addView(makeIcon(IconView.Icon.UNLOCK, "lock", 32f))
-        controlRow?.addView(makeIcon(IconView.Icon.PREV, "prev", 32f))
-        controlRow?.addView(makeIcon(IconView.Icon.PAUSE, "playPause", 40f))
-        controlRow?.addView(makeIcon(IconView.Icon.NEXT, "next", 32f))
-        controlRow?.addView(makeIcon(IconView.Icon.SETTINGS, "settings", 32f))
+        controlRow?.addView(makeIcon(IconView.Icon.UNLOCK, "lock", 42f))
+        controlRow?.addView(makeIcon(IconView.Icon.PREV, "prev", 42f))
+        controlRow?.addView(makeIcon(IconView.Icon.PAUSE, "playPause", 50f))
+        controlRow?.addView(makeIcon(IconView.Icon.NEXT, "next", 42f))
+        controlRow?.addView(makeIcon(IconView.Icon.SETTINGS, "settings", 42f))
         root?.addView(controlRow)
 
         // ---- 设置区（卡片内嵌） ----
@@ -580,7 +613,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun changeFontSize(delta: Float) {
-        lyricFontSize = (lyricFontSize + delta).coerceIn(11f, 30f)
+        lyricFontSize = (lyricFontSize + delta).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
         applyFontMetrics()
         updateSizeLabel()
         emit("fontSizeChanged", lyricFontSize.toDouble())
@@ -606,6 +639,15 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         lyricTranslation?.text = second
         lyricTranslation?.visibility = if (second.isNotBlank()) View.VISIBLE else View.GONE
         dualLineBtn?.text = if (dualLine) textDual else textSingle
+        // 歌词容器高度只随「单排/双排」切换，不随字号变化
+        val target = dp(if (dualLine) LYRIC_BOX_DUAL_DP else LYRIC_BOX_SINGLE_DP)
+        lyricBox?.let { box ->
+            val lp = box.layoutParams
+            if (lp != null && lp.height != target) {
+                lp.height = target
+                box.layoutParams = lp
+            }
+        }
     }
 
     /** 应用窗口宽度比例：窗口越宽，长句越不容易被挤成多排 */
@@ -677,18 +719,30 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         return false
     }
 
+    /**
+     * 命中测试。
+     * 悬浮窗不是标准窗口，触摸由这里统一分发；按钮本身尺寸已经放大到 42dp，
+     * 这里再额外给 4dp 容差，手指略偏也能点中（相邻按钮间隙 12dp，不会误触）。
+     */
     private fun hitTest(x: Float, y: Float): String? {
+        val slop = dp(4f)
+        var near: String? = null
         for (btn in buttons) {
             if (!btn.view.isShown) continue
             val loc = IntArray(2)
             btn.view.getLocationOnScreen(loc)
-            if (x >= loc[0] && x <= loc[0] + btn.view.width &&
-                y >= loc[1] && y <= loc[1] + btn.view.height
-            ) {
+            val l = loc[0].toFloat()
+            val t = loc[1].toFloat()
+            val r = l + btn.view.width
+            val b = t + btn.view.height
+            if (x >= l && x <= r && y >= t && y <= b) {
                 return btn.action
             }
+            if (near == null && x >= l - slop && x <= r + slop && y >= t - slop && y <= b + slop) {
+                near = btn.action
+            }
         }
-        return null
+        return near
     }
 
     /**
@@ -844,7 +898,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     /** 统一字号：原文严格等于用户设置的歌词字号，译文小 2sp，行距略放宽避免拥挤 */
     private fun applyFontMetrics() {
-        val main = lyricFontSize.coerceIn(11f, 30f)
+        val main = lyricFontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
         val sub = (main - 2f).coerceAtLeast(9f)
         lyricOriginal?.setTextSize(TypedValue.COMPLEX_UNIT_SP, main)
         lyricTranslation?.setTextSize(TypedValue.COMPLEX_UNIT_SP, sub)
@@ -862,7 +916,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             }
             (options["lyricColor"] as? String)?.let { lyricColor = it }
             (options["translationColor"] as? String)?.let { translationColor = it }
-            (options["fontSize"] as? Number)?.let { lyricFontSize = it.toFloat().coerceIn(11f, 30f) }
+            (options["fontSize"] as? Number)?.let { lyricFontSize = it.toFloat().coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE) }
             (options["opacity"] as? Number)?.let { cardOpacity = it.toFloat().coerceIn(0.15f, 1f) }
             (options["presetIndex"] as? Number)?.let { presetIndex = it.toInt().coerceIn(0, PRESETS.lastIndex) }
             (options["dualLine"] as? Boolean)?.let { dualLine = it }
@@ -950,12 +1004,14 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         customTabBtn = null
         presetRow = null
         customRow = null
+        lyricBox = null
         lyricOriginal = null
         lyricTranslation = null
         dualLineBtn = null
         opacityLabel = null
         widthLabel = null
         sizeLabel = null
+        glassBg = null
         buttons.clear()
         layoutParams = null
         settingsOpen = false
@@ -1035,7 +1091,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     fun setFontSize(fontSize: Float) {
         postSafe {
             if (!fontSize.isNaN() && !fontSize.isInfinite() && fontSize > 0f) {
-                lyricFontSize = fontSize.coerceIn(11f, 30f)
+                lyricFontSize = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
                 applyFontMetrics()
                 updateSizeLabel()
             }
@@ -1055,7 +1111,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             }
             fontSize?.let {
                 if (!it.isNaN() && !it.isInfinite() && it > 0f) {
-                    lyricFontSize = it.coerceIn(11f, 30f)
+                    lyricFontSize = it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
                     applyFontMetrics()
                     updateSizeLabel()
                 }
