@@ -15,6 +15,7 @@ import com.facebook.react.defaults.DefaultReactNativeHost
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
 import com.freetune.player.apkInstaller.ApkInstallerPackage
+import com.freetune.player.crash.CrashCatcher
 import com.freetune.player.lyricUtil.LyricUtilPackage
 import com.freetune.player.mp3Util.Mp3UtilPackage
 import com.freetune.player.utils.UtilsPackage
@@ -46,6 +47,8 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // 诊断：安装全局崩溃捕获，把崩溃堆栈写入 crash.txt，下次启动可查看
+    CrashCatcher.install(this)
     SoLoader.init(this, OpenSourceMergedSoMapping)
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
       // If you opted-in for the New Architecture, we load the native entry point for this app.

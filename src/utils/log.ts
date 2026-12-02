@@ -116,4 +116,25 @@ export function devLog(
     }
 }
 
+/**
+ * 诊断用：无条件把 JS 崩溃堆栈写入 crash.txt（与原生 CrashCatcher 同一文件）。
+ * 由 bootstrap 的全局 ErrorUtils handler 调用，使 JS 层致命错误也能在下次启动的
+ * 原生对话框里显示。
+ */
+export function writeCrashLog(err: any) {
+    try {
+        const stack =
+            typeof err?.stack === "string"
+                ? err.stack
+                : `${err?.message ?? err}`;
+        const line = `[JS ${new Date().toISOString()}] ${stack}\n`;
+        // 使用同步写，崩溃后仍尽量落盘
+        RNFS.appendFile(`${pathConst.basePath}crash.txt`, line, "utf8").catch(
+            () => undefined,
+        );
+    } catch {
+        // ignore
+    }
+}
+
 export { log };

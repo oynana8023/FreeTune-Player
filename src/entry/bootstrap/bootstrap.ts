@@ -16,7 +16,7 @@ import Theme from "@/core/theme";
 import TrackPlayer from "@/core/trackPlayer";
 import NativeUtils from "@/native/utils";
 import { checkAndCreateDir } from "@/utils/fileUtils";
-import { errorLog, trace } from "@/utils/log";
+import { errorLog, trace, writeCrashLog } from "@/utils/log";
 import { IPerfLogger, perfLogger } from "@/utils/perfLogger";
 import PersistStatus from "@/utils/persistStatus";
 import Toast from "@/utils/toast";
@@ -42,6 +42,12 @@ desktopLyricBridge.injectDependencies(TrackPlayer, Config);
 
 
 async function bootstrapImpl() {
+    // 诊断：尽早安装全局 JS 错误捕获，确保初始化中途的致命错误也能落盘，
+    // 下次启动时由原生对话框展示（见 MainActivity.showCrashReportIfAny）。
+    ErrorUtils.setGlobalHandler(error => {
+        writeCrashLog(error);
+        errorLog("未捕获的错误", error);
+    });
     await SplashScreen.preventAutoHideAsync().catch(console.warn);
     const logger = perfLogger();
     // 1. 检查权限
@@ -129,10 +135,7 @@ async function bootstrapImpl() {
 
     i18n.setup();
     logger.mark("语言模块初始化完成");
-    
-    ErrorUtils.setGlobalHandler(error => {
-        errorLog("未捕获的错误", error);
-    });
+    // 全局 JS 错误捕获已在函数开头安装，此处不再重复设置
 }
 
 /** 初始化 */
@@ -320,6 +323,7 @@ export default async function () {
             "state": "Done",
         });
     } catch (e: any) {
+        writeCrashLog(`[bootstrap] ${e?.stack ?? e?.message ?? e}`);
         errorLog("初始化出错", e);
         if (getDefaultStore().get(bootstrapAtom).state === "Loading") {
             getDefaultStore().set(bootstrapAtom, {
