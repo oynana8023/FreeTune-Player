@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -85,14 +86,31 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var layoutParams: WindowManager.LayoutParams? = null
-    private var root: LinearLayout? = null
+    private var root: FrameLayout? = null
+
+    /**
+     * 布局结构（FrameLayout 根 + overlay）：
+     *   root
+     *    ├─ contentCol（普通流式布局）
+     *    │    ├─ lyricBox：歌词区，固定高度 —— 永远位于窗口顶部，收起/展开/锁定位置恒定
+     *    │    └─ controlWrap：控制栏 + 设置区，展开态显示，向下延伸
+     *    ├─ closeBtn（overlay，右上角，GONE 时零占位）
+     *    └─ unlockBar（overlay，居中浮现，不推动歌词）
+     *
+     * 为什么这样设计：以前关闭×和解锁条是 LinearLayout 里的普通子项，
+     * 出现/消失会改变卡片高度、把歌词顶上顶下 —— 用户定位好的歌词
+     * 「一锁定就往上跳一格，点歌词又跳回来」。全部改成 overlay 后
+     * 歌词位置与任何控件的出现/消失无关。
+     */
+    private var contentCol: LinearLayout? = null
     private var controlRow: LinearLayout? = null
+    private var controlWrap: LinearLayout? = null
     private var settingsPanel: LinearLayout? = null
     private var presetTabBtn: TextView? = null
     private var customTabBtn: TextView? = null
     private var presetRow: LinearLayout? = null
     private var customRow: LinearLayout? = null
-    private var topRow: LinearLayout? = null
+    private var closeBtn: View? = null
     private var unlockBar: TextView? = null
     private var lyricBox: LinearLayout? = null
     private var lyricOriginal: TextView? = null
@@ -260,32 +278,36 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private fun buildView(initText: String?) {
         originalText = initText?.takeIf { it.isNotBlank() } ?: PLACEHOLDER
 
-        root = LinearLayout(reactContext).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
-        }
+        root = FrameLayout(reactContext)
 
-        // ---- 顶部行：仅展开态显示的关闭按钮（矢量 ×，无音符标识）----
-        topRow = LinearLayout(reactContext).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+        // ---- 内容列：歌词（固定高） + 控制栏/设置区（展开态向下延伸） ----
+        // 注意：contentCol 必须最先 addView（位于最底层），
+        // 后面的关闭×和解锁条 overlay 才能浮在歌词上层
+        contentCol = LinearLayout(reactContext).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        val closeBtn = IconView(reactContext).apply {
+        root?.addView(contentCol)
+
+        // ---- 关闭按钮：overlay 在右上角，GONE 时不占布局位，歌词位置不受影响 ----
+        val closeIcon = IconView(reactContext).apply {
             icon = IconView.Icon.CLOSE
-            showBackground = false
-            layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
-                bottomMargin = dp(2f)
+            // 带淡暖圆底：overlay 在歌词上方，需要视觉上与歌词分开
+            showBackground = true
+            layoutParams = FrameLayout.LayoutParams(
+                dp(34f), dp(34f), Gravity.TOP or Gravity.END,
+            ).apply {
+                topMargin = dp(2f)
+                marginEnd = dp(2f)
             }
         }.also { buttons.add(Btn("close", it)) }
-        topRow?.addView(closeBtn)
-        root?.addView(topRow)
+        closeBtn = closeIcon
+        root?.addView(closeIcon)
 
-        // ---- 解锁条：仅锁定态点歌词时短暂出现，明确的「点此解锁」入口 ----
+        // ---- 解锁条：overlay 居中浮现，出现/消失不推动歌词 ----
         unlockBar = TextView(reactContext).apply {
             text = textUnlock
             textSize = sp(13f)
@@ -297,20 +319,17 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 cornerRadius = dp(16f).toFloat()
                 setColor(Color.parseColor("#CC6B3F1F"))
             }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(4f)
-                bottomMargin = dp(4f)
-            }
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
             visibility = View.GONE
         }
         buttons.add(Btn("unlock", unlockBar!!))
         root?.addView(unlockBar)
 
-        // ---- 歌词容器：高度固定，改字号时窗口尺寸不变 ----
+        // ---- 歌词容器：高度固定，改字号时窗口尺寸不变；始终位于窗口顶部 ----
         lyricBox = LinearLayout(reactContext).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -319,7 +338,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 dp(if (dualLine) LYRIC_BOX_DUAL_DP else LYRIC_BOX_SINGLE_DP),
             )
         }
-        root?.addView(lyricBox)
+        contentCol?.addView(lyricBox)
 
         // ---- 歌词：第 1 行当前句；第 2 行在「双排」时显示（译文或下一句）----
         lyricOriginal = TextView(reactContext).apply {
@@ -368,14 +387,23 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8f) }
+            ).apply { topMargin = dp(6f) }
         }
         controlRow?.addView(makeIcon(IconView.Icon.UNLOCK, "lock", 42f))
         controlRow?.addView(makeIcon(IconView.Icon.PREV, "prev", 42f))
         controlRow?.addView(makeIcon(IconView.Icon.PAUSE, "playPause", 50f))
         controlRow?.addView(makeIcon(IconView.Icon.NEXT, "next", 42f))
         controlRow?.addView(makeIcon(IconView.Icon.SETTINGS, "settings", 42f))
-        root?.addView(controlRow)
+
+        // ---- 控制区包装：展开态整体显示/隐藏，位于歌词下方向下延伸 ----
+        controlWrap = LinearLayout(reactContext).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        controlWrap?.addView(controlRow)
 
         // ---- 设置区（卡片内嵌） ----
         settingsPanel = LinearLayout(reactContext).apply {
@@ -387,7 +415,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             ).apply { topMargin = dp(8f) }
         }
         buildSettingsPanel()
-        root?.addView(settingsPanel)
+        controlWrap?.addView(settingsPanel)
+
+        contentCol?.addView(controlWrap)
 
         applyCardBackground()
         applyFontMetrics()
@@ -704,6 +734,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (dragging) {
                     dragging = false
+                    // 拖动结束：把位置写回 JS 配置，App 内隐藏再回桌面重建卡片时位置不丢
+                    savePosition()
                     return true
                 }
                 val action = hitTest(event.rawX, event.rawY)
@@ -717,6 +749,19 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             }
         }
         return false
+    }
+
+    /** 拖动结束后的位置持久化：以比例回传 JS 写入配置 */
+    private fun savePosition() {
+        val lp = layoutParams ?: return
+        val rangeX = (windowWidth - lp.width).coerceAtLeast(1)
+        val rangeY = windowHeight.coerceAtLeast(1)
+        val args = Arguments.createMap().apply {
+            putString("action", "positionChanged")
+            putDouble("leftPercent", (lp.x.toDouble() / rangeX).coerceIn(0.0, 1.0))
+            putDouble("topPercent", (lp.y.toDouble() / rangeY).coerceIn(0.0, 1.0))
+        }
+        runCatching { reactContext.emitDeviceEvent(EVENT, args) }
     }
 
     /**
@@ -875,8 +920,10 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     private fun applyExpandedState() {
         val chromeVisibility = if (expanded) View.VISIBLE else View.GONE
-        topRow?.visibility = chromeVisibility
-        controlRow?.visibility = chromeVisibility
+        // overlay 的关闭×与下方的控制区都随展开态切换；
+        // 歌词区在窗口顶部固定位置，收起/展开/锁定时歌词位置恒定不动
+        closeBtn?.visibility = chromeVisibility
+        controlWrap?.visibility = chromeVisibility
         if (!expanded) {
             settingsOpen = false
             settingsPanel?.visibility = View.GONE
@@ -996,7 +1043,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     private fun resetViews() {
         root = null
-        topRow = null
+        contentCol = null
+        controlWrap = null
+        closeBtn = null
         unlockBar = null
         controlRow = null
         settingsPanel = null

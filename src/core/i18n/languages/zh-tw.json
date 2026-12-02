@@ -279,6 +279,7 @@
     "basicSettings.lyric.showStatusBarLyric": "開啟桌面歌詞",
     "basicSettings.lyric.desktopStyle": "桌面歌詞樣式設定",
     "basicSettings.lyric.desktopLocked": "鎖定桌面歌詞(防誤觸)",
+    "basicSettings.lyric.foregroundHint": "桌面歌詞將在回到桌面或切換到其他應用時顯示，FreeTune 內部不顯示",
     "basicSettings.lyric.align": "對齊方式",
     "basicSettings.lyric.align.left": "左對齊",
     "basicSettings.lyric.align.center": "居中對齊",

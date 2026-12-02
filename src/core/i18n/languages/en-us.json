@@ -279,6 +279,7 @@
     "basicSettings.lyric.showStatusBarLyric": "Enable desktop lyrics",
     "basicSettings.lyric.desktopStyle": "Desktop lyric style",
     "basicSettings.lyric.desktopLocked": "Lock desktop lyrics (prevent mistouch)",
+    "basicSettings.lyric.foregroundHint": "Desktop lyrics appear on the home screen or in other apps, not inside FreeTune",
     "basicSettings.lyric.align": "Alignment",
     "basicSettings.lyric.align.left": "Left",
     "basicSettings.lyric.align.center": "Center",

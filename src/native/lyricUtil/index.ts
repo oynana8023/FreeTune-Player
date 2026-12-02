@@ -31,7 +31,8 @@ export type DesktopLyricAction =
     | "opacityChanged" // 卡片内透明度变化（带 value）
     | "widthChanged" // 卡片内歌词宽度变化（带 value: 0.45~1）
     | "dualLineChanged" // 卡片内单排/双排切换（带 value: boolean）
-    | "presetChanged"; // 卡片内预设配色变化（带 presetIndex/color/translationColor）
+    | "presetChanged" // 卡片内预设配色变化（带 presetIndex/color/translationColor）
+    | "positionChanged"; // 拖动结束（带 leftPercent/topPercent）
 
 /** 原生控制事件携带的额外数据 */
 export interface IDesktopLyricPayload {
@@ -41,6 +42,9 @@ export interface IDesktopLyricPayload {
     presetIndex?: number;
     color?: string;
     translationColor?: string;
+    /** positionChanged：拖动结束后的窗口位置（占屏比例 0~1） */
+    leftPercent?: number;
+    topPercent?: number;
 }
 
 const DESKTOP_LYRIC_EVENT = "DesktopLyricControl";

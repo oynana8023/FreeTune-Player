@@ -15,12 +15,21 @@ import Toast from "@/utils/toast";
 import { errorLog } from "@/utils/log";
 import i18n from "@/core/i18n";
 import RNTrackPlayer, { Event, State } from "react-native-track-player";
+import { AppState } from "react-native";
 
 /** 暖阳预设配色的默认原文/译文色（与原生 PRESETS[0] 一致） */
 const DEFAULT_LYRIC_COLOR = "#F0A26E";
 const DEFAULT_TRANSLATION_COLOR = "#FFF3E6";
 /** 歌词窗口默认占屏宽比例：原来的固定 280dp 太窄，长句会被挤成多排 */
 const DEFAULT_WIDTH_PERCENT = 0.9;
+
+/** 桌面歌词最新一帧内容缓存：App 前台隐藏、回后台重建卡片时用于恢复歌词 */
+interface ILastLyric {
+    original: string;
+    translation: string;
+    hasTranslation: boolean;
+    next?: string;
+}
 
 /**
  * 桌面歌词桥接层
@@ -40,6 +49,15 @@ class DesktopLyricBridge implements IInjectable {
     private appConfig!: IAppConfig;
     private unsub?: () => void;
     private unsubEvent?: { remove(): void };
+    private appStateSub?: { remove(): void };
+
+    /** 最新一帧歌词（含下一句），回后台重建卡片时恢复 */
+    private lastLyric: ILastLyric = {
+        original: "Free Tune·听见好时光",
+        translation: "",
+        hasTranslation: false,
+        next: "",
+    };
 
     injectDependencies(
         trackPlayerService: ITrackPlayer,
@@ -68,8 +86,73 @@ class DesktopLyricBridge implements IInjectable {
             this.syncFavorite();
         });
 
+        // ---- App 前台/后台联动 ----
+        // 用户明确要求：在自己 App 里不显示悬浮歌词（App 内有自己的播放页歌词，
+        // 悬浮卡片会挡内容）；退到桌面/其他 App 时再显示。
+        this.appStateSub = AppState.addEventListener("change", state => {
+            this.handleAppState(state);
+        });
+        // 冷启动时如果配置开启，卡片可能在 App 前台被创建 —— 延迟一拍补隐藏。
+        // 设置页里刚开启的场景不会受影响：那个过程 AppState 一直 active，不触发 change。
+        setTimeout(() => {
+            if (
+                AppState.currentState === "active" &&
+                this.appConfig.getConfig("lyric.showStatusBarLyric")
+            ) {
+                try {
+                    LyricUtil.hideStatusBarLyric();
+                } catch { /* 忽略 */ }
+            }
+        }, 800);
+
         // 首帧同步一次样式 / 锁定 / 播放 / 收藏
         this.syncAll();
+    }
+
+    /**
+     * App 前台隐藏、退后台显示。
+     * active：App 内部界面自会展示歌词，悬浮卡片只会挡内容 → 隐藏；
+     * background：回到桌面/切到其他 App → 用缓存歌词重建卡片。
+     */
+    private handleAppState(state: string) {
+        try {
+            const enabled = this.appConfig.getConfig("lyric.showStatusBarLyric");
+            if (!enabled) {
+                return;
+            }
+            if (state === "active") {
+                LyricUtil.hideStatusBarLyric();
+            } else if (state === "background") {
+                LyricUtil.showStatusBarLyric(this.lastLyric.original, this.buildShowConfig());
+                // 卡片异步创建，延迟一帧补齐歌词与全部状态
+                setTimeout(() => {
+                    try {
+                        LyricUtil.setDesktopLyric(this.lastLyric);
+                        this.syncAll();
+                    } catch { /* 忽略 */ }
+                }, 120);
+            }
+        } catch (e) {
+            errorLog("桌面歌词前后台切换失败", e);
+        }
+    }
+
+    /**
+     * 更新桌面歌词（lyricManager 的唯一入口）：
+     * 缓存最新一帧内容，再转发到原生 —— 这样 App 前台隐藏后回后台重建卡片，
+     * 歌词不会丢帧回到占位文案。
+     */
+    setLyric(payload: ILastLyric) {
+        this.lastLyric = { ...payload };
+        LyricUtil.setDesktopLyric(payload);
+    }
+
+    /** 创建/重建悬浮卡片（启动时若配置开启也走这里） */
+    showCard(text?: string) {
+        LyricUtil.showStatusBarLyric(
+            text ?? this.lastLyric.original,
+            this.buildShowConfig(),
+        );
     }
 
     /** 把全部状态同步到原生卡片。开启桌面歌词后也应调用一次。 */
@@ -125,7 +208,7 @@ class DesktopLyricBridge implements IInjectable {
         if (!hasPermission) {
             return false;
         }
-        await LyricUtil.showStatusBarLyric("Free Tune·听见好时光", this.buildShowConfig());
+        await LyricUtil.showStatusBarLyric(this.lastLyric.original, this.buildShowConfig());
         this.appConfig.setConfig("lyric.showStatusBarLyric", true);
         // 卡片是异步创建的，延迟一帧再同步状态，确保 setXxx 命中已存在的卡片
         setTimeout(() => this.syncAll(), 120);
@@ -297,6 +380,15 @@ class DesktopLyricBridge implements IInjectable {
             case "lockChanged":
                 this.appConfig.setConfig("lyric.desktopLocked", !!payload.locked);
                 break;
+            case "positionChanged":
+                // 拖动结束写回位置：App 前台隐藏再回后台重建卡片时位置不丢
+                if (typeof payload.leftPercent === "number") {
+                    this.appConfig.setConfig("lyric.leftPercent", payload.leftPercent);
+                }
+                if (typeof payload.topPercent === "number") {
+                    this.appConfig.setConfig("lyric.topPercent", payload.topPercent);
+                }
+                break;
             // lockedTap 已移除：锁定态误触完全静默，不再弹任何提示，
             // 避免看小说等场景下误触导致反复弹窗。解锁改为在悬浮窗上长按。
             }
@@ -308,6 +400,7 @@ class DesktopLyricBridge implements IInjectable {
     teardown() {
         this.unsub?.();
         this.unsubEvent?.remove();
+        this.appStateSub?.remove();
     }
 }
 

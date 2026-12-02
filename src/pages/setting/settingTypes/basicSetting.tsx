@@ -635,6 +635,10 @@ function LyricSetting() {
                         LyricUtil.requestSystemAlertPermission().finally(() => {
                             Toast.warn(t("toast.noFloatWindowPermission"));
                         });
+                    } else {
+                        // 开关开启后卡片立即创建便于确认效果；
+                        // 回到 App 内会自动隐藏，只在桌面/其他应用显示
+                        Toast.warn(t("basicSettings.lyric.foregroundHint"));
                     }
                 } else {
                     desktopLyricBridge.disable();

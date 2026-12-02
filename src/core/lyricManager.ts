@@ -9,8 +9,7 @@ import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { Plugin } from "./pluginManager";
 
 import pathConst from "@/constants/pathConst";
-import i18n from "@/core/i18n";
-import LyricUtil from "@/native/lyricUtil";
+import desktopLyricBridge from "@/core/desktopLyricBridge";
 import { checkAndCreateDir } from "@/utils/fileUtils";
 import CryptoJs from "crypto-js";
 import { unlink, writeFile } from "react-native-fs";
@@ -68,7 +67,7 @@ class LyricManager implements IInjectable {
             this.refreshLyric(true, true);
 
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-                LyricUtil.setDesktopLyric({
+                desktopLyricBridge.setLyric({
                     original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                     translation: "",
                     hasTranslation: false,
@@ -98,7 +97,7 @@ class LyricManager implements IInjectable {
                     const nextItem = newLyricItem
                         ? lrcItems[newLyricItem.index + 1]
                         : lrcItems[0];
-                    LyricUtil.setDesktopLyric({
+                    desktopLyricBridge.setLyric({
                         original: newLyricItem?.lrc ?? "",
                         translation: newLyricItem?.translation ?? "",
                         hasTranslation: !!parser.hasTranslation,
@@ -110,31 +109,8 @@ class LyricManager implements IInjectable {
 
 
         if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-            const statusBarLyricConfig = {
-                topPercent: this.appConfig.getConfig("lyric.topPercent"),
-                leftPercent: this.appConfig.getConfig("lyric.leftPercent"),
-                align: this.appConfig.getConfig("lyric.align"),
-                color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
-                backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-                widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? 0.9,
-                fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
-                opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
-                // 暖阳卡片新字段 + 卡片内设置区文案（与 bridge.buildShowConfig 保持一致）
-                lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? "#F0A26E",
-                translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? "#FFF3E6",
-                presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,
-                dualLine: !!this.appConfig.getConfig("lyric.desktopDualLine"),
-                tPreset: i18n.t("panel.desktopLyricStyle.preset"),
-                tCustom: i18n.t("panel.desktopLyricStyle.custom"),
-                tOpacity: i18n.t("panel.desktopLyricStyle.opacity"),
-                tWidth: i18n.t("panel.desktopLyricStyle.width"),
-                tDual: i18n.t("panel.desktopLyricStyle.dual"),
-                tSingle: i18n.t("panel.desktopLyricStyle.single"),
-                tUnlock: i18n.t("panel.desktopLyricStyle.tapToUnlock"),
-                tOriginalColor: i18n.t("panel.desktopLyricStyle.originalColor"),
-                tTranslationColor: i18n.t("panel.desktopLyricStyle.translationColor"),
-            };
-            LyricUtil.showStatusBarLyric(NO_LYRIC_PLACEHOLDER, statusBarLyricConfig);
+            // 卡片样式/文案统一由 bridge 构建，避免两处配置漂移
+            desktopLyricBridge.showCard(NO_LYRIC_PLACEHOLDER);
         }
 
         this.refreshLyric(true);
@@ -260,7 +236,7 @@ class LyricManager implements IInjectable {
         getDefaultStore().set(currentLyricItemAtom, null);
         if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
             const musicItem = this.trackPlayer.currentMusic;
-            LyricUtil.setDesktopLyric({
+            desktopLyricBridge.setLyric({
                 original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                 translation: "",
                 hasTranslation: false,
@@ -337,7 +313,7 @@ class LyricManager implements IInjectable {
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
                 if (currentLyric) {
                     const items = this.lyricParser.getLyricItems();
-                    LyricUtil.setDesktopLyric({
+                    desktopLyricBridge.setLyric({
                         original: currentLyric.lrc ?? "",
                         translation: currentLyric.translation ?? "",
                         hasTranslation: !!this.lyricParser.hasTranslation,
@@ -345,7 +321,7 @@ class LyricManager implements IInjectable {
                     });
                 } else {
                     const musicItem = this.trackPlayer.currentMusic;
-                    LyricUtil.setDesktopLyric({
+                    desktopLyricBridge.setLyric({
                         original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                         translation: "",
                         hasTranslation: false,
