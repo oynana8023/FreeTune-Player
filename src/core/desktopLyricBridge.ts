@@ -157,6 +157,12 @@ class DesktopLyricBridge implements IInjectable {
         );
     }
 
+    /** 设置锁定态（设置页开关 / 外部调用），写配置并下发原生 */
+    setLocked(locked: boolean) {
+        this.appConfig.setConfig("lyric.desktopLocked", !!locked);
+        LyricUtil.setDesktopLocked(!!locked);
+    }
+
     private syncFavorite() {
         try {
             const musicItem = this.trackPlayer.currentMusic;

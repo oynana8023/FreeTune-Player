@@ -277,6 +277,7 @@
     "basicSettings.lyric.autoSearchLyric": "歌詞缺失時自動搜尋歌詞",
     "basicSettings.lyric.showStatusBarLyric": "開啟桌面歌詞",
     "basicSettings.lyric.desktopStyle": "桌面歌詞樣式設定",
+    "basicSettings.lyric.desktopLocked": "鎖定桌面歌詞(防誤觸)",
     "basicSettings.lyric.align": "對齊方式",
     "basicSettings.lyric.align.left": "左對齊",
     "basicSettings.lyric.align.center": "居中對齊",

@@ -277,6 +277,7 @@
     "basicSettings.lyric.autoSearchLyric": "Auto search lyrics when missing",
     "basicSettings.lyric.showStatusBarLyric": "Enable desktop lyrics",
     "basicSettings.lyric.desktopStyle": "Desktop lyric style",
+    "basicSettings.lyric.desktopLocked": "Lock desktop lyrics (prevent mistouch)",
     "basicSettings.lyric.align": "Alignment",
     "basicSettings.lyric.align.left": "Left",
     "basicSettings.lyric.align.center": "Center",

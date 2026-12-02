@@ -340,6 +340,7 @@ export interface ILanguageData {
     "basicSettings.lyric.autoSearchLyric": string; // 歌词缺失时自动搜索歌词
     "basicSettings.lyric.showStatusBarLyric": string; // 开启桌面歌词
     "basicSettings.lyric.desktopStyle": string; // 桌面歌词样式设置
+    "basicSettings.lyric.desktopLocked": string; // 锁定桌面歌词
     "basicSettings.lyric.align": string; // 对齐方式
     "basicSettings.lyric.align.left": string; // 左对齐
     "basicSettings.lyric.align.center": string; // 居中对齐

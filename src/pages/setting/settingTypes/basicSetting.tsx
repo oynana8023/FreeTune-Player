@@ -603,6 +603,7 @@ const styles = StyleSheet.create({
 function LyricSetting() {
     const showStatusBarLyric = useAppConfig("lyric.showStatusBarLyric");
     const enableAutoSearchLyric = useAppConfig("lyric.autoSearchLyric");
+    const desktopLocked = useAppConfig("lyric.desktopLocked");
 
     const { t } = useI18N();
 
@@ -610,6 +611,16 @@ function LyricSetting() {
         t("basicSettings.lyric.autoSearchLyric"),
         "lyric.autoSearchLyric",
         enableAutoSearchLyric ?? false,
+    );
+
+    const lockDesktopLyric = createSwitch(
+        t("basicSettings.lyric.desktopLocked"),
+        "lyric.desktopLocked",
+        desktopLocked ?? false,
+        newValue => {
+            // 悬浮窗锁定态可在设置页一键解除/锁定，作为不依赖悬浮窗的兜底入口
+            desktopLyricBridge.setLocked(newValue);
+        },
     );
 
     const openStatusBarLyric = createSwitch(
@@ -647,6 +658,13 @@ function LyricSetting() {
                 onPress={openStatusBarLyric.onPress}>
                 <ListItem.Content title={openStatusBarLyric.title} />
                 {openStatusBarLyric.right}
+            </ListItem>
+            <ListItem
+                withHorizontalPadding
+                heightType="small"
+                onPress={lockDesktopLyric.onPress}>
+                <ListItem.Content title={lockDesktopLyric.title} />
+                {lockDesktopLyric.right}
             </ListItem>
             <ListItem
                 withHorizontalPadding
