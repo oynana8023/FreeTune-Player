@@ -6,12 +6,14 @@ import PanelBase from "@/components/panels/base/panelBase";
 import PanelHeader from "@/components/panels/base/panelHeader";
 import { hidePanel, showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { ROUTE_PATH, useNavigate } from "@/core/router";
+import { useAppConfig } from "@/core/appConfig";
 import TrackPlayer from "@/core/trackPlayer";
+import desktopLyricBridge from "@/core/desktopLyricBridge";
 import rpx from "@/utils/rpx";
 import Toast from "@/utils/toast";
 import PersistStatus from "@/utils/persistStatus";
 import lyricManager from "@/core/lyricManager";
+import LyricUtil from "@/native/lyricUtil";
 import Text from "@/components/base/appText";
 
 /**
@@ -23,9 +25,9 @@ import Text from "@/components/base/appText";
  */
 export default function LyricSettings() {
     const palette = useConceptPalette();
-    const navigate = useNavigate();
     const currentMusic = TrackPlayer.currentMusic;
     const detailFontSize = PersistStatus.get("lyric.detailFontSize") ?? 1;
+    const showStatusBarLyric = useAppConfig("lyric.showStatusBarLyric");
 
     const cell = (
         key: string,
@@ -56,13 +58,29 @@ export default function LyricSettings() {
     );
 
     const items = [
-        cell("desktop", "album-outline", "桌面歌词", () =>
-            Toast.warn("当前版本暂不支持桌面歌词"),
+        cell(
+            "desktop",
+            showStatusBarLyric ? "check-circle" : "album-outline",
+            showStatusBarLyric ? "关闭桌面歌词" : "开启桌面歌词",
+            async () => {
+                if (showStatusBarLyric) {
+                    desktopLyricBridge.disable();
+                    Toast.success("已关闭桌面歌词");
+                } else {
+                    const enabled = await desktopLyricBridge.enable();
+                    if (enabled) {
+                        Toast.success("已开启桌面歌词");
+                    } else {
+                        LyricUtil.requestSystemAlertPermission().finally(() => {
+                            Toast.warn("请授予悬浮窗权限后再开启桌面歌词");
+                        });
+                    }
+                }
+            },
         ),
-        cell("statusbar", "strategy", "状态栏歌词", () => {
-            hidePanel();
-            navigate(ROUTE_PATH.SETTING, { type: "basic" });
-        }),
+        cell("style", "cog-8-tooth", "歌词样式", () =>
+            showPanel("DesktopLyricStyle"),
+        ),
         cell("font", "font-size", "字体样式", () =>
             showPanel("SetFontSize", {
                 defaultSelect: detailFontSize ?? 1,

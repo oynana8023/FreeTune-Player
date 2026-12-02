@@ -1,6 +1,6 @@
 import Config from "@/core/appConfig";
 import Toast from "@/utils/toast";
-import { NativeModule, NativeModules } from "react-native";
+import { DeviceEventEmitter, NativeModule, NativeModules } from "react-native";
 import { errorLog } from "@/utils/log.ts";
 
 export enum NativeTextAlignment {
@@ -12,14 +12,40 @@ export enum NativeTextAlignment {
     CENTER = 17,
 }
 
-// 状态栏歌词的工具
+/**
+ * 桌面歌词控制动作（原生卡片 → JS）
+ *
+ * 原生通过 emitDeviceEvent("DesktopLyricControl", { action }) 发出，
+ * JS 侧用 DeviceEventEmitter 订阅（见 subscribeDesktopLyric）。
+ */
+export type DesktopLyricAction =
+    | "favorite" // 收藏/取消收藏当前歌曲
+    | "prev" // 上一首
+    | "playPause" // 播放/暂停
+    | "next" // 下一首
+    | "settings" // 打开歌词样式设置面板
+    | "lockChanged" // 锁定状态变化（带 locked 字段）
+    | "lockedTap"; // 锁定态下点了歌词（提示先解锁）
+
+const DESKTOP_LYRIC_EVENT = "DesktopLyricControl";
+
+export interface IDesktopLyricStyle {
+    /** 歌词颜色，#RRGGBB 或 #RRGGBBAA */
+    color?: string;
+    /** 歌词字号（sp） */
+    fontSize?: number;
+    /** 卡片透明度 0.15 ~ 1 */
+    opacity?: number;
+}
+
+// 桌面歌词（状态栏歌词）工具
 interface ILyricUtil extends NativeModule {
-    /** 显示状态栏歌词 */
+    /** 显示桌面歌词卡片 */
     showStatusBarLyric: (
         initLyric?: string,
         config?: Record<string, any>,
     ) => Promise<void>;
-    /** 隐藏状态栏歌词 */
+    /** 隐藏桌面歌词 */
     hideStatusBarLyric: () => Promise<void>;
     /** 设置歌词文本 */
     setStatusBarLyricText: (lyric: string) => Promise<void>;
@@ -38,6 +64,20 @@ interface ILyricUtil extends NativeModule {
         textColor: string | null,
         backgroundColor: string | null,
     ) => Promise<void>;
+    /** 设置桌面歌词样式（颜色/字号/透明度） */
+    setDesktopStyle: (
+        color: string | null,
+        fontSize: number | null,
+        opacity: number | null,
+    ) => Promise<void>;
+    /** 同步播放态（更新播放/暂停图标） */
+    setDesktopPlaying: (playing: boolean) => Promise<void>;
+    /** 同步收藏态（更新收藏图标） */
+    setDesktopFavorite: (favorite: boolean) => Promise<void>;
+    /** 设置锁定态 */
+    setDesktopLocked: (locked: boolean) => Promise<void>;
+    /** 主动展开卡片 */
+    expandDesktopLyric: () => Promise<void>;
     /** 检查权限 */
     checkSystemAlertPermission: () => Promise<boolean>;
     /** 请求悬浮窗 */
@@ -45,7 +85,7 @@ interface ILyricUtil extends NativeModule {
 }
 
 /**
- * 优雅降级：状态栏歌词是 Android 专属能力（悬浮窗），iOS 工程未注册该原生模块。
+ * 优雅降级：桌面歌词是 Android 专属能力（悬浮窗），iOS 工程未注册该原生模块。
  * 模块在启动阶段就会被同步加载，若直接解引用 undefined 会导致 iOS 启动崩溃。
  * 这里在原生模块缺失时提供一个全 no-op 的实现，所有调用方无需平台判断即可安全调用。
  */
@@ -64,6 +104,11 @@ const fallbackLyricUtil: ILyricUtil = {
     setStatusBarLyricFontSize: noopAsync,
     setStatusBarLyricAlign: noopAsync,
     setStatusBarColors: noopAsync,
+    setDesktopStyle: noopAsync,
+    setDesktopPlaying: noopAsync,
+    setDesktopFavorite: noopAsync,
+    setDesktopLocked: noopAsync,
+    expandDesktopLyric: noopAsync,
     checkSystemAlertPermission: noopAsyncBoolean,
     requestSystemAlertPermission: noopAsyncBoolean,
     addListener: noopAsync,
@@ -81,12 +126,29 @@ const showStatusBarLyric: ILyricUtil["showStatusBarLyric"] = async (
     try {
         await originalShowStatusBarLyric(initLyric, config);
     } catch (e) {
-        errorLog("状态栏歌词开启失败", e);
-        Toast.warn("状态栏歌词开启失败，请到手机系统设置打开悬浮窗权限");
+        errorLog("桌面歌词开启失败", e);
+        Toast.warn("桌面歌词开启失败，请到手机系统设置打开悬浮窗权限");
         Config.setConfig("lyric.showStatusBarLyric", false);
     }
 };
 
 LyricUtil.showStatusBarLyric = showStatusBarLyric;
+
+/**
+ * 订阅原生桌面歌词卡片的控制动作。
+ * @returns 取消订阅函数
+ */
+export function subscribeDesktopLyric(
+    handler: (payload: {
+        action: DesktopLyricAction;
+        locked?: boolean;
+    }) => void,
+): () => void {
+    const subscription = DeviceEventEmitter.addListener(
+        DESKTOP_LYRIC_EVENT,
+        handler,
+    );
+    return () => subscription.remove();
+}
 
 export default LyricUtil;

@@ -108,10 +108,11 @@ class LyricManager implements IInjectable {
                 topPercent: this.appConfig.getConfig("lyric.topPercent"),
                 leftPercent: this.appConfig.getConfig("lyric.leftPercent"),
                 align: this.appConfig.getConfig("lyric.align"),
-                color: this.appConfig.getConfig("lyric.color"),
+                color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
                 backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
                 widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
-                fontSize: this.appConfig.getConfig("lyric.fontSize"),
+                fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize"),
+                opacity: this.appConfig.getConfig("lyric.desktopOpacity"),
             };
             LyricUtil.showStatusBarLyric(
                 "FreeTune",

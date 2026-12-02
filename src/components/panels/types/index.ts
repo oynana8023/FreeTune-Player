@@ -20,6 +20,7 @@ import MusicComment from "./musicComment";
 import MusicItemLyricOptions from "./musicItemLyricOptions";
 import EditMusicSheetInfo from "./editMusicSheetInfo";
 import LyricSettings from "./lyricSettings";
+import DesktopLyricStyle from "./desktopLyricStyle";
 
 export default {
     /** 加入歌单 */
@@ -64,4 +65,6 @@ export default {
     EditMusicSheetInfo,
     /** 歌词设置（新布局 6 宫格） */
     LyricSettings,
+    /** 桌面歌词样式设置 */
+    DesktopLyricStyle,
 };

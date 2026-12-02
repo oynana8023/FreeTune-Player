@@ -41,6 +41,14 @@ export interface IAppConfigProperties {
     "lyric.fontSize": number;
     "lyric.detailFontSize": number;
     "lyric.autoSearchLyric": boolean;
+    /** 桌面歌词卡片歌词颜色 */
+    "lyric.desktopColor": string;
+    /** 桌面歌词字号（sp） */
+    "lyric.desktopFontSize": number;
+    /** 桌面歌词卡片透明度 0.15~1 */
+    "lyric.desktopOpacity": number;
+    /** 桌面歌词是否锁定（锁定后需先解锁才能展开） */
+    "lyric.desktopLocked": boolean;
 
     // Theme
     "theme.background": string;

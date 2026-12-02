@@ -69,6 +69,9 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                     if (options.hasKey("fontSize")) {
                         put("fontSize", options.getDouble("fontSize"))
                     }
+                    if (options.hasKey("opacity")) {
+                        put("opacity", options.getDouble("opacity"))
+                    }
                 }
 
                 try {
@@ -173,6 +176,67 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
             UiThreadUtil.runOnUiThread {
                 lyricView?.setColors(textColor, backgroundColor)
             }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 设置桌面歌词样式：歌词颜色 / 字号 / 卡片透明度。可只传部分字段，其余为 null 表示不变 */
+    @ReactMethod
+    fun setDesktopStyle(color: String?, fontSize: Double?, opacity: Double?, promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread {
+                lyricView?.setDesktopStyle(
+                    color,
+                    fontSize?.toFloat(),
+                    opacity?.toFloat(),
+                )
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 同步播放态，用于更新卡片上的 播放/暂停 图标 */
+    @ReactMethod
+    fun setDesktopPlaying(playing: Boolean, promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread { lyricView?.setPlaying(playing) }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 同步收藏态，用于更新卡片上的 收藏/未收藏 图标 */
+    @ReactMethod
+    fun setDesktopFavorite(favorite: Boolean, promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread { lyricView?.setFavorite(favorite) }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 设置锁定态；锁定后卡片收起且点歌词不再展开，必须先解锁 */
+    @ReactMethod
+    fun setDesktopLocked(locked: Boolean, promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread { lyricView?.setLocked(locked) }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 展开卡片（供 JS 主动唤起，例如点击设置项后） */
+    @ReactMethod
+    fun expandDesktopLyric(promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread { lyricView?.expand() }
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("Exception", e.message)

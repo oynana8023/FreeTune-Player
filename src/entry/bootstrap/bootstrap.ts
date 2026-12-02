@@ -5,6 +5,7 @@ import { ImgAsset } from "@/constants/assetsConst";
 import { emptyFunction, localPluginHash, supportLocalMediaType } from "@/constants/commonConst";
 import pathConst from "@/constants/pathConst";
 import Config from "@/core/appConfig";
+import desktopLyricBridge from "@/core/desktopLyricBridge";
 import downloader, { DownloadFailReason, DownloaderEvent } from "@/core/downloader";
 import LocalMusicSheet from "@/core/localMusicSheet";
 import lyricManager from "@/core/lyricManager";
@@ -37,6 +38,7 @@ TrackPlayer.injectDependencies(Config, musicHistory, PluginManager);
 downloader.injectDependencies(Config, PluginManager);
 lyricManager.injectDependencies(TrackPlayer, Config, PluginManager);
 MusicSheet.injectDependencies(Config);
+desktopLyricBridge.injectDependencies(TrackPlayer, Config);
 
 
 async function bootstrapImpl() {
@@ -302,6 +304,9 @@ function bindEvents() {
     downloader.on(DownloaderEvent.DownloadQueueCompleted, () => {
         Toast.success("下载任务已完成");
     });
+
+    // 桌面歌词悬浮卡片控制桥接（播放/切歌/收藏/设置/锁定）
+    desktopLyricBridge.setup();
 }
 
 export default async function () {

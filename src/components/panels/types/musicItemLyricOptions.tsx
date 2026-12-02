@@ -13,6 +13,7 @@ import { IIconName } from "@/components/base/icon.tsx";
 import { hidePanel } from "@/components/panels/usePanel.ts";
 import { iconSizeConst } from "@/constants/uiConst";
 import Config from "@/core/appConfig";
+import desktopLyricBridge from "@/core/desktopLyricBridge";
 import lyricManager from "@/core/lyricManager";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import LyricUtil from "@/native/lyricUtil";
@@ -76,32 +77,17 @@ export default function MusicItemLyricOptions(
             async onPress() {
                 const showStatusBarLyric = Config.getConfig("lyric.showStatusBarLyric");
                 if (!showStatusBarLyric) {
-                    const hasPermission =
-                        await LyricUtil.checkSystemAlertPermission();
-
-                    if (hasPermission) {
-                        const statusBarLyricConfig = {
-                            topPercent: Config.getConfig("lyric.topPercent"),
-                            leftPercent: Config.getConfig("lyric.leftPercent"),
-                            align: Config.getConfig("lyric.align"),
-                            color: Config.getConfig("lyric.color"),
-                            backgroundColor: Config.getConfig("lyric.backgroundColor"),
-                            widthPercent: Config.getConfig("lyric.widthPercent"),
-                            fontSize: Config.getConfig("lyric.fontSize"),
-                        };
-                        LyricUtil.showStatusBarLyric(
-                            "FreeTune",
-                            statusBarLyricConfig ?? {}
-                        );
-                        Config.setConfig("lyric.showStatusBarLyric", true);
+                    const enabled = await desktopLyricBridge.enable();
+                    if (enabled) {
+                        Toast.success(t("panel.musicItemLyricOptions.desktopLyricEnabled"));
                     } else {
                         LyricUtil.requestSystemAlertPermission().finally(() => {
                             Toast.warn(t("panel.musicItemLyricOptions.desktopLyricPermissionError"));
                         });
                     }
                 } else {
-                    LyricUtil.hideStatusBarLyric();
-                    Config.setConfig("lyric.showStatusBarLyric", false);
+                    desktopLyricBridge.disable();
+                    Toast.success(t("panel.musicItemLyricOptions.desktopLyricDisabled"));
                 }
                 hidePanel();
             },

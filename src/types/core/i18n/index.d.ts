@@ -339,6 +339,7 @@ export interface ILanguageData {
     "basicSettings.lyric": string; // 歌词
     "basicSettings.lyric.autoSearchLyric": string; // 歌词缺失时自动搜索歌词
     "basicSettings.lyric.showStatusBarLyric": string; // 开启桌面歌词
+    "basicSettings.lyric.desktopStyle": string; // 桌面歌词样式设置
     "basicSettings.lyric.align": string; // 对齐方式
     "basicSettings.lyric.align.left": string; // 左对齐
     "basicSettings.lyric.align.center": string; // 居中对齐
@@ -466,6 +467,8 @@ export interface ILanguageData {
     "panel.musicItemLyricOptions.enableDesktopLyric": string; // 开启
     "panel.musicItemLyricOptions.disableDesktopLyric": string; // 关闭
     "panel.musicItemLyricOptions.desktopLyricPermissionError": string; // 桌面歌词权限错误
+    "panel.musicItemLyricOptions.desktopLyricEnabled": string; // 已开启桌面歌词
+    "panel.musicItemLyricOptions.desktopLyricDisabled": string; // 已关闭桌面歌词
     "panel.musicItemLyricOptions.uploadLocalLyric": string; // 上传本地歌词
     "panel.musicItemLyricOptions.uploadLocalLyricTranslation": string; // 上传本地歌词翻译
     "panel.musicItemLyricOptions.deleteLocalLyric": string; // 删除本地歌词
@@ -496,6 +499,11 @@ export interface ILanguageData {
     "panel.searchLrc.notSupported": string; // 搜索歌词
 
     // 面板相关 - 字体大小设置
+    "panel.desktopLyricStyle.title": string; // 桌面歌词样式
+    "panel.desktopLyricStyle.color": string; // 歌词颜色
+    "panel.desktopLyricStyle.fontSize": string; // 歌词字号
+    "panel.desktopLyricStyle.opacity": string; // 卡片透明度
+    "panel.desktopLyricStyle.hint": string; // 桌面歌词样式提示
     "panel.setFontSize.title": string; // 设置字体大小
     "panel.setFontSize.small": string; // 小
     "panel.setFontSize.standard": string; // 标准
