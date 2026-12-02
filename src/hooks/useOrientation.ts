@@ -2,6 +2,7 @@ import { atom, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { useWindowDimensions } from "react-native";
 import { useHinge } from "@/native/duoHinge";
+import { refreshWindowSize } from "@/utils/rpx";
 
 /**
  * 屏幕形态 / 断点系统（FreeTune 改造）
@@ -20,8 +21,18 @@ import { useHinge } from "@/native/duoHinge";
 export type Orientation = "vertical" | "horizontal";
 export type Breakpoint = "compact" | "medium" | "expanded";
 
+/** 与 iOS UISizeClass 对齐的尺寸类：compact（紧凑）/ regular（标准） */
+export type SizeClass = "compact" | "regular";
+/** 横向/纵向两个轴的 Size Class，等价 iOS 的 horizontal/vertical size class */
+export interface SizeClasses {
+    horizontal: SizeClass;
+    vertical: SizeClass;
+}
+
 const COMPACT_MAX = 600;
 const MEDIUM_MAX = 840;
+/** 小屏外屏阈值（<360dp）：折叠外屏、阔折叠外屏、老旧小屏机型 */
+const SMALL_OUTER_MAX = 360;
 
 /** 横竖屏 atom（保留，供外部读取单次快照 / 兼容既有订阅） */
 const orientationAtom = atom<Orientation>("vertical");
@@ -48,12 +59,17 @@ export function resolveBreakpoint(width: number): Breakpoint {
  * 供 BootstrapComponent 在根组件调用一次，保持 atom 与最新尺寸一致。
  */
 export function useListenOrientationChange() {
-    const { width, height } = useWindowDimensions();
+    const dimensions = useWindowDimensions();
+    const { width, height } = dimensions;
     const setOrientationAtom = useSetAtom(orientationAtom);
 
     useEffect(() => {
         setOrientationAtom(resolveOrientation(width, height));
-    }, [width, height, setOrientationAtom]);
+        // 同步给 rpx 纯函数缓存：折叠展开/分屏/旋转后，全项目 rpx() 立即按新尺寸计算。
+        // 这样尺寸的唯一真源是 useWindowDimensions（RN 官方响应式 API），
+        // rpx.ts 里模块级的 Dimensions.get 仅作为首帧兜底，不再是写死的陈旧值。
+        refreshWindowSize(dimensions);
+    }, [width, height, dimensions, setOrientationAtom]);
 }
 
 /** 默认导出：当前方向（兼容既有用法），基于 useWindowDimensions 实时计算 */
@@ -78,6 +94,41 @@ export function useIsWideLayout(): boolean {
 export function useWindowSize() {
     const { width, height } = useWindowDimensions();
     return { width, height };
+}
+
+/**
+ * Size Class（对齐 iOS UISizeClass 语义，双端通用）。
+ *
+ * 规则（阈值沿用 iOS HIG：600pt 为 compact/regular 分界）：
+ *   - horizontal >= 600dp → regular，否则 compact
+ *   - vertical   >= 600dp → regular，否则 compact
+ *
+ * 折叠屏内屏展开（约 700~900dp 宽）天然得到 Regular+Regular，
+ * 与 iPhone Duo「内屏展开为 Regular+Regular」的系统语义一致，
+ * 因此上层布局判断应优先用 Size Class，而非设备型号或方向。
+ */
+export function useSizeClass(): SizeClasses {
+    const { width, height } = useWindowDimensions();
+    return {
+        horizontal: width >= COMPACT_MAX ? "regular" : "compact",
+        vertical: height >= COMPACT_MAX ? "regular" : "compact",
+    };
+}
+
+/** 是否为小屏外屏（宽度 < 360dp）：折叠外屏 / 小屏机型，需专门的紧凑布局 */
+export function useIsSmallOuterScreen(): boolean {
+    const { width } = useWindowDimensions();
+    return width < SMALL_OUTER_MAX;
+}
+
+/**
+ * 是否处于阔直板（portrait 但接近方形，如 16:10 阔屏直板机）。
+ * 宽高比 0.75~1.0 且宽度达 medium：可用宽度充裕，适合双栏/宽布局。
+ */
+export function useIsWidePortrait(): boolean {
+    const { width, height } = useWindowDimensions();
+    const ratio = width / height;
+    return width >= COMPACT_MAX && ratio > 0.75 && ratio <= 1;
 }
 
 /**

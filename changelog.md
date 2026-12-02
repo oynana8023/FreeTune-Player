@@ -1,4 +1,10 @@
 `2026.12.2 v1.0.2 覆盖更新（App 内隐藏歌词 · 解锁条零占位）`
+### 全形态设备适配（Android 15 + iPhone Duo / iOS 27）
+
+- Android：显式声明 resizeableActivity（多窗口/折叠），开启 edge-to-edge 与 16KB 分页对齐（gradle.properties）。
+- JS：尺寸真源统一为 useWindowDimensions，rpx 改由 hook 驱动同步；新增 useSizeClass（对齐 iOS Regular/Compact）、useIsSmallOuterScreen（<360 外屏）、useIsWidePortrait（阔直板）。
+- 新增 docs/DEVICE_ADAPTATION_PLAN.md：逐条对照需求清单的落地状态、iPhone Duo 新能力（铰链/Reserved Region/Scene/ArrangementView）方案与 2027-04 截图硬截止清单。
+
 ### 修复
 
 - 修复桌面歌词卡片控制按钮行（锁定/上一首/播放/下一首/设置）不居中的问题：按钮行是 WRAP_CONTENT 宽度放在默认左对齐的垂直布局里导致整行偏左，改为 MATCH_PARENT + 行内居中。

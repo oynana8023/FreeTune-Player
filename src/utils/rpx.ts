@@ -16,7 +16,13 @@ import { Dimensions, ScaledSize } from "react-native";
 /** 设计稿基准宽度 */
 export const DESIGN_WIDTH = 750;
 
-/** 当前窗口尺寸缓存（随 Dimensions 变化实时更新） */
+/**
+ * 当前窗口/屏幕尺寸缓存。
+ * 初始值不再「写死」：优先取 RN 内部在模块加载时能拿到的最新值，
+ * 并立即用一次 change 订阅后的首帧校正（折叠屏冷启动、分屏恢复时首帧可能滞后）。
+ * rpx 是纯函数（非 Hook），无法用 useWindowDimensions，因此采用
+ * 「模块级缓存 + Dimensions 变化订阅」的等价响应式方案。
+ */
 let currentWindow: ScaledSize = Dimensions.get("window");
 let currentScreen: ScaledSize = Dimensions.get("screen");
 
@@ -25,6 +31,15 @@ const dimensionSubscription = Dimensions.addEventListener("change", ({ window, s
     currentWindow = window;
     currentScreen = screen;
 });
+
+/**
+ * 用当前真实尺寸校正缓存（供 BootstrapComponent 挂载时调用一次）。
+ * 解决「模块加载早于窗口就绪」导致的首帧尺寸陈旧问题——这是原来写死
+ * Dimensions.get 的残余风险点，统一在启动处主动同步一次即可消除。
+ */
+export function refreshWindowSize(window: ScaledSize) {
+    currentWindow = window;
+}
 
 /** 供极端场景（如热更新/HMR）清理监听，正常无需调用 */
 export function removeDimensionSubscription() {
