@@ -29,7 +29,8 @@ export type DesktopLyricAction =
     | "customColor" // 卡片内自定义色（带 value: "original" | "translation"）
     | "fontSizeChanged" // 卡片内字号变化（带 value）
     | "opacityChanged" // 卡片内透明度变化（带 value）
-    | "dualLineChanged" // 卡片内双行切换（带 value: boolean）
+    | "widthChanged" // 卡片内歌词宽度变化（带 value: 0.45~1）
+    | "dualLineChanged" // 卡片内单排/双排切换（带 value: boolean）
     | "presetChanged"; // 卡片内预设配色变化（带 presetIndex/color/translationColor）
 
 /** 原生控制事件携带的额外数据 */
@@ -66,13 +67,15 @@ interface ILyricUtil extends NativeModule {
     hideStatusBarLyric: () => Promise<void>;
     /** 设置歌词文本 */
     setStatusBarLyricText: (lyric: string) => Promise<void>;
-    /** 设置双行歌词（原文 / 译文 / 是否有译文） */
+    /** 设置桌面歌词（原文 / 译文 / 是否有译文 / 下一句） */
     setDesktopLyric: (payload: {
         original: string;
         translation: string;
         hasTranslation: boolean;
+        /** 下一句歌词：「双排」且该歌无译文时作为第二行 */
+        next?: string;
     }) => Promise<void>;
-    /** 设置双行（翻译）显示开关 */
+    /** 设置单排/双排（true=同时显示两行歌词） */
     setShowTranslation: (enabled: boolean) => Promise<void>;
     /** 设置距离顶部的距离 */
     setStatusBarLyricTop: (percent: number) => Promise<void>;

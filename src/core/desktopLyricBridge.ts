@@ -14,12 +14,13 @@ import { musicIsPaused } from "@/utils/trackUtils";
 import Toast from "@/utils/toast";
 import { errorLog } from "@/utils/log";
 import i18n from "@/core/i18n";
-import PersistStatus from "@/utils/persistStatus";
 import RNTrackPlayer, { Event, State } from "react-native-track-player";
 
 /** 暖阳预设配色的默认原文/译文色（与原生 PRESETS[0] 一致） */
 const DEFAULT_LYRIC_COLOR = "#F0A26E";
 const DEFAULT_TRANSLATION_COLOR = "#FFF3E6";
+/** 歌词窗口默认占屏宽比例：原来的固定 280dp 太窄，长句会被挤成多排 */
+const DEFAULT_WIDTH_PERCENT = 0.9;
 
 /**
  * 桌面歌词桥接层
@@ -78,7 +79,7 @@ class DesktopLyricBridge implements IInjectable {
             this.syncStyle();
             this.syncLocked();
             this.syncFavorite();
-            this.syncTranslation();
+            this.syncDualLine();
             RNTrackPlayer.getPlaybackState()
                 .then(({ state }) => LyricUtil.setDesktopPlaying(!musicIsPaused(state)))
                 .catch(() => undefined);
@@ -95,18 +96,21 @@ class DesktopLyricBridge implements IInjectable {
             align: this.appConfig.getConfig("lyric.align"),
             color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
             backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-            widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
+            widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? DEFAULT_WIDTH_PERCENT,
             fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
             opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
             lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR,
             translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR,
             presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,
-            dualLine: !!PersistStatus.get("lyric.showTranslation"),
+            dualLine: !!this.appConfig.getConfig("lyric.desktopDualLine"),
             // 卡片内设置区文案（i18n）
             tPreset: i18n.t("panel.desktopLyricStyle.preset"),
             tCustom: i18n.t("panel.desktopLyricStyle.custom"),
             tOpacity: i18n.t("panel.desktopLyricStyle.opacity"),
+            tWidth: i18n.t("panel.desktopLyricStyle.width"),
             tDual: i18n.t("panel.desktopLyricStyle.dual"),
+            tSingle: i18n.t("panel.desktopLyricStyle.single"),
+            tUnlock: i18n.t("panel.desktopLyricStyle.tapToUnlock"),
             tOriginalColor: i18n.t("panel.desktopLyricStyle.originalColor"),
             tTranslationColor: i18n.t("panel.desktopLyricStyle.translationColor"),
         };
@@ -121,7 +125,7 @@ class DesktopLyricBridge implements IInjectable {
         if (!hasPermission) {
             return false;
         }
-        await LyricUtil.showStatusBarLyric("FreeTune", this.buildShowConfig());
+        await LyricUtil.showStatusBarLyric("Free Tune·听见好时光", this.buildShowConfig());
         this.appConfig.setConfig("lyric.showStatusBarLyric", true);
         // 卡片是异步创建的，延迟一帧再同步状态，确保 setXxx 命中已存在的卡片
         setTimeout(() => this.syncAll(), 120);
@@ -144,11 +148,16 @@ class DesktopLyricBridge implements IInjectable {
             fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? 16,
             opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
         });
+        LyricUtil.setStatusBarLyricWidth(
+            this.appConfig.getConfig("lyric.desktopWidth") ?? DEFAULT_WIDTH_PERCENT,
+        );
     }
 
-    /** 同步双行（翻译）开关到卡片 */
-    syncTranslation() {
-        LyricUtil.setShowTranslation(!!PersistStatus.get("lyric.showTranslation"));
+    /** 同步单排/双排开关到卡片（双排=同时显示两行歌词） */
+    syncDualLine() {
+        LyricUtil.setShowTranslation(
+            !!this.appConfig.getConfig("lyric.desktopDualLine"),
+        );
     }
 
     syncLocked() {
@@ -266,8 +275,13 @@ class DesktopLyricBridge implements IInjectable {
                     this.appConfig.setConfig("lyric.desktopOpacity", value);
                 }
                 break;
+            case "widthChanged":
+                if (typeof value === "number") {
+                    this.appConfig.setConfig("lyric.desktopWidth", value);
+                }
+                break;
             case "dualLineChanged":
-                PersistStatus.set("lyric.showTranslation", !!value);
+                this.appConfig.setConfig("lyric.desktopDualLine", !!value);
                 break;
             case "presetChanged":
                 if (typeof payload.presetIndex === "number") {

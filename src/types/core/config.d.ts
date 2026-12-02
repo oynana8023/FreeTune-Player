@@ -53,6 +53,10 @@ export interface IAppConfigProperties {
     "lyric.desktopTranslationColor": string;
     /** 桌面歌词预设配色下标（-1 表示自定义色） */
     "lyric.desktopPresetIndex": number;
+    /** 桌面歌词窗口占屏宽比例 0.45~1（长句折行位置由它决定） */
+    "lyric.desktopWidth": number;
+    /** 桌面歌词单排/双排：true=同时显示两行歌词 */
+    "lyric.desktopDualLine": boolean;
 
     // Theme
     "theme.background": string;

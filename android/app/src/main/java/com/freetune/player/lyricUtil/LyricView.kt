@@ -17,7 +17,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -27,13 +26,15 @@ import com.facebook.react.bridge.ReactApplicationContext
 /**
  * 桌面歌词玻璃卡片（FreeTune 二创 · 暖阳风格）
  *
- * 布局骨架参照目标样式，视觉全部使用 FreeTune 暖阳设计系统：
- * - 顶部：左侧标识 + 右侧关闭 ×
- * - 中部：原文歌词（主色）+ 译文歌词（次色，仅歌曲有译文且开启翻译时显示）
- * - 控制栏：锁定 / 上一首 / 播放暂停 / 下一首 / 设置（设置带 NEW 红点）
- * - 设置区（点设置按钮在卡片内展开）：预设配色圆点 / 自定义色 / 透明度 /
- *   字号 A- A+ / 双行切换
- * - 展开后 5 秒无操作自动收起，只留双行歌词；点歌词重新展开（锁定态需先解锁）
+ * 视觉全部使用 FreeTune 暖阳设计系统 + 自绘矢量线稿图标（见 IconView）：
+ * - 顶部：仅展开态显示的关闭 ×
+ * - 中部：歌词。单排=当前一句（过长可自动折行，仍算一行）；
+ *   双排=当前句 + 第二行（该歌有译文时第二行是译文，否则是下一句歌词）
+ * - 控制栏：锁定 / 上一首 / 播放暂停 / 下一首 / 设置
+ * - 设置区（点设置按钮在卡片内展开）：预设配色圆点 / 自定义色 /
+ *   透明度 / 宽度 / 字号 A- A+ / 单排双排切换
+ * - 展开后 5 秒无操作自动收起，只留歌词文字；设置区打开期间不自动收起；
+ *   点歌词重新展开（锁定态先浮现「点此解锁」）
  *
  * 所有动作通过 emitDeviceEvent("DesktopLyricControl", {action, ...}) 回调 JS。
  *
@@ -48,6 +49,12 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         private const val EVENT = "DesktopLyricControl"
         private const val AUTO_HIDE_MS = 5000L
         private const val TOUCH_SLOP_DP = 6f
+
+        /** 前奏 / 纯音乐 / 无歌词时的占位文案 */
+        private const val PLACEHOLDER = "Free Tune·听见好时光"
+
+        /** 歌词窗口默认占屏宽比例（原固定 280dp 太窄，长句会被挤成多排） */
+        private const val DEFAULT_WIDTH_PERCENT = 0.90f
 
         // 暖阳预设配色：每套 = [原文色, 译文色]
         // 默认暖阳杏橙 + 奶油白，其余为暖阳系衍生色，均带浅色译文保证任意壁纸清晰。
@@ -79,6 +86,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var lyricTranslation: TextView? = null
     private var dualLineBtn: TextView? = null
     private var opacityLabel: TextView? = null
+    private var widthLabel: TextView? = null
     private var sizeLabel: TextView? = null
 
     private var windowWidth = 0
@@ -90,10 +98,18 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var lyricFontSize = 16f
     private var cardOpacity = 0.78f
     private var presetIndex = 0
+
+    /** 双排：同时显示两行歌词（当前句 + 第二行）；单排只显示当前句 */
     private var dualLine = false
     private var hasTranslation = false
-    private var originalText = "FreeTune"
+    private var originalText = PLACEHOLDER
     private var translationText = ""
+
+    /** 下一句歌词：双排模式且该歌无译文时作为第二行 */
+    private var nextText = ""
+
+    /** 歌词窗口占屏宽比例，决定长句折行位置，设置区可调 */
+    private var widthPercent = DEFAULT_WIDTH_PERCENT
 
     private var isPlaying = true
     private var locked = false
@@ -112,12 +128,15 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var textPreset = "预设配色"
     private var textCustom = "自定义色"
     private var textOpacity = "透明度"
+    private var textWidth = "宽度"
     private var textDual = "双行"
+    private var textSingle = "单行"
+    private var textUnlock = "点此解锁"
     private var textOriginalColor = "原文颜色"
     private var textTranslationColor = "译文颜色"
     private var textCustomHint = "选择下方颜色项进行修改"
 
-    private data class Btn(val action: String, val view: TextView)
+    private data class Btn(val action: String, val view: View)
     private val buttons = mutableListOf<Btn>()
 
     /** 所有异步 UI 操作的统一入口：异常在此被吞掉，绝不逃逸到主线程。 */
@@ -131,8 +150,13 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         }
     }
 
+    /**
+     * 自动收起。
+     * 关键：设置区打开期间必须完全不收起 —— 用户正在里面调颜色/宽度/字号，
+     * 手一停 5 秒就消失会让设置根本没法完成（这是上一版的实际体验问题）。
+     */
     private val autoHideRunnable = Runnable {
-        if (added && expanded && !dragging && !locked) {
+        if (added && expanded && !dragging && !locked && !settingsOpen) {
             expanded = false
             applyExpandedState()
         }
@@ -181,20 +205,18 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     // ---------- 视图构建 ----------
 
-    private fun makeButton(label: String, action: String, sizeDp: Float = 34f): TextView {
-        return TextView(reactContext).apply {
-            text = label
-            textSize = sp(18f)
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#FF6B3F1F"))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#1A6B3F1F"))
-            }
+    /**
+     * 控制栏圆形矢量图标按钮。
+     * 全部用 IconView 自绘，不再使用 emoji（emoji 在国产 ROM 上是彩色卡通图，
+     * 与暖阳 UI 的扁平暖棕线稿风格冲突）。
+     */
+    private fun makeIcon(icon: IconView.Icon, action: String, sizeDp: Float = 34f): IconView {
+        return IconView(reactContext).apply {
+            this.icon = icon
             val size = dp(sizeDp)
             layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginStart = dp(4f)
-                marginEnd = dp(4f)
+                marginStart = dp(5f)
+                marginEnd = dp(5f)
             }
         }.also { buttons.add(Btn(action, it)) }
     }
@@ -217,7 +239,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun buildView(initText: String?) {
-        originalText = initText ?: "FreeTune"
+        originalText = initText?.takeIf { it.isNotBlank() } ?: PLACEHOLDER
 
         root = LinearLayout(reactContext).apply {
             orientation = LinearLayout.VERTICAL
@@ -225,7 +247,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
         }
 
-        // ---- 顶部行：仅展开态显示的关闭按钮（音符标识已移除）----
+        // ---- 顶部行：仅展开态显示的关闭按钮（矢量 ×，无音符标识）----
         topRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -234,26 +256,21 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        val closeBtn = TextView(reactContext).apply {
-            text = "×"
-            textSize = sp(20f)
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#FF6B3F1F"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
+        val closeBtn = IconView(reactContext).apply {
+            icon = IconView.Icon.CLOSE
+            showBackground = false
+            layoutParams = LinearLayout.LayoutParams(dp(24f), dp(24f))
         }.also { buttons.add(Btn("close", it)) }
         topRow?.addView(closeBtn)
         root?.addView(topRow)
 
         // ---- 解锁条：仅锁定态点歌词时短暂出现，明确的「点此解锁」入口 ----
         unlockBar = TextView(reactContext).apply {
-            text = "🔓  点此解锁"
+            text = textUnlock
             textSize = sp(13f)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
+            setPadding(dp(18f), dp(9f), dp(18f), dp(9f))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(16f).toFloat()
@@ -272,16 +289,20 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         buttons.add(Btn("unlock", unlockBar!!))
         root?.addView(unlockBar)
 
-        // ---- 双行歌词 ----
+        // ---- 歌词：第 1 行当前句；第 2 行在「双排」时显示（译文或下一句）----
         lyricOriginal = TextView(reactContext).apply {
             text = originalText
             setTextColor(rgba2argb(lyricColor))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize + 3f)
-            setTypeface(null, Typeface.BOLD)
+            // 字号严格等于用户在设置里选的歌词字号（旧版 +3sp 加粗显得过大）
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
+            // 一句歌词太长时允许折成两行（仍算一行歌词）；再长才省略
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setShadowLayer(dp(3f).toFloat(), 0f, 0f, Color.argb(160, 0, 0, 0))
+            breakStrategy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY else 0
+            setShadowLayer(dp(3f).toFloat(), 0f, 0f, Color.argb(170, 0, 0, 0))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -292,56 +313,35 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         lyricTranslation = TextView(reactContext).apply {
             text = translationText
             setTextColor(rgba2argb(translationColor))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize - 2f)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setShadowLayer(dp(3f).toFloat(), 0f, 0f, Color.argb(160, 0, 0, 0))
+            breakStrategy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY else 0
+            setShadowLayer(dp(3f).toFloat(), 0f, 0f, Color.argb(170, 0, 0, 0))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(2f) }
+            ).apply { topMargin = dp(3f) }
         }
         root?.addView(lyricTranslation)
 
-        // ---- 控制栏 ----
+        // ---- 控制栏：全部矢量线稿图标，无 emoji、无 NEW 角标 ----
         controlRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8f) }
+            ).apply { topMargin = dp(10f) }
         }
-        controlRow?.addView(makeButton("🔓", "lock"))
-        controlRow?.addView(makeButton("⏮", "prev"))
-        controlRow?.addView(makeButton("▶", "playPause"))
-        controlRow?.addView(makeButton("⏭", "next"))
-        // 设置按钮 + NEW 红点
-        val settingsWrap = FrameLayout(reactContext).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(38f), dp(38f)).apply {
-                marginStart = dp(4f); marginEnd = dp(4f)
-            }
-        }
-        val settingsBtn = makeButton("⚙", "settings", 34f).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f))
-        }
-        settingsWrap.addView(settingsBtn)
-        val newDot = TextView(reactContext).apply {
-            text = "NEW"
-            textSize = sp(7f)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#FFF05A4E"))
-            }
-            layoutParams = FrameLayout.LayoutParams(dp(24f), dp(13f)).apply {
-                gravity = Gravity.TOP or Gravity.END
-            }
-        }
-        settingsWrap.addView(newDot)
-        controlRow?.addView(settingsWrap)
+        controlRow?.addView(makeIcon(IconView.Icon.UNLOCK, "lock", 32f))
+        controlRow?.addView(makeIcon(IconView.Icon.PREV, "prev", 32f))
+        controlRow?.addView(makeIcon(IconView.Icon.PAUSE, "playPause", 40f))
+        controlRow?.addView(makeIcon(IconView.Icon.NEXT, "next", 32f))
+        controlRow?.addView(makeIcon(IconView.Icon.SETTINGS, "settings", 32f))
         root?.addView(controlRow)
 
         // ---- 设置区（卡片内嵌） ----
@@ -357,10 +357,12 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         root?.addView(settingsPanel)
 
         applyCardBackground()
+        applyFontMetrics()
         updateLockIcon()
         updatePlayIcon()
         updateDualLine()
         updateOpacityLabel()
+        updateWidthLabel()
         updateSizeLabel()
         applyExpandedState()
 
@@ -471,6 +473,43 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         opacityRow.addView(opacitySeek)
         panel.addView(opacityRow)
 
+        // 宽度行：长歌词被挤成多排的根因是窗口太窄，这里直接放开调节
+        val widthRow = LinearLayout(reactContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4f) }
+        }
+        widthLabel = TextView(reactContext).apply {
+            text = "$textWidth ${Math.round(widthPercent * 100)}%"
+            textSize = sp(12f)
+            setTextColor(Color.parseColor("#FF6B3F1F"))
+            layoutParams = LinearLayout.LayoutParams(dp(120f), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        val widthSeek = SeekBar(reactContext).apply {
+            max = 55
+            progress = Math.round((widthPercent - 0.45f) * 100).coerceIn(0, 55)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    applyWidthPercent(0.45f + p / 100f)
+                    emit("widthChanged", widthPercent.toDouble())
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {
+                    resetAutoHide()
+                }
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    resetAutoHide()
+                }
+            })
+        }
+        widthRow.addView(widthLabel)
+        widthRow.addView(widthSeek)
+        panel.addView(widthRow)
+
         // 字号 + 双行 行
         val fontRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -541,10 +580,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun changeFontSize(delta: Float) {
-        val next = (lyricFontSize + delta).coerceIn(11f, 30f)
-        lyricFontSize = next
-        lyricOriginal?.setTextSize(TypedValue.COMPLEX_UNIT_SP, next + 3f)
-        lyricTranslation?.setTextSize(TypedValue.COMPLEX_UNIT_SP, next)
+        lyricFontSize = (lyricFontSize + delta).coerceIn(11f, 30f)
+        applyFontMetrics()
         updateSizeLabel()
         emit("fontSizeChanged", lyricFontSize.toDouble())
     }
@@ -555,11 +592,34 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         emit("dualLineChanged", dualLine)
     }
 
+    /**
+     * 单排 / 双排渲染。
+     * - 单排：只显示当前句（一句太长会自动折成两行，仍属于「一行歌词」）
+     * - 双排：第二行优先取译文（该歌确实有译文时），否则取下一句歌词
+     */
     private fun updateDualLine() {
-        dualLineBtn?.text = textDual
-        dualLineBtn?.alpha = if (dualLine) 1f else 0.5f
-        lyricTranslation?.visibility =
-            if (dualLine && hasTranslation && translationText.isNotBlank()) View.VISIBLE else View.GONE
+        val second = when {
+            !dualLine -> ""
+            hasTranslation && translationText.isNotBlank() -> translationText
+            else -> nextText
+        }
+        lyricTranslation?.text = second
+        lyricTranslation?.visibility = if (second.isNotBlank()) View.VISIBLE else View.GONE
+        dualLineBtn?.text = if (dualLine) textDual else textSingle
+    }
+
+    /** 应用窗口宽度比例：窗口越宽，长句越不容易被挤成多排 */
+    private fun applyWidthPercent(pct: Float) {
+        widthPercent = pct.coerceIn(0.45f, 1f)
+        updateWidthLabel()
+        val lp = layoutParams ?: return
+        lp.width = (widthPercent * windowWidth).toInt().coerceAtLeast(dp(160f))
+        lp.x = lp.x.coerceIn(0, (windowWidth - lp.width).coerceAtLeast(0))
+        runCatching { windowManager.updateViewLayout(root, lp) }
+    }
+
+    private fun updateWidthLabel() {
+        widthLabel?.text = "$textWidth ${Math.round(widthPercent * 100)}%"
     }
 
     private fun updateOpacityLabel() {
@@ -697,10 +757,36 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 settingsOpen = !settingsOpen
                 settingsPanel?.visibility = if (settingsOpen) View.VISIBLE else View.GONE
                 resetAutoHide()
+                if (settingsOpen) {
+                    clampToScreen()
+                }
             }
             else -> emit(action)
         }
         resetAutoHide()
+    }
+
+    /**
+     * 展开设置区后卡片会变高，如果原来贴着屏幕下方，底部设置项会被切掉。
+     * 这里在布局完成后把整卡上移到屏幕内，保证每一项都能看见、都能点到。
+     */
+    private fun clampToScreen() {
+        root?.post {
+            try {
+                val lp = layoutParams ?: return@post
+                val h = root?.height ?: return@post
+                if (h <= 0) {
+                    return@post
+                }
+                val maxY = (windowHeight - h).coerceAtLeast(0)
+                if (lp.y > maxY) {
+                    lp.y = maxY
+                    runCatching { windowManager.updateViewLayout(root, lp) }
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "clamp to screen failed", t)
+            }
+        }
     }
 
     private fun emit(action: String) {
@@ -727,7 +813,8 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     private fun resetAutoHide() {
         mainHandler.removeCallbacks(autoHideRunnable)
-        if (expanded && !locked) {
+        // 设置区打开时不进入倒计时（否则改到一半就收起）
+        if (expanded && !locked && !settingsOpen) {
             mainHandler.postDelayed(autoHideRunnable, AUTO_HIDE_MS)
         }
     }
@@ -744,11 +831,25 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun updateLockIcon() {
-        buttons.firstOrNull { it.action == "lock" }?.view?.text = if (locked) "🔒" else "🔓"
+        (buttons.firstOrNull { it.action == "lock" }?.view as? IconView)?.apply {
+            icon = if (locked) IconView.Icon.LOCK else IconView.Icon.UNLOCK
+            active = locked
+        }
     }
 
     private fun updatePlayIcon() {
-        buttons.firstOrNull { it.action == "playPause" }?.view?.text = if (isPlaying) "⏸" else "▶"
+        (buttons.firstOrNull { it.action == "playPause" }?.view as? IconView)?.icon =
+            if (isPlaying) IconView.Icon.PAUSE else IconView.Icon.PLAY
+    }
+
+    /** 统一字号：原文严格等于用户设置的歌词字号，译文小 2sp，行距略放宽避免拥挤 */
+    private fun applyFontMetrics() {
+        val main = lyricFontSize.coerceIn(11f, 30f)
+        val sub = (main - 2f).coerceAtLeast(9f)
+        lyricOriginal?.setTextSize(TypedValue.COMPLEX_UNIT_SP, main)
+        lyricTranslation?.setTextSize(TypedValue.COMPLEX_UNIT_SP, sub)
+        lyricOriginal?.setLineSpacing(dp(4f).toFloat(), 1f)
+        lyricTranslation?.setLineSpacing(dp(3f).toFloat(), 1f)
     }
 
     // ================= 对外 API（供 LyricUtilModule 调用）=================
@@ -765,11 +866,15 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             (options["opacity"] as? Number)?.let { cardOpacity = it.toFloat().coerceIn(0.15f, 1f) }
             (options["presetIndex"] as? Number)?.let { presetIndex = it.toInt().coerceIn(0, PRESETS.lastIndex) }
             (options["dualLine"] as? Boolean)?.let { dualLine = it }
+            (options["widthPercent"] as? Number)?.let { widthPercent = it.toFloat().coerceIn(0.45f, 1f) }
             // i18n 文案
             (options["tPreset"] as? String)?.let { textPreset = it }
             (options["tCustom"] as? String)?.let { textCustom = it }
             (options["tOpacity"] as? String)?.let { textOpacity = it }
+            (options["tWidth"] as? String)?.let { textWidth = it }
             (options["tDual"] as? String)?.let { textDual = it }
+            (options["tSingle"] as? String)?.let { textSingle = it }
+            (options["tUnlock"] as? String)?.let { textUnlock = it }
             (options["tOriginalColor"] as? String)?.let { textOriginalColor = it }
             (options["tTranslationColor"] as? String)?.let { textTranslationColor = it }
 
@@ -794,7 +899,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                         WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
                     else
                         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    width = dp(280f)
+                    width = (widthPercent * windowWidth).toInt().coerceAtLeast(dp(160f))
                     height = WindowManager.LayoutParams.WRAP_CONTENT
                     gravity = Gravity.TOP or Gravity.START
                     flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -830,7 +935,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 applyExpandedState()
                 resetAutoHide()
             } else {
-                initText?.let { setLyricText(it, translationText, hasTranslation) }
+                initText?.let { setLyricText(it, translationText, hasTranslation, nextText) }
             }
         }
     }
@@ -841,10 +946,19 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         unlockBar = null
         controlRow = null
         settingsPanel = null
+        presetTabBtn = null
+        customTabBtn = null
+        presetRow = null
+        customRow = null
         lyricOriginal = null
         lyricTranslation = null
+        dualLineBtn = null
+        opacityLabel = null
+        widthLabel = null
+        sizeLabel = null
         buttons.clear()
         layoutParams = null
+        settingsOpen = false
         added = false
     }
 
@@ -859,21 +973,24 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         }
     }
 
-    /** 设置双行歌词：原文 / 译文 / 该歌曲是否有译文 */
-    fun setLyricText(original: String, translation: String, hasTrans: Boolean) {
+    /**
+     * 设置桌面歌词：原文 / 译文 / 该歌曲是否有译文 / 下一句。
+     * 下一句只在「双排」且该歌没有译文时填充第二行。
+     */
+    fun setLyricText(original: String, translation: String, hasTrans: Boolean, next: String = "") {
         postSafe {
             originalText = original
             translationText = translation
             hasTranslation = hasTrans
-            lyricOriginal?.text = original.ifBlank { "FreeTune" }
-            lyricTranslation?.text = translation
+            nextText = next
+            lyricOriginal?.text = original.ifBlank { PLACEHOLDER }
             updateDualLine()
         }
     }
 
     /** 兼容旧调用 */
     fun setText(text: String) {
-        setLyricText(text, translationText, hasTranslation)
+        setLyricText(text, translationText, hasTranslation, nextText)
     }
 
     fun setAlign(gravity: Int) {
@@ -901,9 +1018,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     fun setWidth(pct: Double) {
         postSafe {
-            val lp = layoutParams ?: return@postSafe
-            lp.width = (pct.coerceIn(0.3, 1.0) * windowWidth).toInt().coerceAtMost(dp(400f))
-            runCatching { windowManager.updateViewLayout(root, lp) }
+            applyWidthPercent(pct.toFloat())
         }
     }
 
@@ -921,8 +1036,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         postSafe {
             if (!fontSize.isNaN() && !fontSize.isInfinite() && fontSize > 0f) {
                 lyricFontSize = fontSize.coerceIn(11f, 30f)
-                lyricOriginal?.setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize + 3f)
-                lyricTranslation?.setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize)
+                applyFontMetrics()
                 updateSizeLabel()
             }
         }
@@ -942,8 +1056,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             fontSize?.let {
                 if (!it.isNaN() && !it.isInfinite() && it > 0f) {
                     lyricFontSize = it.coerceIn(11f, 30f)
-                    lyricOriginal?.setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize + 3f)
-                    lyricTranslation?.setTextSize(TypedValue.COMPLEX_UNIT_SP, lyricFontSize)
+                    applyFontMetrics()
                     updateSizeLabel()
                 }
             }

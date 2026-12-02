@@ -35,6 +35,9 @@ const defaultLyricState = {
 const lyricStateAtom = atom<ILyricState>(defaultLyricState);
 const currentLyricItemAtom = atom<IParsedLrcItem | null>(null);
 
+/** 前奏 / 纯音乐 / 无歌词时桌面歌词卡片显示的占位文案 */
+const NO_LYRIC_PLACEHOLDER = "Free Tune·听见好时光";
+
 
 class LyricManager implements IInjectable {
 
@@ -66,9 +69,10 @@ class LyricManager implements IInjectable {
 
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
                 LyricUtil.setDesktopLyric({
-                    original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : "FreeTune",
+                    original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                     translation: "",
                     hasTranslation: false,
+                    next: "",
                 });
             }
         });
@@ -88,12 +92,17 @@ class LyricManager implements IInjectable {
                 getDefaultStore().set(currentLyricItemAtom, newLyricItem ?? null);
 
                 // 更新桌面歌词卡片（原文/译文分色显示，译文仅对有译文的歌曲提供；
-                // 是否展示由卡片内的双行开关控制，已由 bridge 同步）
+                // 「单排/双排」由卡片开关控制，双排的第二行优先取译文，无译文时取下一句）
                 if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
+                    const lrcItems = parser.getLyricItems();
+                    const nextItem = newLyricItem
+                        ? lrcItems[newLyricItem.index + 1]
+                        : lrcItems[0];
                     LyricUtil.setDesktopLyric({
                         original: newLyricItem?.lrc ?? "",
                         translation: newLyricItem?.translation ?? "",
                         hasTranslation: !!parser.hasTranslation,
+                        next: nextItem?.lrc ?? "",
                     });
                 }
             }
@@ -107,22 +116,25 @@ class LyricManager implements IInjectable {
                 align: this.appConfig.getConfig("lyric.align"),
                 color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
                 backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-                widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
+                widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? 0.9,
                 fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
                 opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
                 // 暖阳卡片新字段 + 卡片内设置区文案（与 bridge.buildShowConfig 保持一致）
                 lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? "#F0A26E",
                 translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? "#FFF3E6",
                 presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,
-                dualLine: false,
+                dualLine: !!this.appConfig.getConfig("lyric.desktopDualLine"),
                 tPreset: i18n.t("panel.desktopLyricStyle.preset"),
                 tCustom: i18n.t("panel.desktopLyricStyle.custom"),
                 tOpacity: i18n.t("panel.desktopLyricStyle.opacity"),
+                tWidth: i18n.t("panel.desktopLyricStyle.width"),
                 tDual: i18n.t("panel.desktopLyricStyle.dual"),
+                tSingle: i18n.t("panel.desktopLyricStyle.single"),
+                tUnlock: i18n.t("panel.desktopLyricStyle.tapToUnlock"),
                 tOriginalColor: i18n.t("panel.desktopLyricStyle.originalColor"),
                 tTranslationColor: i18n.t("panel.desktopLyricStyle.translationColor"),
             };
-            LyricUtil.showStatusBarLyric("FreeTune", statusBarLyricConfig);
+            LyricUtil.showStatusBarLyric(NO_LYRIC_PLACEHOLDER, statusBarLyricConfig);
         }
 
         this.refreshLyric(true);
@@ -249,9 +261,10 @@ class LyricManager implements IInjectable {
         if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
             const musicItem = this.trackPlayer.currentMusic;
             LyricUtil.setDesktopLyric({
-                original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : "FreeTune",
+                original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                 translation: "",
                 hasTranslation: false,
+                next: "",
             });
         }
     }
@@ -323,17 +336,20 @@ class LyricManager implements IInjectable {
 
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
                 if (currentLyric) {
+                    const items = this.lyricParser.getLyricItems();
                     LyricUtil.setDesktopLyric({
                         original: currentLyric.lrc ?? "",
                         translation: currentLyric.translation ?? "",
                         hasTranslation: !!this.lyricParser.hasTranslation,
+                        next: items[currentLyric.index + 1]?.lrc ?? "",
                     });
                 } else {
                     const musicItem = this.trackPlayer.currentMusic;
                     LyricUtil.setDesktopLyric({
-                        original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : "FreeTune",
+                        original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
                         translation: "",
                         hasTranslation: false,
+                        next: "",
                     });
                 }
             }

@@ -96,7 +96,11 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                         put("dualLine", options.getBoolean("dualLine"))
                     }
                     // 设置区文案（i18n，由 JS 传入）
-                    for (key in arrayOf("tPreset", "tCustom", "tOpacity", "tDual", "tOriginalColor", "tTranslationColor")) {
+                    for (key in arrayOf(
+                        "tPreset", "tCustom", "tOpacity", "tWidth",
+                        "tDual", "tSingle", "tUnlock",
+                        "tOriginalColor", "tTranslationColor",
+                    )) {
                         if (options.hasKey(key) && !options.isNull(key)) {
                             options.getString(key)?.let { put(key, it) }
                         }
@@ -139,16 +143,20 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
         }
     }
 
-    /** 设置双行歌词：原文 / 译文 / 该歌曲是否有译文。用 Map 传参避免 null 拆箱崩溃。 */
+    /**
+     * 设置桌面歌词：原文 / 译文 / 是否有译文 / 下一句。
+     * 用 Map 传参避免 null 拆箱崩溃；缺省字段按空串处理。
+     */
     @ReactMethod
     fun setDesktopLyric(lyric: ReadableMap?, promise: Promise) {
         try {
             val safe = lyric ?: Arguments.createMap()
             val original = if (safe.hasKey("original") && !safe.isNull("original")) safe.getString("original") ?: "" else ""
             val translation = if (safe.hasKey("translation") && !safe.isNull("translation")) safe.getString("translation") ?: "" else ""
+            val next = if (safe.hasKey("next") && !safe.isNull("next")) safe.getString("next") ?: "" else ""
             val hasTrans = safe.hasKey("hasTranslation") && !safe.isNull("hasTranslation") && safe.getBoolean("hasTranslation")
             UiThreadUtil.runOnUiThread {
-                lyricView?.setLyricText(original, translation, hasTrans)
+                lyricView?.setLyricText(original, translation, hasTrans, next)
             }
             promise.resolve(true)
         } catch (e: Exception) {

@@ -4,6 +4,7 @@ import Color from "color";
 
 import ListItem from "@/components/base/listItem";
 import ThemeText from "@/components/base/themeText";
+import ThemeSwitch from "@/components/base/switch";
 import PanelBase from "@/components/panels/base/panelBase";
 import PanelHeader from "@/components/panels/base/panelHeader";
 import { hidePanel, showPanel } from "@/components/panels/usePanel";
@@ -37,6 +38,12 @@ export default function DesktopLyricStyle() {
     );
     const [opacity, setOpacity] = useState(
         Config.getConfig("lyric.desktopOpacity") ?? 0.84,
+    );
+    const [width, setWidth] = useState(
+        Config.getConfig("lyric.desktopWidth") ?? 0.9,
+    );
+    const [dualLine, setDualLine] = useState(
+        !!Config.getConfig("lyric.desktopDualLine"),
     );
 
     const pushStyle = (next: {
@@ -165,6 +172,52 @@ export default function DesktopLyricStyle() {
                                 }}
                             />
                         </View>
+
+                        {/* 歌词宽度：长句折行位置由它决定 */}
+                        <View style={styles.sliderBlock}>
+                            <ThemeText style={styles.label}>
+                                {t("panel.desktopLyricStyle.width")}（
+                                {Math.round(width * 100)}%）
+                            </ThemeText>
+                            <Slider
+                                style={styles.slider}
+                                minimumTrackTintColor={colors.primary}
+                                maximumTrackTintColor={colors.placeholder}
+                                thumbTintColor={colors.primary}
+                                minimumValue={0.45}
+                                maximumValue={1}
+                                step={0.01}
+                                value={width}
+                                onValueChange={val => {
+                                    setWidth(val);
+                                    Config.setConfig("lyric.desktopWidth", val);
+                                    LyricUtil.setStatusBarLyricWidth(val);
+                                }}
+                            />
+                        </View>
+
+                        {/* 单排 / 双排 */}
+                        <ListItem
+                            withHorizontalPadding
+                            onPress={() => {
+                                const next = !dualLine;
+                                setDualLine(next);
+                                Config.setConfig("lyric.desktopDualLine", next);
+                                LyricUtil.setShowTranslation(next);
+                            }}>
+                            <ListItem.Content
+                                title={t("panel.desktopLyricStyle.dual")}
+                                description={t("panel.desktopLyricStyle.dualHint")}
+                            />
+                            <ThemeSwitch
+                                value={dualLine}
+                                onValueChange={val => {
+                                    setDualLine(val);
+                                    Config.setConfig("lyric.desktopDualLine", val);
+                                    LyricUtil.setShowTranslation(val);
+                                }}
+                            />
+                        </ListItem>
 
                         <ThemeText
                             style={[
