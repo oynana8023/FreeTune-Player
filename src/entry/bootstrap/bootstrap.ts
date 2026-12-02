@@ -75,6 +75,18 @@ async function bootstrapImpl() {
             await request(PERMISSIONS.ANDROID.WRITE_EXTERNAL_STORAGE);
         }
     }
+    // 通知权限（Android 13+/API 33+）：POST_NOTIFICATIONS 是运行时权限，
+    // 不申请则媒体播放通知、桌面歌词前台服务通知都无法显示。
+    // 只在首次启动时申请一次，用户拒绝后不反复弹窗（尊重用户选择）。
+    if (Platform.OS === "android" && Platform.Version >= 33) {
+        try {
+            const notifStatus = await check(PERMISSIONS.ANDROID.POST_NOTIFICATIONS);
+            // 首次为 "ask" 会弹窗；已被拒（denied/never_ask_again）request 不再打扰，尊重选择
+            if (notifStatus !== "granted") {
+                await request(PERMISSIONS.ANDROID.POST_NOTIFICATIONS);
+            }
+        } catch { /* 权限弹窗异常不应阻断启动 */ }
+    }
     logger.mark("权限检查完成");
 
     // 2. 数据初始化

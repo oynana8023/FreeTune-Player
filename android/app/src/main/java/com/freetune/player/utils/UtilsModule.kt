@@ -86,6 +86,65 @@ class UtilsModule(context: ReactApplicationContext) : ReactContextBaseJavaModule
         ActivityCompat.requestPermissions(activity, arrayOf(permission), STORAGE_REQUEST_CODE)
     }
 
+    /**
+     * 探测当前窗口支持的所有物理刷新率（Hz）。
+     * Android 11 (API 30)+ 用 Display.getSupportedModes()；低版本返回 [60f]。
+     * JS 层据此决定是否为歌词滚动请求高刷（Android 15 起默认锁 60Hz）。
+     */
+    @ReactMethod
+    fun getSupportedRefreshRates(promise: Promise) {
+        val rates = mutableListOf<Float>()
+        try {
+            val activity = reactContext.currentActivity
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity?.display
+            } else {
+                @Suppress("DEPRECATION")
+                (reactContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
+            }
+            if (display != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                display.supportedModes?.forEach { mode ->
+                    val hz = mode.refreshRate
+                    if (hz > 0f) rates.add(hz)
+                }
+            }
+        } catch (_: Exception) {
+            // 某些定制 ROM 会抛异常，回退到 60Hz
+        }
+        if (rates.isEmpty()) rates.add(60f)
+        // 去重 + 升序
+        val distinct = rates.distinct().sorted()
+        val array = Arguments.createArray()
+        distinct.forEach { array.pushDouble(it.toDouble()) }
+        promise.resolve(array)
+    }
+
+    /**
+     * 为当前窗口请求最高刷新率，让歌词滚动 / 封面旋转跑满高刷。
+     * 关键背景：Android 15 (API 35) 起系统默认把帧率锁在 60Hz 省电，
+     * 必须显式调用 Window.setFrameRate() 才会解锁 90/120Hz。
+     * 系统仍可能因省电/温控降帧，这里只是"请求"而非强制。
+     */
+    @ReactMethod
+    fun requestHighFrameRate() {
+        // setFrameRate 是 API 31 (Android 12) 引入；低版本系统本身默认跟随高刷，无需请求。
+        // 用反射调用以兼容各 flavor 的编译 classpath，避免符号解析差异。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            val activity = reactContext.currentActivity ?: return
+            val window = activity.window ?: return
+            val display = activity.display ?: return
+            val maxRate = display.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
+            // Window.setFrameRate(float, int)；FRAME_RATE_COMPATIBILITY_DEFAULT 常量值 = 0
+            val method = android.view.Window::class.java.getMethod(
+                "setFrameRate", Float::class.javaPrimitiveType, Int::class.javaPrimitiveType
+            )
+            method.invoke(window, maxRate, 0)
+        } catch (_: Exception) {
+            // 低端机 / ROM 不支持时静默降级，绝不影响播放
+        }
+    }
+
     @ReactMethod(isBlockingSynchronousMethod = true)
     fun getWindowDimensions(): WritableMap {
         val windowManager = reactApplicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager

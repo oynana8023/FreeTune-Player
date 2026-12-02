@@ -3,7 +3,7 @@
     <string name="expo_splash_screen_status_bar_translucent">true</string>
     <!-- rtnp channel id -->
     <string name="rntp_temporary_channel_id">freetune_temporary_channel</string>
-    <!-- rtnp channel name -->
-    <string name="rntp_temporary_channel_name">freetune_temporary_channel</string>
-    <string name="playback_channel_name">FreeTune</string>
+    <!-- rtnp channel name：中文可读，避免在通知设置里显示英文标识 -->
+    <string name="rntp_temporary_channel_name">播放服务</string>
+    <string name="playback_channel_name">FreeTune 播放控制</string>
 </resources>

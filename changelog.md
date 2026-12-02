@@ -1,4 +1,19 @@
 `2026.12.2 v1.0.2 覆盖更新（App 内隐藏歌词 · 解锁条零占位）`
+## v1.0.3（1000003）
+
+### 系统与适配
+
+- 补齐 POST_NOTIFICATIONS 运行时申请（Android 13+ 媒体通知前提）；通知渠道名中文化。
+- 新增高刷支持：探测刷新率并在歌词页请求最高帧率（Android 15 默认锁 60Hz）。
+- 新增 docs/ANDROID_SYSTEM_ADAPTATION.md 与 docs/VENDOR_FEATURE_REVERSE_ENGINEERING.md（背屏/灵动岛/虚拟屏无官方 API 时的第三方实现逆向）。
+
+### 代码质量（防屎山）
+
+- 桌面歌词样式默认值收口到 DESKTOP_LYRIC_DEFAULTS 单一真源，桥接层与样式面板共用，消除 5 处重复字面量。
+- 清理 lyricUtil TS 契约层 7 个零调用的遗留死方法（含 NativeTextAlignment 枚举与 noop）。
+- lyricManager 三处重复的空闲歌词帧构造抽为 buildIdleLyricFrame()。
+
+
 ### 全形态设备适配（Android 15 + iPhone Duo / iOS 27）
 
 - Android：显式声明 resizeableActivity（多窗口/折叠），开启 edge-to-edge 与 16KB 分页对齐（gradle.properties）。

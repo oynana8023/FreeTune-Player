@@ -3,15 +3,6 @@ import Toast from "@/utils/toast";
 import { DeviceEventEmitter, NativeModule, NativeModules } from "react-native";
 import { errorLog } from "@/utils/log.ts";
 
-export enum NativeTextAlignment {
-    // 左对齐
-    LEFT = 3,
-    // 右对齐
-    RIGHT = 5,
-    // 居中
-    CENTER = 17,
-}
-
 /**
  * 桌面歌词控制动作（原生卡片 → JS）
  *
@@ -60,6 +51,19 @@ export interface IDesktopLyricStyle {
     opacity?: number;
 }
 
+/**
+ * 桌面歌词样式默认值（单一真源）。
+ * 桥接层（desktopLyricBridge）与样式面板（desktopLyricStyle）共用，
+ * 避免同一套默认值散落多处、改一处漏一处。颜色与原生 PRESETS[0] 暖阳一致。
+ */
+export const DESKTOP_LYRIC_DEFAULTS = {
+    color: "#F0A26E",
+    translationColor: "#FFF3E6",
+    fontSize: 16,
+    opacity: 0.84,
+    widthPercent: 0.9,
+} as const;
+
 // 桌面歌词（状态栏歌词）工具
 interface ILyricUtil extends NativeModule {
     /** 显示桌面歌词卡片 */
@@ -69,8 +73,6 @@ interface ILyricUtil extends NativeModule {
     ) => Promise<void>;
     /** 隐藏桌面歌词 */
     hideStatusBarLyric: () => Promise<void>;
-    /** 设置歌词文本 */
-    setStatusBarLyricText: (lyric: string) => Promise<void>;
     /** 设置桌面歌词（原文 / 译文 / 是否有译文 / 下一句） */
     setDesktopLyric: (payload: {
         original: string;
@@ -81,21 +83,8 @@ interface ILyricUtil extends NativeModule {
     }) => Promise<void>;
     /** 设置单排/双排（true=同时显示两行歌词） */
     setShowTranslation: (enabled: boolean) => Promise<void>;
-    /** 设置距离顶部的距离 */
-    setStatusBarLyricTop: (percent: number) => Promise<void>;
-    /** 设置距离左部的距离 */
-    setStatusBarLyricLeft: (percent: number) => Promise<void>;
-    /** 设置宽度 */
+    /** 设置宽度占屏比例（0.45~1） */
     setStatusBarLyricWidth: (percent: number) => Promise<void>;
-    /** 设置字体 */
-    setStatusBarLyricFontSize: (fontSize: number) => Promise<void>;
-    /** 设置对齐 */
-    setStatusBarLyricAlign: (alignment: NativeTextAlignment) => Promise<void>;
-    /** 设置颜色 */
-    setStatusBarColors: (
-        textColor: string | null,
-        backgroundColor: string | null,
-    ) => Promise<void>;
     /** 设置桌面歌词样式（颜色/字号/透明度），用对象传参避免 null 拆箱崩溃 */
     setDesktopStyle: (style: IDesktopLyricStyle) => Promise<void>;
     /** 同步播放态（更新播放/暂停图标） */
@@ -104,8 +93,6 @@ interface ILyricUtil extends NativeModule {
     setDesktopFavorite: (favorite: boolean) => Promise<void>;
     /** 设置锁定态 */
     setDesktopLocked: (locked: boolean) => Promise<void>;
-    /** 主动展开卡片 */
-    expandDesktopLyric: () => Promise<void>;
     /** 检查权限 */
     checkSystemAlertPermission: () => Promise<boolean>;
     /** 请求悬浮窗 */
@@ -125,20 +112,13 @@ const noopAsyncBoolean = async () => false;
 const fallbackLyricUtil: ILyricUtil = {
     showStatusBarLyric: noopAsync,
     hideStatusBarLyric: noopAsync,
-    setStatusBarLyricText: noopAsync,
     setDesktopLyric: noopAsync,
     setShowTranslation: noopAsync,
-    setStatusBarLyricTop: noopAsync,
-    setStatusBarLyricLeft: noopAsync,
     setStatusBarLyricWidth: noopAsync,
-    setStatusBarLyricFontSize: noopAsync,
-    setStatusBarLyricAlign: noopAsync,
-    setStatusBarColors: noopAsync,
     setDesktopStyle: noopAsync,
     setDesktopPlaying: noopAsync,
     setDesktopFavorite: noopAsync,
     setDesktopLocked: noopAsync,
-    expandDesktopLyric: noopAsync,
     checkSystemAlertPermission: noopAsyncBoolean,
     requestSystemAlertPermission: noopAsyncBoolean,
     addListener: noopAsync,

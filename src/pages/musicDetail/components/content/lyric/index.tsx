@@ -23,6 +23,8 @@ import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import Text from "@/components/base/appText";
+import NativeUtils from "@/native/utils";
+import { Platform } from "react-native";
 
 interface IItemHeights {
     blankHeight?: number;
@@ -162,6 +164,14 @@ export default function Lyric(props: IProps) {
         }
         // 音乐暂停状态不应该影响到滑动，所以不放在依赖里，但是这样写不好。。
     }, [currentLrcItem, lyrics, draggingIndex]);
+
+    // 歌词滚动页需要高刷：Android 15+ 默认锁 60Hz，进入歌词页时显式请求最高刷新率。
+    // 只请求一次，系统仍可能因省电/温控降帧；失败静默降级不影响播放。
+    useEffect(() => {
+        if (Platform.OS === "android") {
+            NativeUtils.requestHighFrameRate?.();
+        }
+    }, []);
 
     useEffect(() => {
         scrollToCurrentLrcItem();

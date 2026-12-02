@@ -67,12 +67,7 @@ class LyricManager implements IInjectable {
             this.refreshLyric(true, true);
 
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-                desktopLyricBridge.setLyric({
-                    original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
-                    translation: "",
-                    hasTranslation: false,
-                    next: "",
-                });
+                desktopLyricBridge.setLyric(this.buildIdleLyricFrame(musicItem));
             }
         });
 
@@ -218,6 +213,21 @@ class LyricManager implements IInjectable {
         }
     }
 
+    /**
+     * 无歌词 / 前奏 / 纯音乐时下发给桌面卡片的"空闲帧"。
+     * 有歌曲显示「标题 - 歌手」，无歌曲显示占位文案。三处调用共用，避免重复构造。
+     */
+    private buildIdleLyricFrame(musicItem = this.trackPlayer.currentMusic) {
+        return {
+            original: musicItem
+                ? `${musicItem.title} - ${musicItem.artist}`
+                : NO_LYRIC_PLACEHOLDER,
+            translation: "",
+            hasTranslation: false,
+            next: "",
+        };
+    }
+
     private setLyricAsLoadingState() {
         getDefaultStore().set(lyricStateAtom, {
             loading: true,
@@ -235,13 +245,7 @@ class LyricManager implements IInjectable {
         });
         getDefaultStore().set(currentLyricItemAtom, null);
         if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-            const musicItem = this.trackPlayer.currentMusic;
-            desktopLyricBridge.setLyric({
-                original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
-                translation: "",
-                hasTranslation: false,
-                next: "",
-            });
+            desktopLyricBridge.setLyric(this.buildIdleLyricFrame());
         }
     }
 
@@ -320,13 +324,7 @@ class LyricManager implements IInjectable {
                         next: items[currentLyric.index + 1]?.lrc ?? "",
                     });
                 } else {
-                    const musicItem = this.trackPlayer.currentMusic;
-                    desktopLyricBridge.setLyric({
-                        original: musicItem ? `${musicItem.title} - ${musicItem.artist}` : NO_LYRIC_PLACEHOLDER,
-                        translation: "",
-                        hasTranslation: false,
-                        next: "",
-                    });
+                    desktopLyricBridge.setLyric(this.buildIdleLyricFrame());
                 }
             }
         } catch (err) {

@@ -6,6 +6,7 @@ import { showPanel } from "@/components/panels/usePanel";
 import { TrackPlayerEvents } from "@/core.defination/trackPlayer";
 import MusicSheet from "@/core/musicSheet";
 import {
+    DESKTOP_LYRIC_DEFAULTS,
     IDesktopLyricPayload,
     default as LyricUtil,
     subscribeDesktopLyric,
@@ -16,12 +17,6 @@ import { errorLog } from "@/utils/log";
 import i18n from "@/core/i18n";
 import RNTrackPlayer, { Event, State } from "react-native-track-player";
 import { AppState } from "react-native";
-
-/** 暖阳预设配色的默认原文/译文色（与原生 PRESETS[0] 一致） */
-const DEFAULT_LYRIC_COLOR = "#F0A26E";
-const DEFAULT_TRANSLATION_COLOR = "#FFF3E6";
-/** 歌词窗口默认占屏宽比例：原来的固定 280dp 太窄，长句会被挤成多排 */
-const DEFAULT_WIDTH_PERCENT = 0.9;
 
 /** 桌面歌词最新一帧内容缓存：App 前台隐藏、回后台重建卡片时用于恢复歌词 */
 interface ILastLyric {
@@ -188,11 +183,11 @@ class DesktopLyricBridge implements IInjectable {
             align: this.appConfig.getConfig("lyric.align"),
             color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
             backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-            widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? DEFAULT_WIDTH_PERCENT,
-            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
-            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
-            lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR,
-            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR,
+            widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? DESKTOP_LYRIC_DEFAULTS.widthPercent,
+            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? DESKTOP_LYRIC_DEFAULTS.fontSize,
+            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? DESKTOP_LYRIC_DEFAULTS.opacity,
+            lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? DESKTOP_LYRIC_DEFAULTS.color,
+            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DESKTOP_LYRIC_DEFAULTS.translationColor,
             presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,
             dualLine: !!this.appConfig.getConfig("lyric.desktopDualLine"),
             // 卡片内设置区文案（i18n）
@@ -247,13 +242,13 @@ class DesktopLyricBridge implements IInjectable {
         // 启动时本方法无条件执行；用对象传参 + 默认值兜底，
         // 避免未配置的新 key (undefined) 变成 null 传给 native 数值参数导致崩溃。
         LyricUtil.setDesktopStyle({
-            color: this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR,
-            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR,
-            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? 16,
-            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
+            color: this.appConfig.getConfig("lyric.desktopColor") ?? DESKTOP_LYRIC_DEFAULTS.color,
+            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DESKTOP_LYRIC_DEFAULTS.translationColor,
+            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? DESKTOP_LYRIC_DEFAULTS.fontSize,
+            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? DESKTOP_LYRIC_DEFAULTS.opacity,
         });
         LyricUtil.setStatusBarLyricWidth(
-            this.appConfig.getConfig("lyric.desktopWidth") ?? DEFAULT_WIDTH_PERCENT,
+            this.appConfig.getConfig("lyric.desktopWidth") ?? DESKTOP_LYRIC_DEFAULTS.widthPercent,
         );
     }
 
@@ -345,8 +340,8 @@ class DesktopLyricBridge implements IInjectable {
             case "customColor": {
                 const target = value === "translation" ? "translation" : "original";
                 const current = target === "translation"
-                    ? (this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR)
-                    : (this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR);
+                    ? (this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DESKTOP_LYRIC_DEFAULTS.translationColor)
+                    : (this.appConfig.getConfig("lyric.desktopColor") ?? DESKTOP_LYRIC_DEFAULTS.color);
                 showPanel("ColorPicker", {
                     defaultColor: current,
                     closePanelWhenSelected: false,

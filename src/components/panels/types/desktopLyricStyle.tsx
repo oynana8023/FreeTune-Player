@@ -11,7 +11,7 @@ import { hidePanel, showPanel } from "@/components/panels/usePanel";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import Config from "@/core/appConfig";
 import { useI18N } from "@/core/i18n";
-import LyricUtil from "@/native/lyricUtil";
+import LyricUtil, { DESKTOP_LYRIC_DEFAULTS } from "@/native/lyricUtil";
 import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
 import Slider from "@react-native-community/slider";
@@ -28,19 +28,19 @@ export default function DesktopLyricStyle() {
     const colors = useColors();
 
     const [color, setColor] = useState(
-        Config.getConfig("lyric.desktopColor") ?? "#F0A26E",
+        Config.getConfig("lyric.desktopColor") ?? DESKTOP_LYRIC_DEFAULTS.color,
     );
     const [translationColor, setTranslationColor] = useState(
-        Config.getConfig("lyric.desktopTranslationColor") ?? "#FFF3E6",
+        Config.getConfig("lyric.desktopTranslationColor") ?? DESKTOP_LYRIC_DEFAULTS.translationColor,
     );
     const [fontSize, setFontSize] = useState(
-        Config.getConfig("lyric.desktopFontSize") ?? 16,
+        Config.getConfig("lyric.desktopFontSize") ?? DESKTOP_LYRIC_DEFAULTS.fontSize,
     );
     const [opacity, setOpacity] = useState(
-        Config.getConfig("lyric.desktopOpacity") ?? 0.84,
+        Config.getConfig("lyric.desktopOpacity") ?? DESKTOP_LYRIC_DEFAULTS.opacity,
     );
     const [width, setWidth] = useState(
-        Config.getConfig("lyric.desktopWidth") ?? 0.9,
+        Config.getConfig("lyric.desktopWidth") ?? DESKTOP_LYRIC_DEFAULTS.widthPercent,
     );
     const [dualLine, setDualLine] = useState(
         !!Config.getConfig("lyric.desktopDualLine"),
