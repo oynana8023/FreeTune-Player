@@ -352,14 +352,22 @@ export default function Lyric(props: IProps) {
                                             TrackPlayer.currentMusic,
                                     });
                                 }}>
-                                <Text
-                                    style={[
-                                        styles.searchLyric,
-                                        fontSizeStyle,
-                                        { color: fg.accent },
-                                    ]}>
-                                    {t("lyric.searchLyric")}
-                                </Text>
+                                {/*
+                                 * TapGestureHandler 旧 API 要求直接子节点是原生视图：
+                                 * AppText 是函数组件且不转发 ref，会导致
+                                 * "Failed to obtain view for TapGestureHandler" 崩溃，
+                                 * 因此这里包一层 View 作为宿主节点。
+                                 */}
+                                <View collapsable={false}>
+                                    <Text
+                                        style={[
+                                            styles.searchLyric,
+                                            fontSizeStyle,
+                                            { color: fg.accent },
+                                        ]}>
+                                        {t("lyric.searchLyric")}
+                                    </Text>
+                                </View>
                             </TapGestureHandler>
                         </View>
                     )}
