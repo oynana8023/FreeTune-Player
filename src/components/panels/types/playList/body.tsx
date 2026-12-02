@@ -13,7 +13,7 @@ import TrackPlayer, { useCurrentMusic, usePlayList } from "@/core/trackPlayer";
 import { FlashList } from "@shopify/flash-list";
 import Icon from "@/components/base/icon.tsx";
 
-const ITEM_HEIGHT = rpx(108);
+const ITEM_HEIGHT = rpx(92);
 const ITEM_WIDTH = rpx(750);
 
 interface IPlayListProps {
@@ -161,6 +161,7 @@ const style = StyleSheet.create({
     songInfo: {
         flex: 1,
         marginRight: rpx(12),
+        justifyContent: "center",
     },
     musicItem: {
         width: ITEM_WIDTH,
@@ -169,10 +170,13 @@ const style = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
     },
+    // 关键：songInfo 是 column 布局，标题不能设 flex:1（会撑满整行高度、把歌手挤远）。
+    // 用固定 lineHeight 让"歌名 + 歌手"两行紧凑排列，行间关系稳定可控。
     musicItemTitle: {
-        flex: 1,
+        lineHeight: rpx(38),
     },
     artist: {
-        marginTop: rpx(4),
+        marginTop: rpx(2),
+        lineHeight: rpx(30),
     },
 });
