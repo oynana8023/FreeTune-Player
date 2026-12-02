@@ -73,3 +73,12 @@
 ## 六、变更文件清单
 
 代码与配置：`src/utils/surpriseSongs.ts`、`src/pages/home/components/homeBody/banner.tsx`、`src/pages/surpriseSongs/index.tsx`、`src/components/panels/types/lyricSettings.tsx`、`src/components/panels/types/simpleInput.tsx`、`src/components/panels/types/playList/body.tsx`、`src/pages/home/components/drawer/index.tsx`、`src/pages/setting/settingTypes/basicSetting.tsx`、`src/pages/setting/index.tsx`、`src/native/lyricUtil/index.ts`、`ios/MusicFree.xcodeproj/project.pbxproj`、`ios/MusicFree/Info.plist`、`ios/MusicFree/Fonts/*`，以及 ESLint 自动格式化的 20+ 文件。
+
+## 七、用户反馈补充修订（2026-12-02 第二轮）
+
+首轮体检后由真机截图反馈发现一处漏检，已修复并做系统性排查：
+
+1. **i18n 占位符漏传参（漏检）**：歌曲操作面板显示 `设置{type}音质`。根因是 `musicItemOptions.tsx` 调用 `t("panel.musicQuality.title")` 时未传 `type` 参数，模板 `设置{type}音质` 原样显示；另一处 `musicQuality.tsx` 调用是正确的。已补参 `type: t("common.play")`。
+   - **系统性排查方法**：解析 `zh-cn.json` 找出所有值含 `{xxx}` 占位符的 key（共 48 个），再全文正则匹配 `t("key")` 的无参调用。结果确认 **48 个占位符 key 中仅此一处无参调用**，其余调用点均正确传参。此方法已固化，后续版本可复用。
+   - **教训**：静态 lint / 类型检查无法发现 i18n 运行时占位符未替换问题，需专门做"模板 key × 调用点传参"的交叉扫描。
+2. **Banner 视觉修订**：右侧推荐卡原为白字 + 白色玻璃（`rgba(255,255,255,0.2)`），浅色暖阳主题下白字融入背景看不清；卡片偏小且 `justifyContent: center` 致顶部留白。已改为深棕玻璃 `rgba(59,46,37,0.46)` + 白字（对比度显著提升），卡片加宽 `248→288`、字号 `22→25`、Banner 高度 `320→360`，新增「热门推荐」标题 + 序号徽章 + 歌名/歌手双行 + 分隔线，消除留白。左侧副标题/标签同步加深文字阴影。

@@ -201,7 +201,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
         },
         {
             icon: "strategy",
-            title: t("panel.musicQuality.title"),
+            title: t("panel.musicQuality.title", { type: t("common.play") }),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
             onPress: () => {
                 showPanel("MusicQuality", {

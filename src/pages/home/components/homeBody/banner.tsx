@@ -291,25 +291,47 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                         </View>
                     </View>
 
-                    {/* 右侧歌曲推荐小卡：玻璃质感，展示随机榜单前 3 首 */}
+                    {/* 右侧歌曲推荐小卡：深棕玻璃质感，白字清晰，展示随机榜单前 3 首 */}
                     <View style={styles.songPanel}>
+                        <View style={styles.panelHeader}>
+                            <View style={styles.panelHeaderDot} />
+                            <Text style={styles.panelHeaderText}>热门推荐</Text>
+                        </View>
                         {songs === null ? (
                             <Text style={styles.panelLoading}>正在挑选歌曲…</Text>
+                        ) : songs.length === 0 ? (
+                            <Text style={styles.panelLoading}>暂无推荐</Text>
                         ) : (
                             songs.map((song, index) => (
                                 <View
                                     key={`${song.platform}-${song.id}`}
-                                    style={styles.songRow}>
-                                    <Text style={styles.songIndex}>
-                                        {`${index + 1}.`}
-                                    </Text>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={styles.songText}>
-                                        {`${song.title}${
-                                            song.artist ? `-${song.artist}` : ""
-                                        }`}
-                                    </Text>
+                                    style={[
+                                        styles.songRow,
+                                        index < songs.length - 1 &&
+                                            styles.songRowDivider,
+                                    ]}>
+                                    <View style={styles.songIndexBadge}>
+                                        <Text style={styles.songIndex}>
+                                            {index + 1}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.songInfo}>
+                                        <Text
+                                            numberOfLines={1}
+                                            style={styles.songText}>
+                                            {song.title}
+                                        </Text>
+                                        <Text
+                                            numberOfLines={1}
+                                            style={styles.songArtist}>
+                                            {song.artist || "未知歌手"}
+                                        </Text>
+                                    </View>
+                                    <Icon
+                                        name="play"
+                                        size={rpx(20)}
+                                        color="rgba(255,255,255,0.7)"
+                                    />
                                 </View>
                             ))
                         )}
@@ -326,7 +348,7 @@ const styles = StyleSheet.create({
         marginTop: rpx(8),
     },
     banner: {
-        height: rpx(320),
+        height: rpx(360),
         borderRadius: rpx(32),
         overflow: "hidden",
     },
@@ -379,26 +401,30 @@ const styles = StyleSheet.create({
     },
     kickerText: {
         color: "#FFFFFF",
-        fontSize: rpx(20),
+        fontSize: rpx(21),
         fontWeight: "600",
         marginLeft: rpx(6),
+        textShadowColor: "rgba(0,0,0,0.3)",
+        textShadowOffset: { width: 0, height: rpx(1) },
+        textShadowRadius: rpx(3),
     },
     title: {
         color: "#FFFFFF",
-        fontSize: rpx(44),
+        fontSize: rpx(46),
         fontWeight: "800",
         marginTop: rpx(16),
-        textShadowColor: "rgba(0,0,0,0.2)",
+        textShadowColor: "rgba(72,44,28,0.45)",
         textShadowOffset: { width: 0, height: rpx(2) },
-        textShadowRadius: rpx(6),
+        textShadowRadius: rpx(8),
     },
     sub: {
-        color: "rgba(255,255,255,0.92)",
-        fontSize: rpx(22),
+        color: "#FFFFFF",
+        fontSize: rpx(23),
+        fontWeight: "500",
         marginTop: rpx(8),
-        textShadowColor: "rgba(0,0,0,0.16)",
+        textShadowColor: "rgba(72,44,28,0.55)",
         textShadowOffset: { width: 0, height: rpx(1) },
-        textShadowRadius: rpx(3),
+        textShadowRadius: rpx(4),
     },
     cta: {
         flexDirection: "row",
@@ -417,37 +443,75 @@ const styles = StyleSheet.create({
         marginRight: rpx(8),
     },
     songPanel: {
-        width: rpx(248),
-        paddingVertical: rpx(18),
-        paddingHorizontal: rpx(18),
-        borderRadius: rpx(24),
-        backgroundColor: "rgba(255,255,255,0.2)",
+        width: rpx(288),
+        paddingVertical: rpx(20),
+        paddingHorizontal: rpx(20),
+        borderRadius: rpx(26),
+        // 深棕玻璃：与暖阳主题同色系，深色底让白字清晰可读（浅色玻璃上白字会糊）
+        backgroundColor: "rgba(59,46,37,0.46)",
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.35)",
-        justifyContent: "center",
+        borderColor: "rgba(255,255,255,0.22)",
+        justifyContent: "flex-start",
+    },
+    panelHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: rpx(10),
+    },
+    panelHeaderDot: {
+        width: rpx(10),
+        height: rpx(10),
+        borderRadius: rpx(5),
+        backgroundColor: "#F5A868",
+        marginRight: rpx(10),
+    },
+    panelHeaderText: {
+        color: "rgba(255,255,255,0.9)",
+        fontSize: rpx(20),
+        fontWeight: "600",
+        letterSpacing: rpx(1),
     },
     panelLoading: {
-        color: "rgba(255,255,255,0.85)",
+        color: "rgba(255,255,255,0.88)",
         fontSize: rpx(22),
+        paddingVertical: rpx(28),
+        textAlign: "center",
     },
     songRow: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: rpx(10),
+        paddingVertical: rpx(14),
+    },
+    songRowDivider: {
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: "rgba(255,255,255,0.16)",
+    },
+    songIndexBadge: {
+        width: rpx(40),
+        height: rpx(40),
+        borderRadius: rpx(12),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(245,168,104,0.24)",
+        marginRight: rpx(14),
     },
     songIndex: {
-        color: "rgba(255,255,255,0.85)",
+        color: "#F5A868",
         fontSize: rpx(22),
-        fontWeight: "700",
-        width: rpx(34),
+        fontWeight: "800",
+    },
+    songInfo: {
+        flex: 1,
+        marginRight: rpx(8),
     },
     songText: {
-        flex: 1,
         color: "#FFFFFF",
-        fontSize: rpx(22),
-        fontWeight: "600",
-        textShadowColor: "rgba(0,0,0,0.18)",
-        textShadowOffset: { width: 0, height: rpx(1) },
-        textShadowRadius: rpx(4),
+        fontSize: rpx(25),
+        fontWeight: "700",
+    },
+    songArtist: {
+        color: "rgba(255,255,255,0.68)",
+        fontSize: rpx(19),
+        marginTop: rpx(3),
     },
 });
