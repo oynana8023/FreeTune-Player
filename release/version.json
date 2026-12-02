@@ -1,17 +1,17 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "changeLog": [
-    "UI 升级：次级榜单标题放大加「每日更新」标签，歌曲列表去掉白底框、融入暖阳底色，右侧新增喜欢♡与更多操作按钮",
-    "「我的」页面优化：时光机卡/快捷入口/歌单去掉白框色差，改为透出底色的融合玻璃质感",
-    "项目定位升级为基于原作者源码的二次创作衍生作品：重写关于页（新增项目亮点）与仓库 README",
-    "清理原作者推广元素：错误反馈页改为本项目 Issues，移除上游公众号二维码"
+    "系统与适配：补齐 Android 13+ 通知权限申请、通知渠道名中文化；新增高刷歌词支持（探测刷新率并在歌词页请求最高帧率）",
+    "全形态适配：多窗口/折叠屏显式声明、edge-to-edge、16KB 分页对齐；尺寸统一为响应式，新增 Size Class/小屏外屏/阔直板断点",
+    "代码质量：桌面歌词样式默认值收口为单一真源、清理 7 个零调用死方法、抽取重复逻辑，防止代码冗余",
+    "桌面歌词：App 内开启不再闪现悬浮卡、设置区布局居中、字号上限放宽到 32、控制按钮行居中，并修复歌词页搜索歌词崩溃"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.2",
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3",
     "https://github.com/oynana8023/FreeTune-Player/releases"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.2/FreeTune-1.0.2-arm64-v8a-release.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.2/FreeTune-1.0.2-universal-release.apk"
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3/FreeTune-1.0.3-arm64-v8a-release.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3/FreeTune-1.0.3-universal-release.apk"
   }
 }
