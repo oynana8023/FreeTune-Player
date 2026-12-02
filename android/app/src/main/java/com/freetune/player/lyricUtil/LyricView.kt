@@ -62,12 +62,13 @@ class LyricView(private val reactContext: ReactApplicationContext) {
          * 关键：以前窗口高度是 WRAP_CONTENT，用户调字号时文字行高变化 →
          * 卡片跟着变高变矮，观感像「容器在抖」。改成固定高度的容器后，
          * 改字号只影响字形本身，卡片尺寸完全不动（用户明确要求）。
+         * 高度按最大字号（32sp 折成两行）预留，任何字号下都不会被裁切。
          */
-        private const val LYRIC_BOX_SINGLE_DP = 70f
-        private const val LYRIC_BOX_DUAL_DP = 106f
+        private const val LYRIC_BOX_SINGLE_DP = 88f
+        private const val LYRIC_BOX_DUAL_DP = 132f
 
         private const val MIN_FONT_SIZE = 11f
-        private const val MAX_FONT_SIZE = 24f
+        private const val MAX_FONT_SIZE = 32f
 
         // 暖阳预设配色：每套 = [原文色, 译文色]
         // 默认暖阳杏橙 + 奶油白，其余为暖阳系衍生色，均带浅色译文保证任意壁纸清晰。
@@ -381,11 +382,14 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         lyricBox?.addView(lyricTranslation)
 
         // ---- 控制栏：全部矢量线稿图标，尺寸放大到 42dp（播放 50dp）便于点击 ----
+        // 关键：宽度必须是 MATCH_PARENT —— contentCol 是垂直 LinearLayout 且默认
+        // 左对齐，WRAP_CONTENT 宽度会让整行按钮靠左，gravity CENTER 只在行内
+        // 居中、救不了整行的位置（用户反馈「没有居中」的根因）。
         controlRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(6f) }
         }
@@ -406,9 +410,13 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         controlWrap?.addView(controlRow)
 
         // ---- 设置区（卡片内嵌） ----
+        // 统一水平内边距：滑杆行（透明度/宽度）的 label 原来直接顶到卡片左边缘，
+        // 而 Tab 行、配色圆点行是居中的，视觉上「乱」；统一 padding 后
+        // 所有行与卡片左右边缘保持一致的安全距离。
         settingsPanel = LinearLayout(reactContext).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
+            setPadding(dp(16f), 0, dp(16f), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
