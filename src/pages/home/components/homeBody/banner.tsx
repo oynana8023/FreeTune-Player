@@ -291,47 +291,53 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                         </View>
                     </View>
 
-                    {/* 右侧歌曲推荐小卡：深棕玻璃质感，白字清晰，展示随机榜单前 3 首 */}
+                    {/* 右侧「今日惊喜」：随机抽取的歌，悬浮胶囊直接飘在天空上，
+                        不套卡片、不加边框、不用序号（它不是排行榜） */}
                     <View style={styles.songPanel}>
-                        <View style={styles.panelHeader}>
-                            <View style={styles.panelHeaderDot} />
-                            <Text style={styles.panelHeaderText}>热门推荐</Text>
+                        <View style={styles.panelTag}>
+                            <Icon
+                                name="fire"
+                                size={rpx(19)}
+                                color="#C75F38"
+                            />
+                            <Text style={styles.panelTagText}>今日惊喜</Text>
                         </View>
                         {songs === null ? (
-                            <Text style={styles.panelLoading}>正在挑选歌曲…</Text>
+                            <View style={styles.pill}>
+                                <Text style={styles.pillLoading}>
+                                    正在挑选好歌…
+                                </Text>
+                            </View>
                         ) : songs.length === 0 ? (
-                            <Text style={styles.panelLoading}>暂无推荐</Text>
+                            <View style={styles.pill}>
+                                <Text style={styles.pillLoading}>
+                                    暂时没有歌曲
+                                </Text>
+                            </View>
                         ) : (
-                            songs.map((song, index) => (
+                            songs.map(song => (
                                 <View
                                     key={`${song.platform}-${song.id}`}
-                                    style={[
-                                        styles.songRow,
-                                        index < songs.length - 1 &&
-                                            styles.songRowDivider,
-                                    ]}>
-                                    <View style={styles.songIndexBadge}>
-                                        <Text style={styles.songIndex}>
-                                            {index + 1}
-                                        </Text>
+                                    style={styles.pill}>
+                                    <View style={styles.pillIcon}>
+                                        <Icon
+                                            name="musical-note"
+                                            size={rpx(21)}
+                                            color="#C75F38"
+                                        />
                                     </View>
-                                    <View style={styles.songInfo}>
+                                    <View style={styles.pillInfo}>
                                         <Text
                                             numberOfLines={1}
-                                            style={styles.songText}>
+                                            style={styles.pillTitle}>
                                             {song.title}
                                         </Text>
                                         <Text
                                             numberOfLines={1}
-                                            style={styles.songArtist}>
+                                            style={styles.pillArtist}>
                                             {song.artist || "未知歌手"}
                                         </Text>
                                     </View>
-                                    <Icon
-                                        name="play"
-                                        size={rpx(20)}
-                                        color="rgba(255,255,255,0.7)"
-                                    />
                                 </View>
                             ))
                         )}
@@ -442,76 +448,73 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         marginRight: rpx(8),
     },
+    // 右侧容器：无背景、无边框，仅作纵向排布，让胶囊直接悬浮在天空上
     songPanel: {
-        width: rpx(288),
-        paddingVertical: rpx(20),
-        paddingHorizontal: rpx(20),
-        borderRadius: rpx(26),
-        // 深棕玻璃：与暖阳主题同色系，深色底让白字清晰可读（浅色玻璃上白字会糊）
-        backgroundColor: "rgba(59,46,37,0.46)",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.22)",
-        justifyContent: "flex-start",
+        width: rpx(286),
+        justifyContent: "center",
+        gap: rpx(10),
     },
-    panelHeader: {
+    // 「今日惊喜」小标签：半透明白底胶囊 + 柔和悬浮阴影，无边框
+    panelTag: {
         flexDirection: "row",
         alignItems: "center",
-        marginBottom: rpx(10),
+        alignSelf: "flex-start",
+        paddingHorizontal: rpx(16),
+        paddingVertical: rpx(7),
+        borderRadius: rpx(22),
+        backgroundColor: "rgba(255,255,255,0.82)",
+        shadowColor: "rgba(90,58,46,0.20)",
+        shadowOffset: { width: 0, height: rpx(3) },
+        shadowOpacity: 1,
+        shadowRadius: rpx(6),
+        elevation: 3,
     },
-    panelHeaderDot: {
-        width: rpx(10),
-        height: rpx(10),
-        borderRadius: rpx(5),
-        backgroundColor: "#F5A868",
-        marginRight: rpx(10),
+    panelTagText: {
+        color: "#8A4B2E",
+        fontSize: rpx(19),
+        fontWeight: "700",
+        marginLeft: rpx(7),
     },
-    panelHeaderText: {
-        color: "rgba(255,255,255,0.9)",
-        fontSize: rpx(20),
-        fontWeight: "600",
-        letterSpacing: rpx(1),
-    },
-    panelLoading: {
-        color: "rgba(255,255,255,0.88)",
-        fontSize: rpx(22),
-        paddingVertical: rpx(28),
-        textAlign: "center",
-    },
-    songRow: {
+    // 每首歌一个独立胶囊：全圆角、浅色磨砂底、悬浮阴影；深棕字保证任何时段都清晰
+    pill: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: rpx(14),
+        paddingHorizontal: rpx(15),
+        paddingVertical: rpx(11),
+        borderRadius: rpx(999),
+        backgroundColor: "rgba(255,255,255,0.78)",
+        shadowColor: "rgba(74,46,32,0.22)",
+        shadowOffset: { width: 0, height: rpx(4) },
+        shadowOpacity: 1,
+        shadowRadius: rpx(8),
+        elevation: 4,
     },
-    songRowDivider: {
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: "rgba(255,255,255,0.16)",
-    },
-    songIndexBadge: {
-        width: rpx(40),
-        height: rpx(40),
-        borderRadius: rpx(12),
+    pillIcon: {
+        width: rpx(42),
+        height: rpx(42),
+        borderRadius: rpx(21),
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "rgba(245,168,104,0.24)",
-        marginRight: rpx(14),
+        backgroundColor: "rgba(199,95,56,0.12)",
+        marginRight: rpx(12),
     },
-    songIndex: {
-        color: "#F5A868",
-        fontSize: rpx(22),
-        fontWeight: "800",
-    },
-    songInfo: {
+    pillInfo: {
         flex: 1,
-        marginRight: rpx(8),
+        marginRight: rpx(4),
     },
-    songText: {
-        color: "#FFFFFF",
-        fontSize: rpx(25),
+    pillTitle: {
+        color: "#4A2E20",
+        fontSize: rpx(23),
         fontWeight: "700",
     },
-    songArtist: {
-        color: "rgba(255,255,255,0.68)",
-        fontSize: rpx(19),
-        marginTop: rpx(3),
+    pillArtist: {
+        color: "rgba(74,46,32,0.6)",
+        fontSize: rpx(18),
+        marginTop: rpx(2),
+    },
+    pillLoading: {
+        color: "#8A6A55",
+        fontSize: rpx(20),
+        paddingVertical: rpx(6),
     },
 });
