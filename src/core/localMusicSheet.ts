@@ -102,17 +102,36 @@ export async function removeMusic(
 }
 
 function parseFilename(fn: string): Partial<IMusic.IMusicItem> | null {
-    const data = fn.slice(0, fn.lastIndexOf(".")).split("@");
-    const [platform, id, title, artist] = data;
-    if (!platform || !id) {
-        return null;
+    const base = fn.slice(0, fn.lastIndexOf("."));
+
+    // 旧格式（兼容已下载文件）：platform@id@title@artist
+    if (base.includes("@")) {
+        const data = base.split("@");
+        const [platform, id, title, artist] = data;
+        if (!platform || !id) {
+            return null;
+        }
+        return {
+            id,
+            platform: platform,
+            title: title ?? "",
+            artist: artist ?? "",
+        };
     }
-    return {
-        id,
-        platform: platform,
-        title: title ?? "",
-        artist: artist ?? "",
-    };
+
+    // 新格式：「歌手 - 歌名」。platform/id 留空，由调用方 fallback 为「本地」+ MD5，
+    // 但 title/artist 会被保留，外部播放器也能按此格式精准识别。
+    // 兼容文件重名后缀 " (2)"：从歌名尾部剥掉
+    const sepIndex = base.indexOf(" - ");
+    if (sepIndex > 0) {
+        const artist = base.slice(0, sepIndex).trim();
+        let title = base.slice(sepIndex + 3).trim();
+        title = title.replace(/\s*\(\d+\)$/, "");
+        if (artist || title) {
+            return { artist, title };
+        }
+    }
+    return null;
 }
 
 function localMediaFilter(filename: string) {

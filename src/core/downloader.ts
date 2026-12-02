@@ -99,12 +99,39 @@ class Downloader extends EventEmitter<IEvents> implements IInjectable {
 
     private downloadingCount = 0;
 
+    /**
+     * 生成下载落盘文件名：标准「歌手 - 歌名」格式。
+     *
+     * 旧版把 platform@id@title@artist 全拼进文件名（用 @ 分隔），
+     * 导致系统文件管理器/外部音乐播放器看到一长串元数据、无法识别是哪首歌。
+     * 改为通用的 "歌手 - 歌名"，外部播放器可精准识别并匹配封面/歌词。
+     *
+     * 注意：文件名仅作落盘用途，App 内部识别靠完整元数据 + localPath，
+     * 不依赖文件名，因此此改动不影响已下载歌曲的识别。
+     */
     private static generateFilename(musicItem: IMusic.IMusicItem) {
-        return `${escapeCharacter(musicItem.platform)}@${escapeCharacter(
-            musicItem.id,
-        )}@${escapeCharacter(musicItem.title)}@${escapeCharacter(
-            musicItem.artist,
-        )}`.slice(0, 200);
+        // 替换掉文件系统非法字符，同时把 @ 也换掉（避免与旧格式分隔符混淆）
+        const clean = (s?: string) =>
+            escapeCharacter(s).replace(/@/g, "_").replace(/\s+/g, " ").trim();
+        const artist = clean(musicItem.artist) || "未知歌手";
+        const title = clean(musicItem.title) || "未知歌曲";
+        // 预留后缀空间，主名最多 120 字符（含歌手/歌名），兼容各平台文件名长度限制。
+        // 超长时保留完整歌手，截断歌名尾部（歌手完整更利于外部播放器归类）。
+        const MAX = 120;
+        const raw = `${artist} - ${title}`;
+        if (raw.length <= MAX) return raw;
+        const titleKeep = Math.max(1, MAX - artist.length - 3);
+        return `${artist} - ${title.slice(0, titleKeep)}`;
+    }
+
+    /** 目标文件重名时追加 (2)/(3)… 后缀，避免不同歌曲互相覆盖 */
+    private static async dedupeDownloadPath(basePath: string, extension: string) {
+        let candidate = `${basePath}.${extension}`;
+        let n = 2;
+        while (await exists(addFileScheme(candidate))) {
+            candidate = `${basePath} (${n++}).${extension}`;
+        }
+        return candidate;
     }
 
 
@@ -281,10 +308,13 @@ class Downloader extends EventEmitter<IEvents> implements IInjectable {
             this.getCacheDownloadPath(`${nanoid()}.${extension}`),
         );
 
-        // 真实下载地址
-        const targetDownloadPath = addFileScheme(
-            this.getDownloadPath(`${nextTask.filename}.${extension}`),
+        // 真实下载地址：重名时追加序号，避免同名歌曲互相覆盖
+        const targetBasePath = this.getDownloadPath(nextTask.filename);
+        const dedupedPath = await Downloader.dedupeDownloadPath(
+            targetBasePath,
+            extension,
         );
+        const targetDownloadPath = addFileScheme(dedupedPath);
 
         // 检测下载位置是否存在
         try {
