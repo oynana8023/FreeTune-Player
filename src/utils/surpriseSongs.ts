@@ -98,15 +98,17 @@ async function fetchFromNetwork(count: number): Promise<IMusic.IMusicItem[]> {
 }
 
 /**
- * 拉取「每日惊喜」列表（持久化缓存 + 后台静默刷新）。
+ * 读取「每日惊喜」列表（持久化缓存，无缓存才走网络）。
  *
- * 关键行为（stale-while-revalidate）：
- * - 有缓存：立即返回旧数据让前台秒出、转圈马上结束；
- *   同时后台继续慢慢拉取新数据（随机洗牌，每次都不同），落地后通过
- *   writeDiscoverCache 通知页面刷新。因此「换一批」/ 下拉刷新不会停在中途，
- *   只是把获取新内容放到后台完成。
- * - 无缓存（首次）：必须等一次网络，用 withTimeoutKeepFetching 设前台上限，
- *   超时先放行，但请求仍在后台跑完并落地。
+ * 重要（2026-12-02 修复「点进详情歌就变了」）：
+ * - 这里**不再自动后台洗牌**。此前只要有缓存就触发 refreshInBackground 随机重抽，
+ *   落地后 bumpVersion 会让 Banner 和详情页重读缓存，导致「首页看到 A/B/C，
+ *   点进详情几秒后变成 X/Y/Z」的糟糕体验。
+ * - 现在读取是纯读：有缓存就原样返回，Banner 与详情页共享同一批歌、始终一致。
+ * - 只有用户主动点「换一批」/ 下拉刷新才会洗牌（见 refreshSurpriseSongs）。
+ *
+ * - 无缓存（首次）：用 withTimeoutKeepFetching 设前台上限，超时先放行，
+ *   请求仍在后台跑完并落地。
  *
  * @param count 数量
  */
@@ -117,9 +119,8 @@ export async function fetchSurpriseSongs(
     const env = readEnvelope<IMusic.IMusicItem[]>(key);
     const cached = env?.data;
 
-    // 有缓存：前台立即用旧数据（新鲜或过期都一样先出），后台续跑刷新
+    // 有缓存：原样返回，绝不擅自重抽（保证任何入口看到的都是同一批）
     if (cached?.length) {
-        refreshInBackground(key, count);
         return cached.slice(0, count);
     }
 
@@ -135,27 +136,29 @@ export async function fetchSurpriseSongs(
 }
 
 /**
- * 后台静默刷新：不阻塞调用方，跑完后落地缓存并通知页面。
+ * 主动「换一批」：强制重新随机洗牌并落地缓存。
  *
- * 防重入：下拉刷新、Banner 挂载、dataVersion 变化都可能同时触发刷新，
- * 若不拦截，多次 fetchFromNetwork 叠加会发起成倍的请求（每个插件×多个榜单详情），
- * 既拖慢网络又让 JS 线程被陆续返回的回调和 setState 反复打断 —— 表现为"刷新卡顿"。
- * 同一时刻只允许一个后台刷新在飞，后续调用直接忽略。
+ * 只在用户明确点击换一批 / 下拉刷新时调用；Banner 与详情页通过
+ * writeDiscoverCache → dataVersion 同步到新的一批，保持一致。
+ * 防重入：连点换一批时不并发发起多轮请求。
  */
-let backgroundRefreshing = false;
-function refreshInBackground(key: string, count: number) {
-    if (backgroundRefreshing) {
-        return;
+let refreshing = false;
+export async function refreshSurpriseSongs(
+    count = 30,
+): Promise<IMusic.IMusicItem[]> {
+    if (refreshing) {
+        return getBannerSongsSync(count) ?? [];
     }
-    backgroundRefreshing = true;
-    fetchFromNetwork(count)
-        .then(list => {
-            if (list.length) writeDiscoverCache(key, list);
-        })
-        .catch(() => {})
-        .finally(() => {
-            backgroundRefreshing = false;
-        });
+    refreshing = true;
+    try {
+        const list = await fetchFromNetwork(count);
+        if (list.length) {
+            writeDiscoverCache(cacheKey(), list);
+        }
+        return list;
+    } finally {
+        refreshing = false;
+    }
 }
 
 /**

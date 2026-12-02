@@ -136,3 +136,21 @@
 **验证**：TSC 0 错误、ESLint 0 error；Python 模拟边界用例（正常/特殊字符/空值/超长/重名后缀/旧格式兼容）全部往返一致。
 
 **说明**：已按旧格式命名的历史下载文件保持原样、仍可识别；下次重新下载同一首歌会生成新格式文件（旧文件需用户手动清理，不影响功能）。
+
+## 十二、第七轮修订（2026-12-02）：Banner 美化 + 详情页歌曲一致性修复
+
+用户反馈两类问题：① Banner 左侧文字与整体样式不够年轻化，要删两个小标签、右侧胶囊缩小多展示几首；② 首页看到的歌点进详情后自动变成别的，体验差。
+
+**一、歌曲一致性 bug（确凿，已修）**
+- 根因：`utils/surpriseSongs.ts` 的 `fetchSurpriseSongs` 只要有缓存就调用 `refreshInBackground` 后台随机洗牌（`fetchFromNetwork` 内 `shuffle`），落地 `writeDiscoverCache` → `bumpVersion`，Banner 与详情页订阅 dataVersion 后重读缓存，导致进入详情页时整批歌被换掉（注释声称"不会货不对板"但实现违背了）。
+- 修复：
+  - `fetchSurpriseSongs` 改为**纯读**：有缓存原样返回，绝不自动重抽；仅无缓存（首次）才走网络。
+  - 新增 `refreshSurpriseSongs(count)`：仅用户主动「换一批」/下拉刷新时强制洗牌 + 落地缓存（带防重入 `refreshing`）。
+  - 详情页 `index.tsx`：首次进入改为只读 `getBannerSongsSync(30)`（无缓存才 fetch），「换一批」改调 `refreshSurpriseSongs`，失败保留当前列表不清空。
+  - 结果：Banner 与详情页共享同一批、始终一致，只有主动换批才更新。
+
+**二、Banner UI 美化**
+- 删除左侧「为你推荐」小标签（kicker/kickerText）与右侧「今日惊喜」悬浮标签（panelTag/panelTagText）及相关样式。
+- 左侧标题加大到 rpx(48)、加字重/字距/行高，副标题微调通透度与间距，整体更简洁年轻。
+- 右侧歌曲胶囊缩小：paddingVertical 11→6、图标 42→30、字号 23→19/18→14、gap 10→7，容器宽度 286→300；展示数量 3→5 首（getBannerSongsSync/ensureBannerSongs 传 5）。
+- TSC 0 错误、ESLint 0 error。

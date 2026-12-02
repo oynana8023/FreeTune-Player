@@ -14,6 +14,7 @@ import TrackPlayer from "@/core/trackPlayer";
 import {
     fetchSurpriseSongs,
     getBannerSongsSync,
+    refreshSurpriseSongs,
 } from "@/utils/surpriseSongs";
 import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import rpx from "@/utils/rpx";
@@ -46,6 +47,24 @@ export default function SurpriseSongs() {
         }
     }, [dataVersion]);
 
+    // 首次进入：只从缓存读取，不洗牌、不重抽，保证与首页 Banner 看到的完全一致
+    useEffect(() => {
+        if (!PluginManager.getSortedPluginsWithAbility("getTopLists").length) {
+            setNoPlugin(true);
+            return;
+        }
+        const cached = getBannerSongsSync(30);
+        if (cached?.length) {
+            setSongs(cached);
+        } else {
+            // 首次无缓存：拉一次（此时才走网络）
+            fetchSurpriseSongs(30)
+                .then(list => setSongs(list))
+                .catch(() => setSongs([]));
+        }
+    }, []);
+
+    // 用户主动「换一批」：才真正重新洗牌，新的一批经缓存同步给 Banner
     const refresh = useCallback(async () => {
         if (!PluginManager.getSortedPluginsWithAbility("getTopLists").length) {
             setNoPlugin(true);
@@ -55,19 +74,14 @@ export default function SurpriseSongs() {
         setNoPlugin(false);
         setRefreshing(true);
         try {
-            // 命中缓存立即返回并秒出，新内容由后台洗牌刷新后经 dataVersion 通知更新
-            const list = await fetchSurpriseSongs(30);
-            setSongs(list);
+            const list = await refreshSurpriseSongs(30);
+            if (list.length) setSongs(list);
         } catch {
-            setSongs([]);
+            // 换一批失败时保留当前列表，不清空（避免体验回退）
         } finally {
             setRefreshing(false);
         }
     }, []);
-
-    useEffect(() => {
-        refresh();
-    }, [refresh]);
 
     const playAll = () => {
         if (songs?.length) {

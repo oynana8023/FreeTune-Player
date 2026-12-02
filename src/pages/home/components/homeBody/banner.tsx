@@ -155,13 +155,13 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
 
     // 首屏直接读持久化缓存，秒出；无缓存时再后台拉取
     const [songs, setSongs] = useState<IMusic.IMusicItem[] | null>(
-        () => getBannerSongsSync(3),
+        () => getBannerSongsSync(5),
     );
     const dataVersion = useDiscoverDataVersion();
 
     useEffect(() => {
         if (dataVersion > 0) {
-            const latest = getBannerSongsSync(3);
+            const latest = getBannerSongsSync(5);
             if (latest?.length) setSongs(latest);
         }
     }, [dataVersion]);
@@ -169,7 +169,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
     useEffect(() => {
         let alive = true;
         const notify = refreshToken > 0;
-        ensureBannerSongs(3)
+        ensureBannerSongs(5)
             .then(list => {
                 if (alive && list.length) setSongs(list);
             })
@@ -271,14 +271,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
 
                 <View style={styles.copyRow}>
                     <View style={styles.copy}>
-                        <View style={styles.kicker}>
-                            <Icon
-                                name="fire"
-                                size={rpx(24)}
-                                color="rgba(255,255,255,0.95)"
-                            />
-                            <Text style={styles.kickerText}>为你推荐</Text>
-                        </View>
+                        {/* 主标题 + 高亮短语，去掉旧的小标签，排版更简洁年轻 */}
                         <Text style={styles.title}>听见好时光</Text>
                         <Text style={styles.sub}>{scene.subtitle}</Text>
                         <View style={styles.cta}>
@@ -291,17 +284,9 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                         </View>
                     </View>
 
-                    {/* 右侧「今日惊喜」：随机抽取的歌，悬浮胶囊直接飘在天空上，
-                        不套卡片、不加边框、不用序号（它不是排行榜） */}
+                    {/* 右侧：随机抽取的歌，小悬浮胶囊直接飘在天空上，
+                        不套卡片、不加边框、不用标签、不用序号（它不是排行榜） */}
                     <View style={styles.songPanel}>
-                        <View style={styles.panelTag}>
-                            <Icon
-                                name="fire"
-                                size={rpx(19)}
-                                color="#C75F38"
-                            />
-                            <Text style={styles.panelTagText}>今日惊喜</Text>
-                        </View>
                         {songs === null ? (
                             <View style={styles.pill}>
                                 <Text style={styles.pillLoading}>
@@ -322,7 +307,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                                     <View style={styles.pillIcon}>
                                         <Icon
                                             name="musical-note"
-                                            size={rpx(21)}
+                                            size={rpx(17)}
                                             color="#C75F38"
                                         />
                                     </View>
@@ -396,39 +381,23 @@ const styles = StyleSheet.create({
         flex: 1,
         marginRight: rpx(20),
     },
-    kicker: {
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: "flex-start",
-        paddingHorizontal: rpx(14),
-        paddingVertical: rpx(6),
-        borderRadius: rpx(20),
-        backgroundColor: "rgba(255,255,255,0.24)",
-    },
-    kickerText: {
-        color: "#FFFFFF",
-        fontSize: rpx(21),
-        fontWeight: "600",
-        marginLeft: rpx(6),
-        textShadowColor: "rgba(0,0,0,0.3)",
-        textShadowOffset: { width: 0, height: rpx(1) },
-        textShadowRadius: rpx(3),
-    },
     title: {
         color: "#FFFFFF",
-        fontSize: rpx(46),
+        fontSize: rpx(48),
         fontWeight: "800",
-        marginTop: rpx(16),
-        textShadowColor: "rgba(72,44,28,0.45)",
-        textShadowOffset: { width: 0, height: rpx(2) },
-        textShadowRadius: rpx(8),
+        letterSpacing: rpx(1),
+        lineHeight: rpx(60),
+        textShadowColor: "rgba(72,44,28,0.4)",
+        textShadowOffset: { width: 0, height: rpx(3) },
+        textShadowRadius: rpx(10),
     },
     sub: {
-        color: "#FFFFFF",
-        fontSize: rpx(23),
+        color: "rgba(255,255,255,0.95)",
+        fontSize: rpx(21),
         fontWeight: "500",
-        marginTop: rpx(8),
-        textShadowColor: "rgba(72,44,28,0.55)",
+        letterSpacing: rpx(0.6),
+        marginTop: rpx(10),
+        textShadowColor: "rgba(72,44,28,0.5)",
         textShadowOffset: { width: 0, height: rpx(1) },
         textShadowRadius: rpx(4),
     },
@@ -450,53 +419,32 @@ const styles = StyleSheet.create({
     },
     // 右侧容器：无背景、无边框，仅作纵向排布，让胶囊直接悬浮在天空上
     songPanel: {
-        width: rpx(286),
+        width: rpx(300),
         justifyContent: "center",
-        gap: rpx(10),
+        gap: rpx(7),
     },
-    // 「今日惊喜」小标签：半透明白底胶囊 + 柔和悬浮阴影，无边框
-    panelTag: {
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: "flex-start",
-        paddingHorizontal: rpx(16),
-        paddingVertical: rpx(7),
-        borderRadius: rpx(22),
-        backgroundColor: "rgba(255,255,255,0.82)",
-        shadowColor: "rgba(90,58,46,0.20)",
-        shadowOffset: { width: 0, height: rpx(3) },
-        shadowOpacity: 1,
-        shadowRadius: rpx(6),
-        elevation: 3,
-    },
-    panelTagText: {
-        color: "#8A4B2E",
-        fontSize: rpx(19),
-        fontWeight: "700",
-        marginLeft: rpx(7),
-    },
-    // 每首歌一个独立胶囊：全圆角、浅色磨砂底、悬浮阴影；深棕字保证任何时段都清晰
+    // 每首歌一个独立小胶囊：更紧凑，展示更多首；浅色磨砂底+柔和悬浮阴影
     pill: {
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: rpx(15),
-        paddingVertical: rpx(11),
+        paddingHorizontal: rpx(12),
+        paddingVertical: rpx(6),
         borderRadius: rpx(999),
-        backgroundColor: "rgba(255,255,255,0.78)",
-        shadowColor: "rgba(74,46,32,0.22)",
-        shadowOffset: { width: 0, height: rpx(4) },
+        backgroundColor: "rgba(255,255,255,0.8)",
+        shadowColor: "rgba(74,46,32,0.18)",
+        shadowOffset: { width: 0, height: rpx(2) },
         shadowOpacity: 1,
-        shadowRadius: rpx(8),
-        elevation: 4,
+        shadowRadius: rpx(5),
+        elevation: 3,
     },
     pillIcon: {
-        width: rpx(42),
-        height: rpx(42),
-        borderRadius: rpx(21),
+        width: rpx(30),
+        height: rpx(30),
+        borderRadius: rpx(15),
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "rgba(199,95,56,0.12)",
-        marginRight: rpx(12),
+        marginRight: rpx(10),
     },
     pillInfo: {
         flex: 1,
@@ -504,17 +452,17 @@ const styles = StyleSheet.create({
     },
     pillTitle: {
         color: "#4A2E20",
-        fontSize: rpx(23),
+        fontSize: rpx(19),
         fontWeight: "700",
     },
     pillArtist: {
-        color: "rgba(74,46,32,0.6)",
-        fontSize: rpx(18),
-        marginTop: rpx(2),
+        color: "rgba(74,46,32,0.58)",
+        fontSize: rpx(14),
+        marginTop: rpx(1),
     },
     pillLoading: {
         color: "#8A6A55",
-        fontSize: rpx(20),
-        paddingVertical: rpx(6),
+        fontSize: rpx(18),
+        paddingVertical: rpx(8),
     },
 });
