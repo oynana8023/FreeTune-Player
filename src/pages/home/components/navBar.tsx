@@ -6,6 +6,7 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import { useI18N } from "@/core/i18n";
 import { ROUTE_PATH } from "@/core/router";
 import { useBreakpoint } from "@/hooks/useOrientation";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
 import Text from "@/components/base/appText";
@@ -117,8 +118,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: rpx(24),
     },
     wideContent: {
-        maxWidth: rpx(1160),
+        maxWidth: MAX_CONTENT_WIDTH,
         alignSelf: "center",
+        marginHorizontal: "auto",
         width: "100%",
     },
     titleGroup: {

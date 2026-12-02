@@ -1,6 +1,6 @@
 import StatusBar from "@/components/base/statusBar";
 import globalStyle from "@/constants/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
+import { MAX_DUAL_PANE_WIDTH } from "@/constants/uiTokens";
 import { useFoldableLayout } from "@/hooks/useOrientation";
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
@@ -154,7 +154,7 @@ const style = StyleSheet.create({
         flexDirection: "row",
     },
     bodyWrapperWide: {
-        maxWidth: MAX_CONTENT_WIDTH,
+        maxWidth: MAX_DUAL_PANE_WIDTH,
         alignSelf: "center",
     },
 });

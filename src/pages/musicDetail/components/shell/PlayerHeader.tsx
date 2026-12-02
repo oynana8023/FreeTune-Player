@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useBreakpoint } from "@/hooks/useOrientation";
 
 import FastImage from "@/components/base/fastImage";
 import Icon from "@/components/base/icon";
@@ -44,6 +45,9 @@ export default function PlayerHeader(props: IProps) {
     const musicState = useMusicState();
     const quality = useMusicQuality();
     const i18n = useI18N();
+    // 宽屏（横屏/折叠展开/平板）下收拢顶栏内容并居中，避免返回键/歌名/封面
+    // 三段被拉到屏幕两端（竖屏硬拉成横条的典型症状）。
+    const isWide = useBreakpoint() !== "compact";
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
@@ -63,7 +67,7 @@ export default function PlayerHeader(props: IProps) {
     }, [musicItem]);
 
     return (
-        <View style={styles.header}>
+        <View style={[styles.header, isWide && styles.headerWide]}>
             {/* 圆形收起按钮：向下箭头 */}
             <Pressable
                 accessibilityRole="button"
@@ -145,6 +149,13 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: rpx(24),
+    },
+    // 宽屏下不让标题区无限伸展：限制最大宽度并居中，
+    // 使返回键/歌名/封面保持紧凑成组，而不是被拉到两端。
+    headerWide: {
+        maxWidth: 560,
+        alignSelf: "center",
+        marginHorizontal: "auto",
     },
     roundBtn: {
         width: rpx(88),

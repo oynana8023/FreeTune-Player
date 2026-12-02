@@ -84,8 +84,24 @@ export function tintAlpha(hex: string, alpha: number): string {
     return `rgba(${r},${g},${b},${alpha})`;
 }
 
-/** 响应式内容最大宽度：折叠屏/平板展开时避免内容过度拉伸 */
-export const MAX_CONTENT_WIDTH = rpx(1200);
+/**
+ * 宽屏内容最大宽度（固定 dp，不随 rpx 失真）。
+ *
+ * rpx() 以窗口「短边」为基准：手机横屏时短边变成屏高，若用它算最大宽度，
+ * 上限会随横竖屏跳变，横屏下内容要么被拉满、要么莫名留白——这正是
+ * 「竖屏布局硬拉成横条」的元凶之一。这里改用固定 dp：
+ *   - 竖屏手机宽度通常 < 600dp，此值不触发，行为与改动前一致；
+ *   - 横屏 / 折叠展开 / 平板宽度超过 880dp 时，内容收拢到中心 880dp 内，
+ *     左右留白均匀，观感与平板/桌面一致。
+ */
+export const MAX_CONTENT_WIDTH = 880;
+
+/**
+ * 双栏容器最大宽度（固定 dp）。播放页/歌词页横屏时左封面 + 右歌词并排，
+ * 容器需要比单栏更宽，否则每栏被挤窄。横屏手机约 800dp 宽（< 此值不生效，
+ * 双栏铺满屏），平板/折叠大屏超过 1600dp 时收拢居中，避免单栏过宽。
+ */
+export const MAX_DUAL_PANE_WIDTH = 1600;
 
 export default {
     radius,
@@ -96,4 +112,5 @@ export default {
     softShadow,
     tintAlpha,
     MAX_CONTENT_WIDTH,
+    MAX_DUAL_PANE_WIDTH,
 };

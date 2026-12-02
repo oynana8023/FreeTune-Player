@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { InteractionManager, Pressable, StyleSheet, View } from "react-native";
+import { useBreakpoint } from "@/hooks/useOrientation";
 
 import Icon from "@/components/base/icon";
 import { showPanel } from "@/components/panels/usePanel";
@@ -27,6 +28,8 @@ export default function PlayerBottom() {
     const musicState = useMusicState();
     const musicItem = useCurrentMusic();
     const { t } = useI18N();
+    // 宽屏下收拢控制区宽度并居中，避免进度条/按钮被拉满整行（横屏硬拉伸）
+    const isWide = useBreakpoint() !== "compact";
 
     const supportComment = useMemo(
         () =>
@@ -53,7 +56,7 @@ export default function PlayerBottom() {
     const paused = musicIsPaused(musicState);
 
     return (
-        <View style={styles.wrapper}>
+        <View style={[styles.wrapper, isWide && styles.wrapperWide]}>
             <SeekBar />
 
             {/* 主播放区：上一首 / 播放 / 下一首 三圆按钮 */}
@@ -152,6 +155,11 @@ const styles = StyleSheet.create({
     wrapper: {
         width: "100%",
         paddingBottom: rpx(16),
+    },
+    wrapperWide: {
+        maxWidth: 560,
+        alignSelf: "center",
+        marginHorizontal: "auto",
     },
     controls: {
         width: "100%",

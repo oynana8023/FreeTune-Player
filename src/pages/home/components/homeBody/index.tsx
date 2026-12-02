@@ -3,6 +3,7 @@ import { RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { useBreakpoint } from "@/hooks/useOrientation";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import PluginManager from "@/core/pluginManager";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
@@ -484,14 +485,21 @@ const styles = StyleSheet.create({
     scrollContent: {
         // 底部留白交给 TabBar 之外的 MusicBar，这里只保留基础呼吸感
         paddingBottom: rpx(32),
+        // 宽屏下让内容列可靠居中（alignSelf 在 ScrollView 内不一定生效，
+        // 用 alignItems 从父级约束，双保险）
+        alignItems: "center",
     },
     inner: {
         width: "100%",
     },
     innerWide: {
-        // 折叠展开 / 平板上避免内容横向拉得过散
-        maxWidth: rpx(1160),
+        // 折叠展开 / 平板横屏上限制内容宽度并真正居中：
+        // maxWidth 用固定 dp（rpx 以短边为基准会在横屏失真），
+        // marginHorizontal:auto 比 alignSelf 在 ScrollView 里更可靠。
+        maxWidth: MAX_CONTENT_WIDTH,
+        width: "100%",
         alignSelf: "center",
+        marginHorizontal: "auto",
     },
     section: {
         marginTop: rpx(36),

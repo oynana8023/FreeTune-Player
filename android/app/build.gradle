@@ -103,19 +103,27 @@ static def getVersion() {
     return packageJson["version"]
 }
 
-// versionCode 由 versionName 自动计算：1.0.0 -> 1000000，1.0.1 -> 1000001，
-// 1.1.0 -> 1001000，2.0.0 -> 2000000。FreeTune 独立版本线，与上游无关。
+// versionCode 由 versionName 自动计算。FreeTune 独立版本线，与上游无关。
+//
+// 采用「分段定宽」编码，每一段占固定的两位十进制：
+//   major * 1000000 + minor * 10000 + patch * 100 + hotfix(补丁号)
+//   1.0.3    -> 1000300
+//   1.0.3.1  -> 1000301  （补丁版本，> 1.0.3，可正常覆盖安装）
+//   1.0.4    -> 1000400  （后续正式版仍严格递增，不会因补丁号倒退）
+//   1.1.0    -> 1010000
+//   2.0.0    -> 2000000
+//
+// 为什么改：旧算法把第 4 段乘以 0.001 再取整，导致 1.0.3.1 仍算成 1000003，
+// 与 1.0.3 完全相同 → Android 会因 versionCode 未递增而拒绝覆盖安装。
+// 新算法所有版本（含历史已发布的 1.0.0~1.0.3，最大 code 1000003）都小于
+// 1.0.3.1 的 1000301，因此老用户能正常升级，未来版本也不会倒退。
 static def versionStringToCode(String version) {
     def parts = version.split('\\.')
-    def versionCode = 0
-    def multiplier = 1000000
-
-    parts.each { part ->
-        versionCode += part.toInteger() * multiplier
-        multiplier /= 1000
-    }
-
-    return versionCode.intValue()
+    def major = parts.length > 0 ? parts[0].toInteger() : 0
+    def minor = parts.length > 1 ? parts[1].toInteger() : 0
+    def patch = parts.length > 2 ? parts[2].toInteger() : 0
+    def hotfix = parts.length > 3 ? parts[3].toInteger() : 0
+    return (major * 1000000 + minor * 10000 + patch * 100 + hotfix).intValue()
 }
 
 def appVersion = getVersion()
