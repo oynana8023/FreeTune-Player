@@ -170,3 +170,16 @@
 
 **验证**：TSC 0 错误、ESLint 0 error、Metro bundle 打包通过。
 **边界**：沙箱无真机，榜单匹配依赖音源实际返回的榜名（用户音源为标准中文榜名，关键词可命中）；封面来自 getTopListDetail 返回的 musicItem.artwork。
+
+## 十四、第九轮（2026-12-02）：次级榜单模块改为竖排列表样式
+
+用户反馈第八轮的三个次级模块有三处不合预期：① 时尚名后面不应标注原榜名；② 名字前面的 emoji 图标（🔥🌱🎧）不要；③ 歌曲不应横滑卡片，要改成**竖排列表**（封面在前、歌名歌手在后），像参考图那样。
+
+**改动**（`pages/home/components/homeBody/featuredRanks.tsx`）：
+- 标题区：删除 emoji 图标（`FeaturedEntry.emoji` 字段及渲染）与原榜名小灰标（`titleGroup`/`originTag` 样式及 JSX）；只保留时尚名 + 右侧「完整榜单 ›」。
+- 歌曲区：`CardRail` + `MusicCard` 横滑 → `View` 列表 + `Pressable` 竖排行；每行 `<FastImage>` 封面（`rpx(88)` 圆角）在前，`songInfo`（flex:1）内歌名/歌手两行在后；玻璃质感行背景 + hairline 描边 + 按压透明度反馈。
+- 点按行为不变：仍 `playWithReplacePlayList(song, state.songs)` 替换整批播放；「完整榜单」仍传原始榜单项进详情。
+- 数据/匹配/并发/超时/隐藏逻辑全部不变，仅表现层替换。
+- 清理：`titleGroup`/`emoji`/`originTag` 旧样式全部删除，新增 `list`/`songRow`/`cover`/`songInfo`/`songTitle`/`songArtist`。注意全项目源码为双引号风格（`.prettierrc.js` 的 `singleQuote:true` 与实际不符），已按项目主流风格保持双引号。
+
+**验证**：TSC 0 错误、ESLint 0 error、Metro bundle 打包通过（30 个资源文件）、版本号 `1.0.0` → `versionCode 1000000`。
