@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import FastImage from "@/components/base/fastImage";
+import Icon from "@/components/base/icon";
+import { showPanel } from "@/components/panels/usePanel";
 import { ImgAsset } from "@/constants/assetsConst";
+import MusicSheet, { useFavorite } from "@/core/musicSheet";
 import PluginManager from "@/core/pluginManager";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import TrackPlayer from "@/core/trackPlayer";
@@ -100,6 +103,85 @@ const SONGS_LIMIT = 8;
 interface ModuleState {
     songs: IMusic.IMusicItem[];
     loading: boolean;
+}
+
+/**
+ * 单曲行：无白底框，直接融入页面底色，仅用一条极淡分割线与下一首隔开；
+ * 右侧提供「喜欢」与「更多操作」两个入口，复用 App 内既有的收藏与操作面板。
+ */
+function FeaturedSongRow({
+    song,
+    allSongs,
+}: {
+    song: IMusic.IMusicItem;
+    allSongs: IMusic.IMusicItem[];
+}) {
+    const palette = useConceptPalette();
+    const isFavorite = useFavorite(song);
+
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${song.title}，${song.artist ?? "未知歌手"}`}
+            onPress={() =>
+                TrackPlayer.playWithReplacePlayList(song, allSongs)
+            }
+            style={({ pressed }) => [
+                styles.songRow,
+                { backgroundColor: pressed ? palette.accentSoft : "transparent" },
+            ]}>
+            <FastImage
+                style={styles.cover}
+                source={song.artwork}
+                placeholderSource={ImgAsset.albumDefault}
+            />
+            <View style={styles.songInfo}>
+                <Text
+                    numberOfLines={1}
+                    style={[styles.songTitle, { color: palette.text }]}>
+                    {song.title}
+                </Text>
+                <Text
+                    numberOfLines={1}
+                    style={[
+                        styles.songArtist,
+                        { color: palette.textTertiary },
+                    ]}>
+                    {song.artist ?? "未知歌手"}
+                </Text>
+            </View>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isFavorite ? "取消喜欢" : "喜欢"}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                onPress={() => {
+                    if (isFavorite) {
+                        MusicSheet.removeMusic(MusicSheet.defaultSheet.id, song);
+                    } else {
+                        MusicSheet.addMusic(MusicSheet.defaultSheet.id, song);
+                    }
+                }}
+                style={styles.songAction}>
+                <Icon
+                    name={isFavorite ? "heart" : "heart-outline"}
+                    size={rpx(38)}
+                    color={isFavorite ? "#E0455A" : palette.textSecondary}
+                />
+            </Pressable>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="更多操作"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                onPress={() => showPanel("MusicItemOptions", { musicItem: song })}
+                style={styles.songAction}>
+                <Icon
+                    name="ellipsis-vertical"
+                    size={rpx(38)}
+                    color={palette.textSecondary}
+                />
+            </Pressable>
+        </Pressable>
+    );
 }
 
 export default function FeaturedRanks({ ranks }: IProps) {
@@ -201,14 +283,29 @@ export default function FeaturedRanks({ ranks }: IProps) {
                 return (
                     <View key={feature.alias} style={styles.module}>
                         <View style={styles.header}>
-                            <Text
-                                style={[
-                                    styles.alias,
-                                    { color: feature.color },
-                                ]}>
-                                {feature.alias}
-                            </Text>
-                            <Text
+                            <View style={styles.titleGroup}>
+                                <Text
+                                    style={[
+                                        styles.alias,
+                                        { color: feature.color },
+                                    ]}>
+                                    {feature.alias}
+                                </Text>
+                                <View
+                                    style={[
+                                        styles.dailyTag,
+                                        { backgroundColor: palette.accentSoft },
+                                    ]}>
+                                    <Text
+                                        style={[
+                                            styles.dailyTagText,
+                                            { color: palette.accent },
+                                        ]}>
+                                        每日更新
+                                    </Text>
+                                </View>
+                            </View>
+                            <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel={`查看${
                                     rank?.item?.title ?? "完整榜单"
@@ -220,65 +317,30 @@ export default function FeaturedRanks({ ranks }: IProps) {
                                         topList: rank.item,
                                     })
                                 }
-                                style={[
+                                style={({ pressed }) => [
                                     styles.more,
-                                    { color: palette.textSecondary },
+                                    {
+                                        borderColor: palette.divider,
+                                        opacity: pressed ? 0.6 : 1,
+                                    },
                                 ]}>
-                                完整榜单 ›
-                            </Text>
+                                <Text
+                                    style={[
+                                        styles.moreText,
+                                        { color: palette.textSecondary },
+                                    ]}>
+                                    完整榜单 ›
+                                </Text>
+                            </Pressable>
                         </View>
                         {state.songs.length ? (
                             <View style={styles.list}>
                                 {state.songs.map((song, index) => (
-                                    <Pressable
+                                    <FeaturedSongRow
                                         key={`${song.platform}-${song.id}-${index}`}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={`${song.title}，${
-                                            song.artist ?? "未知歌手"
-                                        }`}
-                                        onPress={() =>
-                                            TrackPlayer.playWithReplacePlayList(
-                                                song,
-                                                state.songs,
-                                            )
-                                        }
-                                        style={({ pressed }) => [
-                                            styles.songRow,
-                                            {
-                                                backgroundColor:
-                                                    palette.surfaceGlass,
-                                                borderColor: palette.divider,
-                                                opacity: pressed ? 0.7 : 1,
-                                            },
-                                        ]}>
-                                        <FastImage
-                                            style={styles.cover}
-                                            source={song.artwork}
-                                            placeholderSource={
-                                                ImgAsset.albumDefault
-                                            }
-                                        />
-                                        <View style={styles.songInfo}>
-                                            <Text
-                                                numberOfLines={1}
-                                                style={[
-                                                    styles.songTitle,
-                                                    { color: palette.text },
-                                                ]}>
-                                                {song.title}
-                                            </Text>
-                                            <Text
-                                                numberOfLines={1}
-                                                style={[
-                                                    styles.songArtist,
-                                                    {
-                                                        color: palette.textTertiary,
-                                                    },
-                                                ]}>
-                                                {song.artist ?? "未知歌手"}
-                                            </Text>
-                                        </View>
-                                    </Pressable>
+                                        song={song}
+                                        allSongs={state.songs}
+                                    />
                                 ))}
                             </View>
                         ) : (
@@ -313,16 +375,39 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
         paddingHorizontal: rpx(32),
-        marginBottom: rpx(12),
+        marginBottom: rpx(16),
+    },
+    titleGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexShrink: 1,
     },
     alias: {
-        fontSize: rpx(27),
+        fontSize: rpx(42),
         fontWeight: "800",
-        flexShrink: 0,
+        letterSpacing: rpx(1),
+        lineHeight: rpx(54),
+    },
+    dailyTag: {
+        marginLeft: rpx(14),
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(5),
+        borderRadius: rpx(20),
+    },
+    dailyTagText: {
+        fontSize: rpx(18),
+        fontWeight: "600",
     },
     more: {
-        fontSize: rpx(20),
         flexShrink: 0,
+        paddingHorizontal: rpx(18),
+        paddingVertical: rpx(9),
+        borderRadius: rpx(22),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    moreText: {
+        fontSize: rpx(21),
+        fontWeight: "600",
     },
     list: {
         paddingHorizontal: rpx(32),
@@ -330,17 +415,16 @@ const styles = StyleSheet.create({
     songRow: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: rpx(11),
-        paddingHorizontal: rpx(12),
-        borderRadius: rpx(16),
-        borderWidth: StyleSheet.hairlineWidth,
-        marginBottom: rpx(10),
+        minHeight: rpx(112),
+        paddingVertical: rpx(12),
+        paddingHorizontal: rpx(8),
+        borderRadius: rpx(14),
     },
     cover: {
-        width: rpx(88),
-        height: rpx(88),
+        width: rpx(92),
+        height: rpx(92),
         borderRadius: rpx(12),
-        marginRight: rpx(16),
+        marginRight: rpx(18),
     },
     songInfo: {
         flex: 1,
@@ -348,14 +432,21 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     songTitle: {
-        fontSize: rpx(25),
+        fontSize: rpx(27),
         fontWeight: "700",
-        lineHeight: rpx(36),
+        lineHeight: rpx(38),
     },
     songArtist: {
-        fontSize: rpx(20),
-        lineHeight: rpx(30),
+        fontSize: rpx(21),
+        lineHeight: rpx(32),
         marginTop: rpx(2),
+    },
+    songAction: {
+        width: rpx(60),
+        height: rpx(60),
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: rpx(2),
     },
     loadingRow: {
         height: rpx(120),

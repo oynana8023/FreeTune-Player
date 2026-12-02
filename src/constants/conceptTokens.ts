@@ -1,7 +1,7 @@
 import Theme from "@/core/theme";
 
 /**
- * 暖阳设计系统（FreeTune Community）
+ * 暖阳设计系统（FreeTune）
  *
  * 视觉基调 = 奶油白底 + 杏橙主色 + 暖棕文字 + 大留白 + 圆角卡片 + 轻阴影。
  * 取自本项目「暖阳」主题设计稿（奶油白 #FBF6EF / 杏橙 #DF7B45 / 暖棕 #3B2E25）。
@@ -23,6 +23,8 @@ export interface IConceptPalette {
     surface: string;
     /** 玻璃卡片（半透明白） */
     surfaceGlass: string;
+    /** 融合型卡片底（半透明，透出暖阳底色，避免纯白框突兀） */
+    surfaceFuse: string;
     /** 次级底色（列表 hover / 占位） */
     surfaceMuted: string;
     /** 主文字 */
@@ -61,6 +63,7 @@ export const conceptLight: IConceptPalette = {
     banner: ["#7FB4C7", "#EFA989", "#F6C9A0", "#FBE3C6"],
     surface: "#FFFFFF",
     surfaceGlass: "rgba(255,255,255,0.78)",
+    surfaceFuse: "rgba(255,255,255,0.42)",
     surfaceMuted: "#F7EDE1",
     text: "#3B2E25",
     textSecondary: "#98836F",
@@ -84,6 +87,7 @@ export const conceptDark: IConceptPalette = {
     banner: ["#4A3B52", "#A85F63", "#E08A5C", "#F0B078"],
     surface: "#322720",
     surfaceGlass: "rgba(50,39,32,0.82)",
+    surfaceFuse: "rgba(255,255,255,0.06)",
     surfaceMuted: "#3A2D25",
     text: "#F5EADF",
     textSecondary: "#B3A393",

@@ -217,3 +217,27 @@
 **交付**：按用户决定覆盖 v1.0.1 的两个 APK（arm64-v8a / universal），验签通过、版本 1.0.1 不变；同步 changelog 与 version.json 变更日志。
 
 **边界**：① Android 8+ 首次更新需用户授权「安装未知应用」，授权后走系统安装界面（系统弹窗确认，非静默安装——Android 不允许普通 App 静默安装）；② 覆盖同版本号不会触发已装 1.0.1 用户的更新提示，仅新安装/主动检查者获得新包；③ 安装来源须为 GitHub Release 直链，国内网络可能较慢，保留浏览器下载备用。
+
+## 十七、第十二轮（2026-12-02，v1.0.2）：UI 融合升级 + 项目定位改为二创
+
+用户诉求（附竞品与本项目对比图）：① 次级榜单标题太小不显眼；② 歌曲行白底框与暖阳底色色差明显、不融合；③ 右侧缺喜欢/操作按钮；④「我的」页白框同样不融合；⑤ 全项目排查同类问题；⑥ 项目性质从「维护分支」改为「源码二创」，改关于页与 README；⑦ 升 1.0.2。
+
+**一、次级榜单 UI**（`featuredRanks.tsx`）
+- 标题 alias rpx(27)→42 + letterSpacing + 「每日更新」胶囊标签；「完整榜单」改描边胶囊 + 按压态。
+- 抽取 `FeaturedSongRow` 子组件：行背景由 `surfaceGlass`（半透明白=白框）改为 `transparent`，press 时用 `accentSoft`；去掉 borderWidth，仅靠间距分区；封面 88→92、歌名 25→27。
+- 右侧新增两个入口：`useFavorite(song)` + `MusicSheet.addMusic/removeMusic(defaultSheet)` 实现「♡/♥ 喜欢」；`showPanel("MusicItemOptions", {musicItem})` 复用内置操作面板实现「⋮」。
+
+**二、主题系统 token**（`conceptTokens.ts`）
+- 新增 `surfaceFuse`（融合型卡片底）：亮色 `rgba(255,255,255,0.42)` / 暗色 `rgba(255,255,255,0.06)`，透出暖阳底色，消除白框色差。
+- 应用：mine 页时光机卡/快捷入口/歌单行/未选中页签、surpriseSongs 列表行、musicTimeline 统计卡。
+- 全项目排查结论：面板底（panelBase/Fullscreen）、导航栏（appBar/navBar）、搜索框、播放角标（playBadge）本就需实底/独立层，**保留不改**；banner 上的半透明白胶囊叠在天空图上需保证对比度，**保留**。
+
+**三、项目定位改为「源码二创」**
+- 关于页（`aboutSetting.tsx`）：措辞由「社区维护分支、与原作者无任何关联」→「基于 MusicFree 源码二次创作与深度定制的衍生作品」；新增 6 条「项目亮点」区块（暖阳主题/时光机/每日榜单/应用内更新/响应式/插件化）；署名 `by FreeTune Community`→`by FreeTune`。
+- README：整体重写，新增「✨ 亮点特色」「下载与安装」板块，「与原作的关系」明确二创性质，保留 AGPL 署名与出处（法律要求）。
+- 残留清理：errorBoundary 反馈页 GitHub Issues 从 `maotoumao/MusicFree` 改指向本项目、删除「微信公众号【一只猫头猫】」二维码块及相关 Image/ImgAsset 引用与样式；assetsConst 删除无引用的 `author`/`wechatChannel`；useOrientation/rpx/conceptTokens/uiTokens 注释里的 `FreeTune Community` 统一为 `FreeTune`。
+- 合规底线：AGPL-3.0 与原作者署名/代码出处全部保留（不可删），仅去除不属于本项目的推广渠道与误导性定位表述。
+
+**验证**：TSC 0 错误、ESLint 0 error（仅既有 exhaustive-deps 警告）。
+
+**版本**：`package.json` 1.0.1→1.0.2，`versionCode` 自动换算 1000002；version.json 同步变更日志与 v1.0.2 apk 直链；编译验签后发布 Release v1.0.2。

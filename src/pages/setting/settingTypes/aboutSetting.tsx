@@ -5,20 +5,31 @@ import DeviceInfo from "react-native-device-info";
 import Divider from "@/components/base/divider";
 import LinkText from "@/components/base/linkText";
 import ThemeText from "@/components/base/themeText";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import useCheckUpdate from "@/hooks/useCheckUpdate.ts";
 import useOrientation from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 
 /**
- * 关于页（FreeTune Community）
+ * 关于页（FreeTune 独立二创版）
  *
- * 原文件是上游作者的自我介绍（公众号 / B站 / 小红书 / 官网二维码），
- * 二次分发时必须替换：那些渠道不属于本项目，继续保留会误导用户。
- * 但 AGPL-3.0 要求保留原作者署名与代码出处，因此单独保留「代码出处」一节。
+ * 项目性质：基于 maotoumao/MusicFree 开源源码进行的二次创作 / 深度定制版本，
+ * 不是上游的官方分支，也不是简单的"维护移植"，而是拥有独立设计语言与功能路线
+ * 的衍生作品。上游作者的署名与代码出处按 AGPL-3.0 保留（法律要求，不可删除）。
  */
+const FEATURES = [
+    { title: "暖阳主题", desc: "奶油白底 · 杏橙主色 · 昼夜双形态，统一设计语言" },
+    { title: "音乐时光机", desc: "统计你的收听时长、播放次数与音乐口味画像" },
+    { title: "每日榜单", desc: "一路狂飙 / 今日尝鲜 / 大家都在听，每日上新" },
+    { title: "应用内更新", desc: "发现新版本可直接下载安装，无需跳转浏览器" },
+    { title: "响应式适配", desc: "折叠屏 / 平板 / 分屏自动重排布局" },
+    { title: "插件化音源", desc: "播放与搜索能力由插件提供，自由安装、不内置音源" },
+];
+
 export default function AboutSetting() {
     const checkAndShowResult = useCheckUpdate();
     const orientation = useOrientation();
+    const palette = useConceptPalette();
 
     return (
         <View
@@ -46,25 +57,46 @@ export default function AboutSetting() {
                 style={style.scrollView}>
                 <ThemeText fontSize="title">关于本项目</ThemeText>
                 <ThemeText style={style.content}>
-                    FreeTune 是一个
-                    <ThemeText fontWeight="bold">社区维护分支</ThemeText>
-                    ，基于
+                    FreeTune 是一款基于
                     <LinkText linkTo="https://github.com/maotoumao/MusicFree">
                         MusicFree
                     </LinkText>
-                    的源码继续开发，
-                    <ThemeText fontWeight="bold">
-                        非官方版本，与原作者无任何关联
-                    </ThemeText>
-                    。原作者的代码与设计是整个项目的基础。
+                    开源源码进行
+                    <ThemeText fontWeight="bold">二次创作与深度定制</ThemeText>
+                    的免费音乐播放器。它拥有独立的「暖阳」设计语言、音乐时光机、
+                    每日榜单与响应式布局，是一份功能和视觉都重新打磨过的
+                    <ThemeText fontWeight="bold">衍生作品</ThemeText>
+                    ，并非上游的官方版本。
                 </ThemeText>
                 <ThemeText style={style.content}>
                     项目仓库：
                     <LinkText linkTo="https://github.com/oynana8023/FreeTune-Player">
                         github.com/oynana8023/FreeTune-Player
                     </LinkText>
-                    ，问题反馈与版本发布都在这里。
+                    ，问题反馈与新版本发布都在这里。
                 </ThemeText>
+
+                <Divider style={style.content} />
+
+                <ThemeText fontSize="title" style={style.sectionTitle}>
+                    项目亮点
+                </ThemeText>
+                {FEATURES.map(f => (
+                    <View key={f.title} style={style.featureRow}>
+                        <View
+                            style={[
+                                style.featureDot,
+                                { backgroundColor: palette.accent },
+                            ]}
+                        />
+                        <View style={style.featureBody}>
+                            <ThemeText fontWeight="bold" style={style.featureTitle}>
+                                {f.title}
+                            </ThemeText>
+                            <ThemeText style={style.featureDesc}>{f.desc}</ThemeText>
+                        </View>
+                    </View>
+                ))}
 
                 <Divider style={style.content} />
 
@@ -77,7 +109,7 @@ export default function AboutSetting() {
                     1. 二次分发版必须同样遵循 AGPL-3.0 协议，开源且免费
                 </ThemeText>
                 <ThemeText style={style.content}>
-                    2. 打包、分发时请保留代码出处：
+                    2. 打包、分发时请保留原作者署名与代码出处：
                     https://github.com/maotoumao/MusicFree
                 </ThemeText>
                 <ThemeText style={style.content}>
@@ -97,7 +129,7 @@ export default function AboutSetting() {
                     本软件不内置任何音乐内容，也不提供任何音源，仅作为本地播放器与插件容器使用。
                 </ThemeText>
 
-                <ThemeText style={style.content}>by FreeTune Community</ThemeText>
+                <ThemeText style={style.content}>by FreeTune</ThemeText>
             </ScrollView>
         </View>
     );
@@ -127,6 +159,33 @@ const style = StyleSheet.create({
     content: {
         marginTop: rpx(24),
         lineHeight: rpx(48),
+    },
+    sectionTitle: {
+        marginTop: rpx(12),
+    },
+    featureRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        marginTop: rpx(22),
+    },
+    featureDot: {
+        width: rpx(12),
+        height: rpx(12),
+        borderRadius: rpx(6),
+        marginTop: rpx(14),
+        marginRight: rpx(18),
+    },
+    featureBody: {
+        flex: 1,
+    },
+    featureTitle: {
+        fontSize: rpx(28),
+        lineHeight: rpx(40),
+    },
+    featureDesc: {
+        fontSize: rpx(23),
+        lineHeight: rpx(36),
+        marginTop: rpx(2),
     },
     scrollView: {
         flex: 1,

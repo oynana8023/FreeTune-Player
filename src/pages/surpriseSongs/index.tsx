@@ -106,7 +106,7 @@ export default function SurpriseSongs() {
                 style={({ pressed }) => [
                     styles.songRow,
                     {
-                        backgroundColor: palette.surfaceGlass,
+                        backgroundColor: palette.surfaceFuse,
                         borderColor: palette.divider,
                         opacity: pressed ? 0.7 : 1,
                     },

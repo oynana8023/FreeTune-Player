@@ -58,7 +58,7 @@ export default function MusicTimeline() {
     }, [stats.entries, rankTab]);
 
     const card = {
-        backgroundColor: palette.surfaceGlass,
+        backgroundColor: palette.surfaceFuse,
         borderColor: palette.divider,
     } as const;
 

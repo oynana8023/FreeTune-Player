@@ -2,7 +2,7 @@ import { ViewStyle, StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 
 /**
- * 设计 Token（FreeTune Community · 概念版风格）
+ * 设计 Token（FreeTune · 概念版风格）
  *
  * 参考酷狗概念版的视觉语言：玻璃拟态、通透、圆润、克制、留白。
  * 目标是把散落在各页面的魔法数字收敛为统一的设计变量，

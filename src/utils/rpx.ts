@@ -1,7 +1,7 @@
 import { Dimensions, ScaledSize } from "react-native";
 
 /**
- * 响应式尺寸工具（FreeTune Community 改造）
+ * 响应式尺寸工具（FreeTune 改造）
  *
  * 【改造说明】原实现把 windowWidth/windowHeight/minWindowEdge 在模块加载时
  * 算成常量，折叠屏展开/分屏/旋转后不会重算，是全项目尺寸的“定时炸弹”。

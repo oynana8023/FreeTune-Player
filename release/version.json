@@ -1,17 +1,17 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "changeLog": [
-    "排行榜首页不再重复展示飙升榜/新歌榜/热歌榜，这三个榜只在「全部榜单」页保留入口，已单独成块展示",
-    "次级榜单模块（一路狂飙/今日尝鲜/大家都在听）改为竖排列表：封面在前、歌名歌手在后，去除了原榜名标注与表情图标",
-    "新增应用内直接下载并安装：更新弹窗点「立即下载并安装」即可，无需跳转浏览器",
-    "检查更新已指向本仓库 release/version.json，1.0.1 起可正常提示新版本"
+    "UI 升级：次级榜单标题放大加「每日更新」标签，歌曲列表去掉白底框、融入暖阳底色，右侧新增喜欢♡与更多操作按钮",
+    "「我的」页面优化：时光机卡/快捷入口/歌单去掉白框色差，改为透出底色的融合玻璃质感",
+    "项目定位升级为基于原作者源码的二次创作衍生作品：重写关于页（新增项目亮点）与仓库 README",
+    "清理原作者推广元素：错误反馈页改为本项目 Issues，移除上游公众号二维码"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.1",
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.2",
     "https://github.com/oynana8023/FreeTune-Player/releases"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.1/FreeTune-1.0.1-arm64-v8a-release.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.1/FreeTune-1.0.1-universal-release.apk"
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.2/FreeTune-1.0.2-arm64-v8a-release.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.2/FreeTune-1.0.2-universal-release.apk"
   }
 }

@@ -95,7 +95,7 @@ export default function Mine() {
             style={({ pressed }) => [
                 styles.sheetRow,
                 {
-                    backgroundColor: palette.surfaceGlass,
+                    backgroundColor: palette.surfaceFuse,
                     borderColor: palette.divider,
                     opacity: pressed ? 0.75 : 1,
                 },
@@ -169,7 +169,8 @@ export default function Mine() {
                 style={({ pressed }) => [
                     styles.heroCard,
                     {
-                        backgroundColor: palette.surface,
+                        backgroundColor: palette.surfaceFuse,
+                        borderColor: palette.divider,
                         shadowColor: palette.shadow,
                         opacity: pressed ? 0.92 : 1,
                     },
@@ -286,7 +287,7 @@ export default function Mine() {
                         style={({ pressed }) => [
                             styles.quickItem,
                             {
-                                backgroundColor: palette.surface,
+                                backgroundColor: palette.surfaceFuse,
                                 borderColor: palette.divider,
                                 opacity: pressed ? 0.7 : 1,
                             },
@@ -335,7 +336,7 @@ export default function Mine() {
                                         {
                                             backgroundColor: active
                                                 ? palette.accentSoft
-                                                : palette.surfaceGlass,
+                                                : palette.surfaceFuse,
                                             borderColor: active
                                                 ? palette.accent
                                                 : palette.divider,
@@ -477,10 +478,11 @@ const styles = StyleSheet.create({
     heroCard: {
         borderRadius: rpx(32),
         padding: rpx(28),
-        shadowOpacity: 0.7,
-        shadowRadius: rpx(24),
-        shadowOffset: { width: 0, height: rpx(8) },
-        elevation: 3,
+        borderWidth: StyleSheet.hairlineWidth,
+        shadowOpacity: 0.35,
+        shadowRadius: rpx(18),
+        shadowOffset: { width: 0, height: rpx(6) },
+        elevation: 2,
     },
     heroTop: {
         flexDirection: "row",

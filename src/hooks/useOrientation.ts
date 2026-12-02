@@ -4,7 +4,7 @@ import { useWindowDimensions } from "react-native";
 import { useHinge } from "@/native/duoHinge";
 
 /**
- * 屏幕形态 / 断点系统（FreeTune Community 改造）
+ * 屏幕形态 / 断点系统（FreeTune 改造）
  *
  * 【兼容】default 导出 useOrientation() 仍返回 "vertical" | "horizontal"，
  *   全项目既有判断（orientation === "horizontal"）零改动继续可用。
