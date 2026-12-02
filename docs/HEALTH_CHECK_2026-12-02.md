@@ -324,3 +324,23 @@
 - `musicQuality.tsx`（音质切换面板）：当前生效项高亮（primary 色 + bold）+ 右侧对勾图标，仅 `type === "play"` 场景标记；面板 item 改横向布局（space-between）。让「打开面板即可见当前项」，与胶囊形成闭环。
 
 **验证**：TSC 0 错误；ESLint 0 error/0 warning（--fix 修正 1 处缩进）；Metro bundle 打包通过。未改业务逻辑，未重编 APK、未提交推送。
+
+## 二十二、第十六轮（2026-12-02，覆盖 v1.0.2）：设置项「生效」全量排查
+
+用户反馈：很多设置项感觉没生效（红框标出「使用移动网络播放」「通知栏显示关闭按钮」），要求全项目所有功能逐项检查。
+
+**方法**：逐项追踪 50 个配置 key 的完整链路——写入(setConfig/useAppConfig) → 读取(getConfig 的调用点) → 是否真正影响行为。确认所有服务注入的都是 appConfig 单例（bootstrap 第34-39行），读写同一 MMKV，值本身即时更新，排除数据层问题。
+
+**结论分类**：
+- ✓ 44 项即时生效：历史条数、搜索/专辑点击、歌单排序、同时播放、duck 行为(暂停/降音量+幅度)、失败换源/自动暂停、播放/下载音质与优先级、下载路径/并发/移动网络下载、移动网络播放、详情页常亮、桌面歌词开关与位置字号、自动搜索歌词、清缓存等。其中「使用移动网络播放」关闭后在 WiFi 下本就无变化（符合预期，用户截图正是 WiFi）。
+- ⚠ 5 项仅启动时读取（bootstrap），需重启 App：`showExitOnNotification`、`autoPlayWhenAppStart`、`autoUpdatePlugin`、`maxCacheSize`、启动恢复音量。无配置变更监听。
+- ✗ 1 个真 bug：`basic.associateLyricType` 在歌词页入口 `lyricOperations.tsx` 的读取分支被注释，无条件走 SearchLrc，只有歌曲「更多」菜单入口正确读取。
+
+**修复（用户选「全部修复 + 删除通知栏关闭按钮项」）**：
+1. bug：`lyricOperations.tsx` 恢复读取 `basic.associateLyricType`，input→AssociateLrc、search→SearchLrc，与 musicItemOptions 一致；补 Config 导入。
+2. 删除「通知栏显示关闭按钮」设置项：设置页 UI/useAppConfig、三语言 i18n、i18n 类型、`config.d.ts` 类型、迁移映射全部移除；bootstrap 通知能力固定为 Play/Pause/Next/Prev 四件套（不含 Stop）。理由：多数系统通知样式不显示该按钮，形同虚设。
+3. 需重启项提示：给「启动自动播放/自动更新插件/音乐缓存上限」三语言文案加「重启后生效 / restart required」。
+4. 默认值显示空白：`musicOrderInLocalSheet` 原默认 `?? "end"` 不在候选，显示空白且与实际(不排序)不符；新增 `SortType.None` 选项「不排序（默认）」并将默认改为 `SortType.None`，三语言 i18n + 类型同步。消费端本就支持 None 走不排序，行为一致。
+
+**改动文件**：`lyricOperations.tsx`、`bootstrap.ts`、`basicSetting.tsx`、`appConfig.ts`、`config.d.ts`、`types/core/i18n/index.d.ts`、三语言 json。
+**验证**：TSC 0 错误；ESLint 0 error/0 warning；Metro bundle 通过；showExitOnNotification 全项目 0 残留。未改业务逻辑、未重编 APK、未提交推送。

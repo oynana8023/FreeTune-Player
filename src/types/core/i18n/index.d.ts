@@ -285,7 +285,6 @@ export interface ILanguageData {
     "basicSettings.associateLyricType": string; // 关联歌词类型
     "basicSettings.associateLyricType.input": string; // 输入
     "basicSettings.associateLyricType.search": string; // 搜索
-    "basicSettings.showExitOnNotification": string; // 通知中显示退出
     "basicSettings.sheetAndAlbum": string; // 歌单和专辑
     "basicSettings.clickMusicInSearch": string; // 点击搜索中的音乐
     "basicSettings.clickMusicInSearch.playMusic": string; // 播放歌曲
@@ -295,6 +294,7 @@ export interface ILanguageData {
     "basicSettings.clickMusicInAlbum.playAlbum": string; // 播放专辑
     
     "basicSettings.musicOrderInLocalSheet": string; // 新建歌单时默认歌曲排序
+    "basicSettings.musicOrderInLocalSheet.none": string; // 不排序（默认）
     "basicSettings.musicOrderInLocalSheet.title": string; // 按歌曲名排序
     "basicSettings.musicOrderInLocalSheet.artist": string; // 按作者名排序
     "basicSettings.musicOrderInLocalSheet.album": string; // 按专辑名排序

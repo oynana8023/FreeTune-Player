@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import rpx from "@/utils/rpx";
 import { iconSizeConst } from "@/constants/uiConst";
 import TranslationIcon from "@/assets/icons/translation.svg";
-import { useAppConfig } from "@/core/appConfig";
+import Config, { useAppConfig } from "@/core/appConfig";
 import useColors from "@/hooks/useColors";
 import Toast from "@/utils/toast";
 import { hidePanel, showPanel } from "@/components/panels/usePanel";
@@ -79,18 +79,18 @@ export default function LyricOperations(props: ILyricOperationsProps) {
                     if (!currentMusic) {
                         return;
                     }
-                    // if (
-                    //     Config.get('setting.basic.associateLyricType') ===
-                    //     'input'
-                    // ) {
-                    //     showPanel('AssociateLrc', {
-                    //         musicItem: currentMusic,
-                    //     });
-                    // } else {
-                    showPanel("SearchLrc", {
-                        musicItem: currentMusic,
-                    });
-                    // }
+                    // 与歌曲「更多」菜单保持一致：按设置的关联方式打开对应面板
+                    if (
+                        Config.getConfig("basic.associateLyricType") === "input"
+                    ) {
+                        showPanel("AssociateLrc", {
+                            musicItem: currentMusic,
+                        });
+                    } else {
+                        showPanel("SearchLrc", {
+                            musicItem: currentMusic,
+                        });
+                    }
                 }}
             />
             <TranslationIcon

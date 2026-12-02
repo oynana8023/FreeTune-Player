@@ -120,7 +120,6 @@ export default function BasicSetting() {
     const maxHistoryLen = useAppConfig("basic.maxHistoryLen");
     const autoUpdatePlugin = useAppConfig("basic.autoUpdatePlugin");
     const associateLyricType = useAppConfig("basic.associateLyricType");
-    const showExitOnNotification = useAppConfig("basic.showExitOnNotification");
     const musicOrderInLocalSheet = useAppConfig("basic.musicOrderInLocalSheet");
     const tryChangeSourceWhenPlayFail = useAppConfig("basic.tryChangeSourceWhenPlayFail");
 
@@ -149,11 +148,6 @@ export default function BasicSetting() {
                     "basic.maxHistoryLen",
                     [20, 50, 100, 200, 500],
                     maxHistoryLen ?? 50,
-                ),
-                createSwitch(
-                    t("basicSettings.showExitOnNotification"),
-                    "basic.showExitOnNotification",
-                    showExitOnNotification ?? false,
                 ),
             ],
         },
@@ -184,14 +178,16 @@ export default function BasicSetting() {
                     t("basicSettings.musicOrderInLocalSheet"),
                     "basic.musicOrderInLocalSheet",
                     [
+                        SortType.None,
                         SortType.Title,
                         SortType.Artist,
                         SortType.Album,
                         SortType.Newest,
                         SortType.Oldest,
                     ],
-                    musicOrderInLocalSheet ?? "end",
+                    musicOrderInLocalSheet ?? SortType.None,
                     {
+                        [SortType.None]: t("basicSettings.musicOrderInLocalSheet.none"),
                         [SortType.Title]: t("basicSettings.musicOrderInLocalSheet.title"),
                         [SortType.Artist]: t("basicSettings.musicOrderInLocalSheet.artist"),
                         [SortType.Album]: t("basicSettings.musicOrderInLocalSheet.album"),

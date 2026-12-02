@@ -70,10 +70,6 @@ class AppConfig implements IAppConfig {
                 ],
                 ["setting.basic.associateLyricType", "basic.associateLyricType"],
                 [
-                    "setting.basic.showExitOnNotification",
-                    "basic.showExitOnNotification",
-                ],
-                [
                     "setting.basic.musicOrderInLocalSheet",
                     "basic.musicOrderInLocalSheet",
                 ],
