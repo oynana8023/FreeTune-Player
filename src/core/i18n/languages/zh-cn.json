@@ -422,7 +422,6 @@
     "panel.desktopLyricStyle.dual": "双行",
     "panel.desktopLyricStyle.originalColor": "原文颜色",
     "panel.desktopLyricStyle.translationColor": "译文颜色",
-    "panel.desktopLyricStyle.lockedTip": "歌词已锁定，请先点击卡片右上角解锁",
     "panel.setFontSize.small": "小",
     "panel.setFontSize.standard": "标准",
     "panel.setFontSize.large": "大",

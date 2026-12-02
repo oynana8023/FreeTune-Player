@@ -509,7 +509,6 @@ export interface ILanguageData {
     "panel.desktopLyricStyle.dual": string; // 双行
     "panel.desktopLyricStyle.originalColor": string; // 原文颜色
     "panel.desktopLyricStyle.translationColor": string; // 译文颜色
-    "panel.desktopLyricStyle.lockedTip": string; // 锁定提示
     "panel.setFontSize.title": string; // 设置字体大小
     "panel.setFontSize.small": string; // 小
     "panel.setFontSize.standard": string; // 标准

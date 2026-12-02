@@ -25,7 +25,6 @@ export type DesktopLyricAction =
     | "next" // 下一首
     | "settings" // 打开歌词样式设置面板（保留，供旧调用）
     | "lockChanged" // 锁定状态变化（带 locked 字段）
-    | "lockedTap" // 锁定态下点了歌词（提示先解锁）
     | "close" // 关闭桌面歌词
     | "customColor" // 卡片内自定义色（带 value: "original" | "translation"）
     | "fontSizeChanged" // 卡片内字号变化（带 value）

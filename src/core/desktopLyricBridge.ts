@@ -277,9 +277,8 @@ class DesktopLyricBridge implements IInjectable {
             case "lockChanged":
                 this.appConfig.setConfig("lyric.desktopLocked", !!payload.locked);
                 break;
-            case "lockedTap":
-                Toast.warn(i18n.t("panel.desktopLyricStyle.lockedTip"));
-                break;
+            // lockedTap 已移除：锁定态误触完全静默，不再弹任何提示，
+            // 避免看小说等场景下误触导致反复弹窗。解锁改为在悬浮窗上长按。
             }
         } catch (e) {
             errorLog("桌面歌词控制失败", e);

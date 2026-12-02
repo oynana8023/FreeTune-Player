@@ -48,6 +48,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         private const val EVENT = "DesktopLyricControl"
         private const val AUTO_HIDE_MS = 5000L
         private const val TOUCH_SLOP_DP = 6f
+        private const val LONG_PRESS_MS = 600L
 
         // 暖阳预设配色：每套 = [原文色, 译文色]
         // 默认暖阳杏橙 + 奶油白，其余为暖阳系衍生色，均带浅色译文保证任意壁纸清晰。
@@ -73,12 +74,12 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var customTabBtn: TextView? = null
     private var presetRow: LinearLayout? = null
     private var customRow: LinearLayout? = null
+    private var topRow: LinearLayout? = null
     private var lyricOriginal: TextView? = null
     private var lyricTranslation: TextView? = null
     private var dualLineBtn: TextView? = null
     private var opacityLabel: TextView? = null
     private var sizeLabel: TextView? = null
-    private var appMark: TextView? = null
 
     private var windowWidth = 0
     private var windowHeight = 0
@@ -106,6 +107,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     private var downRawY = 0f
     private var startX = 0
     private var startY = 0
+    private var downTimeMs = 0L
 
     // ---- i18n 文案（由 JS 在 show 时传入，默认中文） ----
     private var textPreset = "预设配色"
@@ -161,6 +163,13 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun applyCardBackground() {
+        if (!expanded) {
+            // 收起态：完全透明无背景、无边框，只留歌词文字
+            root?.background = null
+            root?.setPadding(0, 0, 0, 0)
+            return
+        }
+        root?.setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
         val bg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(18f).toFloat()
@@ -217,27 +226,15 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
         }
 
-        // ---- 顶部行：标识 + 关闭 ----
-        val topRow = LinearLayout(reactContext).apply {
+        // ---- 顶部行：仅展开态显示的关闭按钮（音符标识已移除）----
+        topRow = LinearLayout(reactContext).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        appMark = TextView(reactContext).apply {
-            text = "♪"
-            textSize = sp(15f)
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#FFFFFFFF"))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#FFDF7B45"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(24f), dp(24f))
-        }
-        topRow.addView(appMark)
         val closeBtn = TextView(reactContext).apply {
             text = "×"
             textSize = sp(20f)
@@ -246,13 +243,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { gravity = Gravity.END; marginStart = dp(8f) }
+            )
         }.also { buttons.add(Btn("close", it)) }
-        val spacer = View(reactContext).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        }
-        topRow.addView(spacer)
-        topRow.addView(closeBtn)
+        topRow?.addView(closeBtn)
         root?.addView(topRow)
 
         // ---- 双行歌词 ----
@@ -563,6 +556,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 downRawY = event.rawY
                 startX = lp.x
                 startY = lp.y
+                downTimeMs = System.currentTimeMillis()
                 dragging = false
                 resetAutoHide()
                 return true
@@ -588,7 +582,12 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                     return true
                 }
                 val action = hitTest(event.rawX, event.rawY)
-                if (action != null) performAction(action) else onLyricAreaTap()
+                if (action != null) {
+                    performAction(action)
+                } else {
+                    val heldMs = System.currentTimeMillis() - downTimeMs
+                    onLyricAreaTap(heldMs)
+                }
                 resetAutoHide()
                 return true
             }
@@ -610,12 +609,29 @@ class LyricView(private val reactContext: ReactApplicationContext) {
         return null
     }
 
-    private fun onLyricAreaTap() {
-        if (!expanded) {
-            if (locked) {
-                emit("lockedTap")
-                return
+    /**
+     * 点击歌词区域：
+     * - 锁定态：单击/误触完全静默（不发事件、不弹窗、不展开，避免看小说等场景被打扰）；
+     *   仅长按（>=600ms）时静默解锁并展开，作为不弹窗的解锁途径。
+     * - 未锁定：点击收起态歌词展开控制栏。
+     */
+    private fun onLyricAreaTap(heldMs: Long) {
+        if (locked) {
+            if (heldMs >= LONG_PRESS_MS && !expanded) {
+                // 长按静默解锁：不发 lockedTap，不弹任何提示
+                locked = false
+                updateLockIcon()
+                expanded = true
+                applyExpandedState()
+                val args = Arguments.createMap().apply {
+                    putString("action", "lockChanged")
+                    putBoolean("locked", false)
+                }
+                runCatching { reactContext.emitDeviceEvent(EVENT, args) }
             }
+            return
+        }
+        if (!expanded) {
             expanded = true
             applyExpandedState()
         }
@@ -677,7 +693,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
     }
 
     private fun applyExpandedState() {
-        controlRow?.visibility = if (expanded) View.VISIBLE else View.GONE
+        val chromeVisibility = if (expanded) View.VISIBLE else View.GONE
+        topRow?.visibility = chromeVisibility
+        controlRow?.visibility = chromeVisibility
         if (!expanded) {
             settingsOpen = false
             settingsPanel?.visibility = View.GONE
@@ -779,6 +797,7 @@ class LyricView(private val reactContext: ReactApplicationContext) {
 
     private fun resetViews() {
         root = null
+        topRow = null
         controlRow = null
         settingsPanel = null
         lyricOriginal = null
