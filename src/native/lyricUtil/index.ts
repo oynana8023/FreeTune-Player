@@ -64,12 +64,8 @@ interface ILyricUtil extends NativeModule {
         textColor: string | null,
         backgroundColor: string | null,
     ) => Promise<void>;
-    /** 设置桌面歌词样式（颜色/字号/透明度） */
-    setDesktopStyle: (
-        color: string | null,
-        fontSize: number | null,
-        opacity: number | null,
-    ) => Promise<void>;
+    /** 设置桌面歌词样式（颜色/字号/透明度），用对象传参避免 null 拆箱崩溃 */
+    setDesktopStyle: (style: IDesktopLyricStyle) => Promise<void>;
     /** 同步播放态（更新播放/暂停图标） */
     setDesktopPlaying: (playing: boolean) => Promise<void>;
     /** 同步收藏态（更新收藏图标） */

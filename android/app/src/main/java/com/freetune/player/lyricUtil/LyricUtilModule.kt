@@ -55,28 +55,31 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                     if (options == null) {
                         return@apply
                     }
-                    if (options.hasKey("topPercent")) {
+                    // 每个字段都做 hasKey + isNull 双重检查：
+                    // JS 侧 Config 里未写入的新 key 会以 undefined/null 传过来，
+                    // 直接 getDouble 会在 native 线程拆箱 null 导致进程崩溃。
+                    if (options.hasKey("topPercent") && !options.isNull("topPercent")) {
                         put("topPercent", options.getDouble("topPercent"))
                     }
-                    if (options.hasKey("leftPercent")) {
+                    if (options.hasKey("leftPercent") && !options.isNull("leftPercent")) {
                         put("leftPercent", options.getDouble("leftPercent"))
                     }
-                    if (options.hasKey("align")) {
+                    if (options.hasKey("align") && !options.isNull("align")) {
                         put("align", options.getInt("align"))
                     }
-                    if (options.hasKey("color")) {
+                    if (options.hasKey("color") && !options.isNull("color")) {
                         options.getString("color")?.let { put("color", it) }
                     }
-                    if (options.hasKey("backgroundColor")) {
+                    if (options.hasKey("backgroundColor") && !options.isNull("backgroundColor")) {
                         options.getString("backgroundColor")?.let { put("backgroundColor", it) }
                     }
-                    if (options.hasKey("widthPercent")) {
+                    if (options.hasKey("widthPercent") && !options.isNull("widthPercent")) {
                         put("widthPercent", options.getDouble("widthPercent"))
                     }
-                    if (options.hasKey("fontSize")) {
+                    if (options.hasKey("fontSize") && !options.isNull("fontSize")) {
                         put("fontSize", options.getDouble("fontSize"))
                     }
-                    if (options.hasKey("opacity")) {
+                    if (options.hasKey("opacity") && !options.isNull("opacity")) {
                         put("opacity", options.getDouble("opacity"))
                     }
                 }
@@ -189,16 +192,30 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
         }
     }
 
-    /** 设置桌面歌词样式：歌词颜色 / 字号 / 卡片透明度。可只传部分字段，其余为 null 表示不变 */
+    /**
+     * 设置桌面歌词样式：歌词颜色 / 字号 / 卡片透明度。
+     *
+     * 用单个 ReadableMap 传参，而不是多个 primitive/Double 位置参数：
+     * React Native 在解析 primitive 数值参数时会把 JS 的 null/undefined 拆箱成 double，
+     * 一旦某字段未配置（新装/老版本升级）就会抛 NativeArgumentsParseException
+     * 并在 native 模块线程崩溃（process crash，JS 无法捕获）。
+     * 用 Map + hasKey/isNull 双重判断可彻底免疫此类问题，缺省字段表示"不变"。
+     */
     @ReactMethod
-    fun setDesktopStyle(color: String?, fontSize: Double?, opacity: Double?, promise: Promise) {
+    fun setDesktopStyle(style: ReadableMap?, promise: Promise) {
         try {
             UiThreadUtil.runOnUiThread {
-                lyricView?.setDesktopStyle(
-                    color,
-                    fontSize?.toFloat(),
-                    opacity?.toFloat(),
-                )
+                val safeStyle = style ?: Arguments.createMap()
+                val color = if (safeStyle.hasKey("color") && !safeStyle.isNull("color")) {
+                    safeStyle.getString("color")
+                } else null
+                val fontSize = if (safeStyle.hasKey("fontSize") && !safeStyle.isNull("fontSize")) {
+                    safeStyle.getDouble("fontSize").toFloat()
+                } else null
+                val opacity = if (safeStyle.hasKey("opacity") && !safeStyle.isNull("opacity")) {
+                    safeStyle.getDouble("opacity").toFloat()
+                } else null
+                lyricView?.setDesktopStyle(color, fontSize, opacity)
             }
             promise.resolve(true)
         } catch (e: Exception) {

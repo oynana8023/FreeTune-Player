@@ -44,7 +44,7 @@ export default function DesktopLyricStyle() {
         const c = next.color ?? color;
         const f = next.fontSize ?? fontSize;
         const o = next.opacity ?? opacity;
-        LyricUtil.setDesktopStyle(c, f, o);
+        LyricUtil.setDesktopStyle({ color: c, fontSize: f, opacity: o });
     };
 
     return (

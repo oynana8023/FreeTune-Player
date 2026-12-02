@@ -1,3 +1,9 @@
+`2026.12.2 v1.0.2 覆盖更新（启动闪退根治·根据真实堆栈）`
+0. 【精准定位】上一版诊断包抓到真实崩溃堆栈：NativeArgumentsParseException，constructing arguments for LyricUtil.setDesktopStyle at argument index 1，Caused by NullPointerException: Double.doubleValue() on null。根因是 bridge.syncStyle() 启动时无条件执行，把未配置的新 key(desktopFontSize=undefined→null)传给 native 的 Double 参数，RN 在 native 模块线程拆箱 null 崩溃（JS try-catch 抓不到），与桌面歌词开关无关，故每次启动必崩。
+1. 【根治】setDesktopStyle 由 3 个位置参数改为接收单个 ReadableMap 对象，native 侧对每个字段做 hasKey+isNull 双重判断并给默认值；JS 侧两处调用点改为对象传参，bridge.syncStyle 补字号16/透明度0.84默认值，彻底免疫未配置字段拆箱崩溃。
+2. 【加固】showStatusBarLyric 的 options 解析同样加 isNull 双重判断；enable() 数值补默认值。
+3. 【保留】崩溃诊断捕获器保留，若后续仍有异常可继续截图反馈。
+
 `2026.12.2 v1.0.2 覆盖更新（启动闪退修复）`
 0. 【紧急修复·启动闪退】修复桌面歌词重构版启动即闪退：原生 LyricView.showLyricWindow 在 mainHandler 异步线程里 throw 异常，脱离 Module 的 try-catch 直接抛到主线程导致进程崩溃。你之前测试开着桌面歌词（配置=true），启动自动重建卡片时一旦 addView 失败就会触发。
 1. 【原生加固】所有异步 UI 操作统一走 postSafe，异常就地捕获记录、绝不外抛；addView 前检查悬浮窗权限并单独保护；构造 View、getMetrics、setTextSize 等全部容错；无权限/环境异常时静默跳过，不影响主 App。

@@ -96,8 +96,8 @@ class DesktopLyricBridge implements IInjectable {
             color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
             backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
             widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
-            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize"),
-            opacity: this.appConfig.getConfig("lyric.desktopOpacity"),
+            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
+            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
         };
         await LyricUtil.showStatusBarLyric("FreeTune", config);
         this.appConfig.setConfig("lyric.showStatusBarLyric", true);
@@ -114,11 +114,13 @@ class DesktopLyricBridge implements IInjectable {
 
     /** 配置里的样式变更后调用，立即下发到原生卡片（设置面板外部也会用） */
     syncStyle() {
-        LyricUtil.setDesktopStyle(
-            this.appConfig.getConfig("lyric.desktopColor") ?? null,
-            this.appConfig.getConfig("lyric.desktopFontSize") ?? null,
-            this.appConfig.getConfig("lyric.desktopOpacity") ?? null,
-        );
+        // 启动时本方法无条件执行；用对象传参 + 默认值兜底，
+        // 避免未配置的新 key (undefined) 变成 null 传给 native 数值参数导致崩溃。
+        LyricUtil.setDesktopStyle({
+            color: this.appConfig.getConfig("lyric.desktopColor") ?? undefined,
+            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? 16,
+            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
+        });
     }
 
     syncLocked() {
