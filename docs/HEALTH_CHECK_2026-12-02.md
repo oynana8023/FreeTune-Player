@@ -105,3 +105,19 @@
 - 用音符圆形小图标替代 1/2/3 序号；标题「热门推荐」改为「今日惊喜」小胶囊标签，与随机抽歌语义一致。
 - 文字改为**浅底深棕**（歌名 `#4A2E20`、歌手 `rgba(74,46,32,0.6)`、标签 `#8A4B2E`），解决上一版白字在浅色天空下看不清的问题，且夜晚时段浅色胶囊上深字同样清晰。
 - 已同步清理全部废弃样式（songRow/songIndex/panelHeader/divider 等），TSC 与 ESLint 均通过。
+
+## 十、第五轮修订（2026-12-02）：播放页封面背景改真高斯模糊
+
+真机截图反馈：歌词页背景里人物五官（眼睛/鼻子/嘴）仍清晰可见，「有点吓人」。
+
+**根因**：`pages/musicDetail/components/background.tsx` 旧实现按注释「不用原生高斯模糊库」，只是把封面放大 1.24 + 压透明度 0.32 + 渐变蒙层——这只是压暗，根本不是模糊，五官不会被糊掉。
+
+**修复**：改用项目已有依赖 `react-native-svg@15.11.2` 的 `FeGaussianBlur` 做真高斯模糊，不新增原生模块：
+- `<Svg viewBox="0 0 100 100" preserveAspectRatio="slice">` + `<Image href={{uri}}>` + `<Filter id="coverBlur" x/y=-25% w/h=150%>` + `<FeGaussianBlur stdDeviation={7}>`；
+- 图片放大 124 并偏移居中、filter 区域外扩，避免模糊边缘露白；
+- stdDeviation 用 viewBox 相对单位（7），跨屏幕按相对比例缩放，五官不可辨；
+- 上层暖阳渐变蒙层保留但重调透明度（C0/90/D0），artworkWrap opacity 0.55，只留色彩氛围且歌词清晰；
+- 无封面时降级为纯主题渐变，行为不变。
+
+**验证**：TSC 0 错误、ESLint 0 error、Metro bundle 打包通过、Hermes 字节码编译通过（EXIT=0，6.1MB hbc 产物）。
+**边界**：沙箱无真机，SVG 滤镜的最终观感需在 APK 真机确认；已用浏览器 SVG 渲染做改前/改后视觉对比预览。

@@ -1,23 +1,28 @@
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
+import {
+    Svg,
+    Image as SvgImage,
+    Defs,
+    Filter,
+    FeGaussianBlur,
+} from "react-native-svg";
 
-import FastImage from "@/components/base/fastImage";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useCurrentMusic } from "@/core/trackPlayer";
 
 /**
- * 播放页 / 歌词页背景：当前歌曲封面的「朦胧玻璃」背景
+ * 播放页 / 歌词页背景：当前歌曲封面的「强模糊」氛围背景
  *
- * 设计取舍：
- * - 底层：暖阳渐变 token 打底，保证无封面/加载中时仍是完整主题色。
- * - 中层：当前歌曲封面铺满整屏并放大 1.25 倍，压到较低不透明度，
- *   只作为「若隐若现的点缀」，不与前景歌词/控件争夺注意力。
- * - 上层：暖阳渐变蒙层（主题色 → 半透明 → 主题色），既做「玻璃雾面」
- *   观感，又压掉封面的高饱和与灰褐感，保证暖阳主题一致、文字清晰。
- *
- * 不用原生高斯模糊库：避免引入原生依赖的构建/兼容风险；用「放大 +
- * 低透明度 + 渐变蒙层」在视觉上得到同样的朦胧点缀效果，且真机表现稳定。
+ * 设计取舍（2026-12-02 修订）：
+ * - 旧实现只是把封面放大 + 压低透明度 + 渐变蒙层，五官（眼睛/鼻子/嘴）仍清晰可见，
+ *   真机观感「有点吓人」。本版改用 react-native-svg 的 FeGaussianBlur 做**真高斯模糊**，
+ *   把人物五官彻底糊掉，只保留色彩氛围；不新增原生依赖（svg 已在依赖中）。
+ * - viewBox 固定 100×100 + preserveAspectRatio=slice，图片放大到 124 并偏移居中；
+ *   stdDeviation 用 viewBox 单位（7），跨屏幕按相对比例缩放，五官不可辨且不露边。
+ * - 上层暖阳渐变蒙层：压掉残余轮廓与高饱和，保证前景歌词/控件可读、主题统一。
+ * - 无封面 / 加载中：底部主题渐变打底，仍是完整暖阳背景。
  */
 export default function Background() {
     const palette = useConceptPalette();
@@ -31,7 +36,6 @@ export default function Background() {
         [musicItem?.artwork],
     );
 
-    // 暗色主题用更深的蒙层、亮色主题用偏奶油白的蒙层，前景对比度都够
     const veilColors = palette.gradient;
     const veilLocations = [0, 0.5, 1];
 
@@ -46,20 +50,48 @@ export default function Background() {
                 end={{ x: 0, y: 1 }}
             />
 
-            {/* 2. 当前封面：放大 + 低透明度，朦胧点缀 */}
+            {/* 2. 当前封面：真·高斯模糊，放大铺满，只留色彩氛围 */}
             {artwork ? (
                 <View style={styles.artworkWrap} pointerEvents="none">
-                    <FastImage source={artwork} style={styles.artwork} />
+                    <Svg
+                        width="100%"
+                        height="100%"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="xMidYMid slice">
+                        <Defs>
+                            <Filter
+                                id="coverBlur"
+                                x="-25%"
+                                y="-25%"
+                                width="150%"
+                                height="150%"
+                                filterUnits="objectBoundingBox">
+                                <FeGaussianBlur
+                                    in="SourceGraphic"
+                                    stdDeviation={7}
+                                />
+                            </Filter>
+                        </Defs>
+                        <SvgImage
+                            href={{ uri: artwork }}
+                            x="-12"
+                            y="-12"
+                            width="124"
+                            height="124"
+                            preserveAspectRatio="xMidYMid slice"
+                            filter="url(#coverBlur)"
+                        />
+                    </Svg>
                 </View>
             ) : null}
 
-            {/* 3. 玻璃雾面蒙层：压住封面饱和度，保证文字可读、主题统一 */}
+            {/* 3. 玻璃雾面蒙层：进一步压掉残余轮廓，保证文字可读、主题统一 */}
             <LinearGradient
                 style={StyleSheet.absoluteFillObject}
                 colors={[
-                    veilColors[0] + "C4",
-                    veilColors[1] + "8F",
-                    veilColors[2] + "D6",
+                    veilColors[0] + "C0",
+                    veilColors[1] + "90",
+                    veilColors[2] + "D0",
                 ]}
                 locations={[0, 0.5, 1]}
                 start={{ x: 0, y: 0 }}
@@ -71,17 +103,10 @@ export default function Background() {
 }
 
 const styles = StyleSheet.create({
-    // 让封面能放大而不露边：容器裁剪，图片本身放大并居中
+    // 容器裁剪 + 低透明度：模糊后的封面只作氛围点缀，不与歌词争注意力
     artworkWrap: {
         ...StyleSheet.absoluteFillObject,
         overflow: "hidden",
-        opacity: 0.32,
-    },
-    artwork: {
-        position: "absolute",
-        top: "-12%",
-        left: "-12%",
-        width: "124%",
-        height: "124%",
+        opacity: 0.55,
     },
 });
