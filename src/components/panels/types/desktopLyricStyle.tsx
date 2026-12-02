@@ -27,7 +27,10 @@ export default function DesktopLyricStyle() {
     const colors = useColors();
 
     const [color, setColor] = useState(
-        Config.getConfig("lyric.desktopColor") ?? "#4A3628",
+        Config.getConfig("lyric.desktopColor") ?? "#F0A26E",
+    );
+    const [translationColor, setTranslationColor] = useState(
+        Config.getConfig("lyric.desktopTranslationColor") ?? "#FFF3E6",
     );
     const [fontSize, setFontSize] = useState(
         Config.getConfig("lyric.desktopFontSize") ?? 16,
@@ -38,13 +41,20 @@ export default function DesktopLyricStyle() {
 
     const pushStyle = (next: {
         color?: string;
+        translationColor?: string;
         fontSize?: number;
         opacity?: number;
     }) => {
         const c = next.color ?? color;
+        const tc = next.translationColor ?? translationColor;
         const f = next.fontSize ?? fontSize;
         const o = next.opacity ?? opacity;
-        LyricUtil.setDesktopStyle({ color: c, fontSize: f, opacity: o });
+        LyricUtil.setDesktopStyle({
+            color: c,
+            translationColor: tc,
+            fontSize: f,
+            opacity: o,
+        });
     };
 
     return (
@@ -79,6 +89,34 @@ export default function DesktopLyricStyle() {
                                 style={[
                                     styles.colorSwatch,
                                     { backgroundColor: color },
+                                ]}
+                            />
+                        </ListItem>
+
+                        {/* 译文颜色 */}
+                        <ListItem
+                            withHorizontalPadding
+                            onPress={() => {
+                                hidePanel();
+                                showPanel("ColorPicker", {
+                                    defaultColor: translationColor,
+                                    closePanelWhenSelected: false,
+                                    onSelected: (selected: Color) => {
+                                        const hex = selected.hex().toString();
+                                        setTranslationColor(hex);
+                                        Config.setConfig("lyric.desktopTranslationColor", hex);
+                                        pushStyle({ translationColor: hex });
+                                        showPanel("DesktopLyricStyle");
+                                    },
+                                });
+                            }}>
+                            <ListItem.Content
+                                title={t("panel.desktopLyricStyle.translationColor")}
+                            />
+                            <View
+                                style={[
+                                    styles.colorSwatch,
+                                    { backgroundColor: translationColor },
                                 ]}
                             />
                         </ListItem>

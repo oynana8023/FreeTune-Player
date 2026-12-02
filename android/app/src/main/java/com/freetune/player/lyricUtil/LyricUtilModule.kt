@@ -82,6 +82,25 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                     if (options.hasKey("opacity") && !options.isNull("opacity")) {
                         put("opacity", options.getDouble("opacity"))
                     }
+                    // 新卡片样式字段
+                    if (options.hasKey("lyricColor") && !options.isNull("lyricColor")) {
+                        options.getString("lyricColor")?.let { put("lyricColor", it) }
+                    }
+                    if (options.hasKey("translationColor") && !options.isNull("translationColor")) {
+                        options.getString("translationColor")?.let { put("translationColor", it) }
+                    }
+                    if (options.hasKey("presetIndex") && !options.isNull("presetIndex")) {
+                        put("presetIndex", options.getInt("presetIndex"))
+                    }
+                    if (options.hasKey("dualLine") && !options.isNull("dualLine")) {
+                        put("dualLine", options.getBoolean("dualLine"))
+                    }
+                    // 设置区文案（i18n，由 JS 传入）
+                    for (key in arrayOf("tPreset", "tCustom", "tOpacity", "tDual", "tOriginalColor", "tTranslationColor")) {
+                        if (options.hasKey(key) && !options.isNull(key)) {
+                            options.getString(key)?.let { put(key, it) }
+                        }
+                    }
                 }
 
                 try {
@@ -113,6 +132,36 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
         try {
             UiThreadUtil.runOnUiThread {
                 lyricView?.setText(lyric)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 设置双行歌词：原文 / 译文 / 该歌曲是否有译文。用 Map 传参避免 null 拆箱崩溃。 */
+    @ReactMethod
+    fun setDesktopLyric(lyric: ReadableMap?, promise: Promise) {
+        try {
+            val safe = lyric ?: Arguments.createMap()
+            val original = if (safe.hasKey("original") && !safe.isNull("original")) safe.getString("original") ?: "" else ""
+            val translation = if (safe.hasKey("translation") && !safe.isNull("translation")) safe.getString("translation") ?: "" else ""
+            val hasTrans = safe.hasKey("hasTranslation") && !safe.isNull("hasTranslation") && safe.getBoolean("hasTranslation")
+            UiThreadUtil.runOnUiThread {
+                lyricView?.setLyricText(original, translation, hasTrans)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("Exception", e.message)
+        }
+    }
+
+    /** 双行（翻译）显示开关 */
+    @ReactMethod
+    fun setShowTranslation(enabled: Boolean, promise: Promise) {
+        try {
+            UiThreadUtil.runOnUiThread {
+                lyricView?.setDualLine(enabled)
             }
             promise.resolve(true)
         } catch (e: Exception) {
@@ -209,13 +258,16 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                 val color = if (safeStyle.hasKey("color") && !safeStyle.isNull("color")) {
                     safeStyle.getString("color")
                 } else null
+                val translationColor = if (safeStyle.hasKey("translationColor") && !safeStyle.isNull("translationColor")) {
+                    safeStyle.getString("translationColor")
+                } else null
                 val fontSize = if (safeStyle.hasKey("fontSize") && !safeStyle.isNull("fontSize")) {
                     safeStyle.getDouble("fontSize").toFloat()
                 } else null
                 val opacity = if (safeStyle.hasKey("opacity") && !safeStyle.isNull("opacity")) {
                     safeStyle.getDouble("opacity").toFloat()
                 } else null
-                lyricView?.setDesktopStyle(color, fontSize, opacity)
+                lyricView?.setDesktopStyle(color, translationColor, fontSize, opacity)
             }
             promise.resolve(true)
         } catch (e: Exception) {

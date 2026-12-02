@@ -6,14 +6,20 @@ import { showPanel } from "@/components/panels/usePanel";
 import { TrackPlayerEvents } from "@/core.defination/trackPlayer";
 import MusicSheet from "@/core/musicSheet";
 import {
-    DesktopLyricAction,
+    IDesktopLyricPayload,
     default as LyricUtil,
     subscribeDesktopLyric,
 } from "@/native/lyricUtil";
 import { musicIsPaused } from "@/utils/trackUtils";
 import Toast from "@/utils/toast";
 import { errorLog } from "@/utils/log";
+import i18n from "@/core/i18n";
+import PersistStatus from "@/utils/persistStatus";
 import RNTrackPlayer, { Event, State } from "react-native-track-player";
+
+/** 暖阳预设配色的默认原文/译文色（与原生 PRESETS[0] 一致） */
+const DEFAULT_LYRIC_COLOR = "#F0A26E";
+const DEFAULT_TRANSLATION_COLOR = "#FFF3E6";
 
 /**
  * 桌面歌词桥接层
@@ -45,7 +51,7 @@ class DesktopLyricBridge implements IInjectable {
     setup() {
         // ---- 上行：原生卡片控制动作 ----
         this.unsub = subscribeDesktopLyric(payload => {
-            this.onAction(payload.action, payload.locked);
+            this.onAction(payload);
         });
 
         // 播放态变化时同步播放/暂停图标
@@ -72,12 +78,38 @@ class DesktopLyricBridge implements IInjectable {
             this.syncStyle();
             this.syncLocked();
             this.syncFavorite();
+            this.syncTranslation();
             RNTrackPlayer.getPlaybackState()
                 .then(({ state }) => LyricUtil.setDesktopPlaying(!musicIsPaused(state)))
                 .catch(() => undefined);
         } catch (e) {
             errorLog("桌面歌词状态同步失败", e);
         }
+    }
+
+    /** 构建创建卡片时的 options（含暖阳样式 + 卡片内设置区文案） */
+    private buildShowConfig() {
+        return {
+            topPercent: this.appConfig.getConfig("lyric.topPercent"),
+            leftPercent: this.appConfig.getConfig("lyric.leftPercent"),
+            align: this.appConfig.getConfig("lyric.align"),
+            color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
+            backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
+            widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
+            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
+            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
+            lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR,
+            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR,
+            presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,
+            dualLine: !!PersistStatus.get("lyric.showTranslation"),
+            // 卡片内设置区文案（i18n）
+            tPreset: i18n.t("panel.desktopLyricStyle.preset"),
+            tCustom: i18n.t("panel.desktopLyricStyle.custom"),
+            tOpacity: i18n.t("panel.desktopLyricStyle.opacity"),
+            tDual: i18n.t("panel.desktopLyricStyle.dual"),
+            tOriginalColor: i18n.t("panel.desktopLyricStyle.originalColor"),
+            tTranslationColor: i18n.t("panel.desktopLyricStyle.translationColor"),
+        };
     }
 
     /**
@@ -89,17 +121,7 @@ class DesktopLyricBridge implements IInjectable {
         if (!hasPermission) {
             return false;
         }
-        const config = {
-            topPercent: this.appConfig.getConfig("lyric.topPercent"),
-            leftPercent: this.appConfig.getConfig("lyric.leftPercent"),
-            align: this.appConfig.getConfig("lyric.align"),
-            color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
-            backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-            widthPercent: this.appConfig.getConfig("lyric.widthPercent"),
-            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? 16,
-            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
-        };
-        await LyricUtil.showStatusBarLyric("FreeTune", config);
+        await LyricUtil.showStatusBarLyric("FreeTune", this.buildShowConfig());
         this.appConfig.setConfig("lyric.showStatusBarLyric", true);
         // 卡片是异步创建的，延迟一帧再同步状态，确保 setXxx 命中已存在的卡片
         setTimeout(() => this.syncAll(), 120);
@@ -117,10 +139,16 @@ class DesktopLyricBridge implements IInjectable {
         // 启动时本方法无条件执行；用对象传参 + 默认值兜底，
         // 避免未配置的新 key (undefined) 变成 null 传给 native 数值参数导致崩溃。
         LyricUtil.setDesktopStyle({
-            color: this.appConfig.getConfig("lyric.desktopColor") ?? undefined,
+            color: this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR,
+            translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR,
             fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? 16,
             opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? 0.84,
         });
+    }
+
+    /** 同步双行（翻译）开关到卡片 */
+    syncTranslation() {
+        LyricUtil.setShowTranslation(!!PersistStatus.get("lyric.showTranslation"));
     }
 
     syncLocked() {
@@ -146,7 +174,8 @@ class DesktopLyricBridge implements IInjectable {
         }
     }
 
-    private async onAction(action: DesktopLyricAction, locked?: boolean) {
+    private async onAction(payload: IDesktopLyricPayload) {
+        const { action, value } = payload;
         try {
             switch (action) {
             case "playPause": {
@@ -188,14 +217,68 @@ class DesktopLyricBridge implements IInjectable {
                 }
                 break;
             }
+            case "close":
+                this.disable();
+                break;
             case "settings":
                 showPanel("DesktopLyricStyle");
                 break;
+            case "customColor": {
+                const target = value === "translation" ? "translation" : "original";
+                const current = target === "translation"
+                    ? (this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DEFAULT_TRANSLATION_COLOR)
+                    : (this.appConfig.getConfig("lyric.desktopColor") ?? DEFAULT_LYRIC_COLOR);
+                showPanel("ColorPicker", {
+                    defaultColor: current,
+                    closePanelWhenSelected: false,
+                    onSelected: (selected: any) => {
+                        try {
+                            const hex = typeof selected?.hex === "function"
+                                ? selected.hex().toString()
+                                : String(selected);
+                            if (target === "translation") {
+                                this.appConfig.setConfig("lyric.desktopTranslationColor", hex);
+                            } else {
+                                this.appConfig.setConfig("lyric.desktopColor", hex);
+                                this.appConfig.setConfig("lyric.desktopPresetIndex", -1);
+                            }
+                            this.syncStyle();
+                        } catch (e) {
+                            errorLog("桌面歌词自定义色失败", e);
+                        }
+                    },
+                });
+                break;
+            }
+            case "fontSizeChanged":
+                if (typeof value === "number") {
+                    this.appConfig.setConfig("lyric.desktopFontSize", value);
+                }
+                break;
+            case "opacityChanged":
+                if (typeof value === "number") {
+                    this.appConfig.setConfig("lyric.desktopOpacity", value);
+                }
+                break;
+            case "dualLineChanged":
+                PersistStatus.set("lyric.showTranslation", !!value);
+                break;
+            case "presetChanged":
+                if (typeof payload.presetIndex === "number") {
+                    this.appConfig.setConfig("lyric.desktopPresetIndex", payload.presetIndex);
+                }
+                if (payload.color) {
+                    this.appConfig.setConfig("lyric.desktopColor", payload.color);
+                }
+                if (payload.translationColor) {
+                    this.appConfig.setConfig("lyric.desktopTranslationColor", payload.translationColor);
+                }
+                break;
             case "lockChanged":
-                this.appConfig.setConfig("lyric.desktopLocked", !!locked);
+                this.appConfig.setConfig("lyric.desktopLocked", !!payload.locked);
                 break;
             case "lockedTap":
-                Toast.warn("歌词已锁定，请先点击卡片右上角解锁");
+                Toast.warn(i18n.t("panel.desktopLyricStyle.lockedTip"));
                 break;
             }
         } catch (e) {

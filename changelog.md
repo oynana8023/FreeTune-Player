@@ -1,3 +1,10 @@
+`2026.12.2 v1.0.2 覆盖更新（桌面歌词按参考样式重构）`
+0. 【布局照参考·风格用暖阳】按用户参考图重构桌面歌词卡片骨架，视觉全部用 FreeTune 暖阳设计系统：顶部标识+关闭×，中部原文(主色)/译文(次色)双行独立显示，底部控制栏(锁定/上一首/播放暂停/下一首/设置带NEW红点)。
+1. 【译文按需】译文只在歌曲本身带译文且开启翻译时显示，没译文的歌保持单行；卡片内「双行」开关对应全局 translation 开关，点击即时切换并持久化。
+2. 【卡片内嵌设置区】点设置按钮在卡片内展开：预设配色圆点(6套暖阳系)/自定义色(原文+译文分别取色)/透明度滑块/A- A+字号/双行切换，全部即时生效并写回配置；通过 DeviceEventEmitter 桥接 JS 持久化。
+3. 【双行歌词推送】lyricManager 改为分别推送原文/译文/是否有译文(setDesktopLyric)，不再拼接单字符串；启动时卡片创建补全新字段与 i18n 文案。
+4. 【保留诊断器】崩溃快照捕获器保留，便于后续反馈。
+
 `2026.12.2 v1.0.2 覆盖更新（启动闪退根治·根据真实堆栈）`
 0. 【精准定位】上一版诊断包抓到真实崩溃堆栈：NativeArgumentsParseException，constructing arguments for LyricUtil.setDesktopStyle at argument index 1，Caused by NullPointerException: Double.doubleValue() on null。根因是 bridge.syncStyle() 启动时无条件执行，把未配置的新 key(desktopFontSize=undefined→null)传给 native 的 Double 参数，RN 在 native 模块线程拆箱 null 崩溃（JS try-catch 抓不到），与桌面歌词开关无关，故每次启动必崩。
 1. 【根治】setDesktopStyle 由 3 个位置参数改为接收单个 ReadableMap 对象，native 侧对每个字段做 hasKey+isNull 双重判断并给默认值；JS 侧两处调用点改为对象传参，bridge.syncStyle 补字号16/透明度0.84默认值，彻底免疫未配置字段拆箱崩溃。

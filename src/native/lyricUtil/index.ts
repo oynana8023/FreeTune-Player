@@ -23,15 +23,33 @@ export type DesktopLyricAction =
     | "prev" // 上一首
     | "playPause" // 播放/暂停
     | "next" // 下一首
-    | "settings" // 打开歌词样式设置面板
+    | "settings" // 打开歌词样式设置面板（保留，供旧调用）
     | "lockChanged" // 锁定状态变化（带 locked 字段）
-    | "lockedTap"; // 锁定态下点了歌词（提示先解锁）
+    | "lockedTap" // 锁定态下点了歌词（提示先解锁）
+    | "close" // 关闭桌面歌词
+    | "customColor" // 卡片内自定义色（带 value: "original" | "translation"）
+    | "fontSizeChanged" // 卡片内字号变化（带 value）
+    | "opacityChanged" // 卡片内透明度变化（带 value）
+    | "dualLineChanged" // 卡片内双行切换（带 value: boolean）
+    | "presetChanged"; // 卡片内预设配色变化（带 presetIndex/color/translationColor）
+
+/** 原生控制事件携带的额外数据 */
+export interface IDesktopLyricPayload {
+    action: DesktopLyricAction;
+    locked?: boolean;
+    value?: boolean | number | string;
+    presetIndex?: number;
+    color?: string;
+    translationColor?: string;
+}
 
 const DESKTOP_LYRIC_EVENT = "DesktopLyricControl";
 
 export interface IDesktopLyricStyle {
-    /** 歌词颜色，#RRGGBB 或 #RRGGBBAA */
+    /** 原文歌词颜色，#RRGGBB 或 #RRGGBBAA */
     color?: string;
+    /** 译文歌词颜色 */
+    translationColor?: string;
     /** 歌词字号（sp） */
     fontSize?: number;
     /** 卡片透明度 0.15 ~ 1 */
@@ -49,6 +67,14 @@ interface ILyricUtil extends NativeModule {
     hideStatusBarLyric: () => Promise<void>;
     /** 设置歌词文本 */
     setStatusBarLyricText: (lyric: string) => Promise<void>;
+    /** 设置双行歌词（原文 / 译文 / 是否有译文） */
+    setDesktopLyric: (payload: {
+        original: string;
+        translation: string;
+        hasTranslation: boolean;
+    }) => Promise<void>;
+    /** 设置双行（翻译）显示开关 */
+    setShowTranslation: (enabled: boolean) => Promise<void>;
     /** 设置距离顶部的距离 */
     setStatusBarLyricTop: (percent: number) => Promise<void>;
     /** 设置距离左部的距离 */
@@ -94,6 +120,8 @@ const fallbackLyricUtil: ILyricUtil = {
     showStatusBarLyric: noopAsync,
     hideStatusBarLyric: noopAsync,
     setStatusBarLyricText: noopAsync,
+    setDesktopLyric: noopAsync,
+    setShowTranslation: noopAsync,
     setStatusBarLyricTop: noopAsync,
     setStatusBarLyricLeft: noopAsync,
     setStatusBarLyricWidth: noopAsync,
@@ -135,10 +163,7 @@ LyricUtil.showStatusBarLyric = showStatusBarLyric;
  * @returns 取消订阅函数
  */
 export function subscribeDesktopLyric(
-    handler: (payload: {
-        action: DesktopLyricAction;
-        locked?: boolean;
-    }) => void,
+    handler: (payload: IDesktopLyricPayload) => void,
 ): () => void {
     const subscription = DeviceEventEmitter.addListener(
         DESKTOP_LYRIC_EVENT,

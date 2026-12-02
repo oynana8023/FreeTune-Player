@@ -49,6 +49,10 @@ export interface IAppConfigProperties {
     "lyric.desktopOpacity": number;
     /** 桌面歌词是否锁定（锁定后需先解锁才能展开） */
     "lyric.desktopLocked": boolean;
+    /** 桌面歌词译文颜色 */
+    "lyric.desktopTranslationColor": string;
+    /** 桌面歌词预设配色下标（-1 表示自定义色） */
+    "lyric.desktopPresetIndex": number;
 
     // Theme
     "theme.background": string;

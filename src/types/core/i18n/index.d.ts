@@ -504,6 +504,12 @@ export interface ILanguageData {
     "panel.desktopLyricStyle.fontSize": string; // 歌词字号
     "panel.desktopLyricStyle.opacity": string; // 卡片透明度
     "panel.desktopLyricStyle.hint": string; // 桌面歌词样式提示
+    "panel.desktopLyricStyle.preset": string; // 预设配色
+    "panel.desktopLyricStyle.custom": string; // 自定义色
+    "panel.desktopLyricStyle.dual": string; // 双行
+    "panel.desktopLyricStyle.originalColor": string; // 原文颜色
+    "panel.desktopLyricStyle.translationColor": string; // 译文颜色
+    "panel.desktopLyricStyle.lockedTip": string; // 锁定提示
     "panel.setFontSize.title": string; // 设置字体大小
     "panel.setFontSize.small": string; // 小
     "panel.setFontSize.standard": string; // 标准
