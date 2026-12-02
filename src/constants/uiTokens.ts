@@ -103,6 +103,15 @@ export const MAX_CONTENT_WIDTH = 880;
  */
 export const MAX_DUAL_PANE_WIDTH = 1600;
 
+/**
+ * 桌面/平板式左侧导航栏宽度（固定 dp，不随 rpx 短边基准失真）。
+ * 参考同类音乐软件横屏/平板版：左侧是常驻的分组导航 + 歌单列表 + 底部迷你播放条。
+ * 低于 DESKTOP_SHELL_MIN_WIDTH 的窗口不做桌面式改造，保持竖屏单栏。
+ */
+export const DESKTOP_SIDEBAR_WIDTH = 232;
+/** 启用桌面式布局的最小窗口宽度（dp）：横屏手机 / 折叠内屏 / 平板 / 电脑 */
+export const DESKTOP_SHELL_MIN_WIDTH = 720;
+
 export default {
     radius,
     spacing,
@@ -113,4 +122,6 @@ export default {
     tintAlpha,
     MAX_CONTENT_WIDTH,
     MAX_DUAL_PANE_WIDTH,
+    DESKTOP_SIDEBAR_WIDTH,
+    DESKTOP_SHELL_MIN_WIDTH,
 };

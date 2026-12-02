@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useWindowDimensions } from "react-native";
 import { useHinge } from "@/native/duoHinge";
 import { refreshWindowSize } from "@/utils/rpx";
+import { DESKTOP_SHELL_MIN_WIDTH } from "@/constants/uiTokens";
 
 /**
  * 屏幕形态 / 断点系统（FreeTune 改造）
@@ -171,4 +172,22 @@ export function useFoldableLayout(): FoldLayout {
     }
 
     return dualPane ? "dualPane" : "compact";
+}
+
+/**
+ * 是否启用「桌面式外框布局」（左侧常驻导航栏 + 右侧内容区 + 底部播放条）。
+ *
+ * 与 useDualPane 的区别：
+ *   - useDualPane 管的是「播放页/歌词页」内部的封面/歌词双栏；
+ *   - useDesktopShell 管的是「整个 App 外壳」——首页、我的、榜单、搜索等
+ *     所有页面共用一套左侧导航，对齐同类软件横屏/平板/电脑端布局。
+ *
+ * 触发条件是窗口宽度 >= DESKTOP_SHELL_MIN_WIDTH（横屏手机 / 折叠内屏 /
+ * 平板 / 电脑），帐篷模式（铰链半开）下主动关闭，避免导航被折痕遮挡。
+ */
+export function useDesktopShell(): boolean {
+    const { width } = useWindowDimensions();
+    const hinge = useHinge();
+    const tabletop = hinge?.status === "partiallyOpen" && hinge.angle < 160;
+    return width >= DESKTOP_SHELL_MIN_WIDTH && !tabletop;
 }

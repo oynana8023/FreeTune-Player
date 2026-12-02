@@ -17,6 +17,7 @@ import { StatusBar } from "react-native";
 import { ReduceMotion, ReducedMotionConfig } from "react-native-reanimated";
 import { routes } from "@/core/router/routes.tsx";
 import ErrorBoundary from "@/components/errorBoundary";
+import DesktopShell from "@/components/desktopShell";
 
 /**
  * 字体颜色
@@ -39,21 +40,25 @@ export default function Pages() {
                 <SafeAreaProvider>
                     <NavigationContainer theme={theme}>
                         <PageBackground />
-                        <Stack.Navigator
-                            initialRouteName={routes[0].path}
-                            screenOptions={{
-                                headerShown: false,
-                                animation: "slide_from_right",
-                                animationDuration: 100,
-                            }}>
-                            {routes.map(route => (
-                                <Stack.Screen
-                                    key={route.path}
-                                    name={route.path}
-                                    component={route.component}
-                                />
-                            ))}
-                        </Stack.Navigator>                        
+                        {/* 桌面式外框：宽屏时左侧常驻导航 + 右侧内容；
+                            竖屏 / 播放页 / 歌词页自动透传，零影响 */}
+                        <DesktopShell>
+                            <Stack.Navigator
+                                initialRouteName={routes[0].path}
+                                screenOptions={{
+                                    headerShown: false,
+                                    animation: "slide_from_right",
+                                    animationDuration: 100,
+                                }}>
+                                {routes.map(route => (
+                                    <Stack.Screen
+                                        key={route.path}
+                                        name={route.path}
+                                        component={route.component}
+                                    />
+                                ))}
+                            </Stack.Navigator>
+                        </DesktopShell>
                         <Panels />
                         <Dialogs />
                         <Debug />

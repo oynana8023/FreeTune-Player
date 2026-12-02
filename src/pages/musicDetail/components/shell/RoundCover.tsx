@@ -11,6 +11,8 @@ import Vinyl from "../content/albumCover/vinyl";
 interface IProps {
     /** 点封面：单栏进歌词页，双栏由上层决定 */
     onPress?: () => void;
+    /** 精确指定直径（横屏双栏时由上层按左栏宽度算），不传则按屏短边 0.58 */
+    diameter?: number;
 }
 
 /**
@@ -20,12 +22,13 @@ interface IProps {
  * 导致封面完全不显示）。点击进歌词页，长按看大图。
  */
 export default function RoundCover(props: IProps) {
-    const { onPress } = props;
+    const { onPress, diameter } = props;
     const musicItem = useCurrentMusic();
     const musicState = useMusicState();
 
     const { width, height } = getWindowSize();
-    const discSize = Math.min(width, height) * 0.58;
+    // 横屏双栏由上层传入精确直径（按左栏宽度算），单栏维持屏短边 0.58
+    const discSize = diameter ?? Math.min(width, height) * 0.58;
     const paused = musicIsPaused(musicState);
 
     const artwork =

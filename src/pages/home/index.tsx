@@ -16,14 +16,18 @@ import { ROUTE_PATH, useNavigate } from "@/core/router";
 import HomeBody from "./components/homeBody";
 import Mine from "@/pages/mine";
 import usePlayTimeTracker from "@/hooks/usePlayTimeTracker";
+import { useInDesktopShell } from "@/components/desktopShell";
 
 function Home() {
     const navigate = useNavigate();
     const [tab, setTab] = useState<TConceptTab>("discover");
+    const inDesktop = useInDesktopShell();
 
     // 常驻采集收听时长，「我的」页的听歌时光机依赖它
     usePlayTimeTracker();
 
+    // 桌面模式：底部 TabBar 由左侧常驻导航取代，隐藏；
+    // 其余（竖屏 / 横屏播放页）保持原样。
     return (
         <SafeAreaView edges={["top", "bottom"]} style={styles.appWrapper}>
             <ConceptBackground />
@@ -40,11 +44,13 @@ function Home() {
                 )}
             </HorizontalSafeAreaView>
             <MusicBar />
-            <ConceptTabBar
-                tab={tab}
-                onChange={setTab}
-                onPlayPress={() => navigate(ROUTE_PATH.MUSIC_DETAIL)}
-            />
+            {!inDesktop ? (
+                <ConceptTabBar
+                    tab={tab}
+                    onChange={setTab}
+                    onPlayPress={() => navigate(ROUTE_PATH.MUSIC_DETAIL)}
+                />
+            ) : null}
         </SafeAreaView>
     );
 }
