@@ -139,7 +139,7 @@ export default function DesktopLyricStyle() {
                                 maximumTrackTintColor={colors.placeholder}
                                 thumbTintColor={colors.primary}
                                 minimumValue={11}
-                                maximumValue={30}
+                                maximumValue={32}
                                 step={1}
                                 value={fontSize}
                                 onValueChange={val => {

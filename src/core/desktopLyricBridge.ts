@@ -149,6 +149,15 @@ class DesktopLyricBridge implements IInjectable {
 
     /** 创建/重建悬浮卡片（启动时若配置开启也走这里） */
     showCard(text?: string) {
+        // App 前台绝不创建/重建卡片（「App 内不显示歌词」规则）：
+        // 否则歌词刷新时会在 App 内凭空弹出一张悬浮卡片且无人隐藏。
+        // 回到桌面的重建走 handleAppState(background)，不经过这里。
+        if (
+            AppState.currentState === "active" &&
+            this.appConfig.getConfig("lyric.showStatusBarLyric")
+        ) {
+            return;
+        }
         LyricUtil.showStatusBarLyric(
             text ?? this.lastLyric.original,
             this.buildShowConfig(),
@@ -200,7 +209,13 @@ class DesktopLyricBridge implements IInjectable {
     }
 
     /**
-     * 开启桌面歌词：检查权限 → 创建卡片 → 写配置 → 同步全部状态。
+     * 开启桌面歌词：检查权限 → 写配置 → （仅后台时）创建卡片 → 同步全部状态。
+     *
+     * App 内不创建卡片：用户在 App 里打开开关时如果立即建卡片，
+     * 悬浮卡会先在 App 内闪现、退出后才发现它一直在 —— 与「App 内不显示歌词」
+     * 的规则冲突。改为前台只写配置并清掉可能残留的卡片，等 AppState 变为
+     * background 时 handleAppState 用缓存歌词自动重建卡片。
+     *
      * @returns true=成功开启；false=无权限（调用方负责提示并去申请）
      */
     async enable(): Promise<boolean> {
@@ -208,8 +223,14 @@ class DesktopLyricBridge implements IInjectable {
         if (!hasPermission) {
             return false;
         }
-        await LyricUtil.showStatusBarLyric(this.lastLyric.original, this.buildShowConfig());
         this.appConfig.setConfig("lyric.showStatusBarLyric", true);
+        if (AppState.currentState === "active") {
+            try {
+                LyricUtil.hideStatusBarLyric();
+            } catch { /* 忽略 */ }
+            return true;
+        }
+        await LyricUtil.showStatusBarLyric(this.lastLyric.original, this.buildShowConfig());
         // 卡片是异步创建的，延迟一帧再同步状态，确保 setXxx 命中已存在的卡片
         setTimeout(() => this.syncAll(), 120);
         return true;

@@ -69,7 +69,7 @@ export default function LyricSettings() {
                 } else {
                     const enabled = await desktopLyricBridge.enable();
                     if (enabled) {
-                        Toast.success("已开启桌面歌词");
+                        Toast.success("已开启桌面歌词，回到桌面即可查看");
                     } else {
                         LyricUtil.requestSystemAlertPermission().finally(() => {
                             Toast.warn("请授予悬浮窗权限后再开启桌面歌词");

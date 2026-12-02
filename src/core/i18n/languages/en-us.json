@@ -390,7 +390,7 @@
     "panel.musicItemLyricOptions.enableDesktopLyric": "Enable",
     "panel.musicItemLyricOptions.disableDesktopLyric": "Disable",
     "panel.musicItemLyricOptions.desktopLyricPermissionError": "Failed to enable desktop lyrics, no float window permission",
-    "panel.musicItemLyricOptions.desktopLyricEnabled": "Desktop lyrics enabled",
+    "panel.musicItemLyricOptions.desktopLyricEnabled": "Desktop lyrics enabled — it will show on your home screen",
     "panel.musicItemLyricOptions.desktopLyricDisabled": "Desktop lyrics disabled",
     "panel.musicItemLyricOptions.uploadLocalLyric": "Upload Local Lyrics",
     "panel.musicItemLyricOptions.uploadLocalLyricTranslation": "Upload Local Lyrics Translation",

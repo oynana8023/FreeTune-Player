@@ -390,7 +390,7 @@
     "panel.musicItemLyricOptions.enableDesktopLyric": "開啟",
     "panel.musicItemLyricOptions.disableDesktopLyric": "關閉",
     "panel.musicItemLyricOptions.desktopLyricPermissionError": "開啟桌面歌詞失敗，無懸浮窗權限",
-    "panel.musicItemLyricOptions.desktopLyricEnabled": "已開啟桌面歌詞",
+    "panel.musicItemLyricOptions.desktopLyricEnabled": "已開啟桌面歌詞，回到桌面即可查看",
     "panel.musicItemLyricOptions.desktopLyricDisabled": "已關閉桌面歌詞",
     "panel.musicItemLyricOptions.uploadLocalLyric": "上傳本地歌詞",
     "panel.musicItemLyricOptions.uploadLocalLyricTranslation": "上傳本地歌詞翻譯",
