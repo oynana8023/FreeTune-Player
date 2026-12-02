@@ -10,6 +10,7 @@ import { ROUTE_PATH, useNavigate } from "@/core/router";
 import Banner from "./banner";
 import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
+import FeaturedRanks from "./featuredRanks";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { CACHE_TTL, isFresh, readEnvelope } from "@/utils/queryCache";
 import {
@@ -297,6 +298,8 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     );
     const [noPlugin, setNoPlugin] = useState(false);
     const dataVersion = useDiscoverDataVersion();
+    // 完整榜单列表（不限前 6），供「一路狂飙/今日尝鲜/大家都在听」匹配
+    const [allRanks, setAllRanks] = useState<TopListEntry[]>([]);
 
     // 后台刷新落地后自动重读缓存刷新 UI
     useEffect(() => {
@@ -304,7 +307,10 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             const data =
                 getMemoryCache<TopListEntry[]>(cacheKey) ??
                 readEnvelope<TopListEntry[]>(cacheKey)?.data;
-            if (data?.length) setItems(data);
+            if (data?.length) {
+                setItems(data);
+                setAllRanks(data);
+            }
         }
     }, [dataVersion, cacheKey]);
 
@@ -331,6 +337,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         // 命中缓存先秒出
         if (env?.data?.length) {
             setItems(env.data);
+            setAllRanks(env.data);
         }
         // 非强制且缓存新鲜：不再请求
         if (
@@ -366,6 +373,15 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                         }));
                         setItems(basic);
                         writeDiscoverCache(cacheKey, basic);
+                        // 完整榜单（可能几十个）供三个次级模块匹配飙升/新歌/热歌，
+                        // 不写入主缓存（主缓存只放前 6 保证榜单卡不超长）
+                        setAllRanks(
+                            flat.map(item => ({
+                                item,
+                                hash: plugin.hash,
+                                cover: item.coverImg ?? item.artwork,
+                            })),
+                        );
                         // 立即结束本板块转圈；封面解析完全放到后台静默进行。
                         // 这是防"刷新卡住"的关键：前台只等一次 getTopLists，
                         // 每个榜单详情/封面请求都可能在真机上耗时数秒，若串行 await
@@ -438,6 +454,8 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                         : "正在加载排行榜…"}
                 </Text>
             )}
+            {/* 三个次级榜单模块：一路狂飙 / 今日尝鲜 / 大家都在听 */}
+            <FeaturedRanks ranks={allRanks} />
         </View>
     );
 }

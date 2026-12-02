@@ -154,3 +154,19 @@
 - 左侧标题加大到 rpx(48)、加字重/字距/行高，副标题微调通透度与间距，整体更简洁年轻。
 - 右侧歌曲胶囊缩小：paddingVertical 11→6、图标 42→30、字号 23→19/18→14、gap 10→7，容器宽度 286→300；展示数量 3→5 首（getBannerSongsSync/ensureBannerSongs 传 5）。
 - TSC 0 错误、ESLint 0 error。
+
+## 十三、第八轮（2026-12-02）：排行榜下新增三个次级榜单模块
+
+用户诉求：排行榜枯燥，依托每日更新的飙升榜/新歌榜/热歌榜做三个次级模块，换时尚名、展示前 8 首带封面，外面换名但点进去详情仍标示原榜名。
+
+**实现**（`pages/home/components/homeBody/featuredRanks.tsx`，接入 `index.tsx` 的 TopListSection）：
+- 三个时尚名：一路狂飙(🔥←飙升榜)、今日尝鲜(🌱←新歌榜)、大家都在听(🎧←热歌榜)。
+- 数据：从榜单列表按标题关键词（飙升/上升、新歌/最新、热歌/热门，含英文 trending/new/hot）智能匹配；对每个命中榜单调 `getTopListDetail(item, 1)` 取前 8 首。
+- 展示：复用现成 `MusicCard`(1:1 封面+歌名+歌手+播放角标) + `CardRail`(横滑)，封面在前、每模块一行横滑，不拉长页面。点单曲 `playWithReplacePlayList` 播放整批。
+- 语义：外层显示时尚名 + 原榜名小灰标；点「完整榜单」传**原始榜单项**给 TOP_LIST_DETAIL，详情页仍显示原榜名（飙升榜等），符合"点进去还是原榜"。
+- 性能：三个详情请求 `mapWithConcurrency(3)` + 6s 超时，静默加载、不参与首页下拉刷新计数（`SECTION_COUNT` 仍为 3），不拖慢首屏。
+- 为让匹配覆盖榜单列表前 6 之外的榜，TopListSection 额外维护 `allRanks`（完整 flat）传给次级模块；主缓存仍只存前 6 保证榜单卡不超长。
+- 匹配不到的模块自动隐藏，不展示错误榜单。
+
+**验证**：TSC 0 错误、ESLint 0 error、Metro bundle 打包通过。
+**边界**：沙箱无真机，榜单匹配依赖音源实际返回的榜名（用户音源为标准中文榜名，关键词可命中）；封面来自 getTopListDetail 返回的 musicItem.artwork。
