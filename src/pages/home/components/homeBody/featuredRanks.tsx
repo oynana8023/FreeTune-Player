@@ -50,6 +50,19 @@ const FEATURED: FeaturedEntry[] = [
     },
 ];
 
+/**
+ * 判断某个榜单是否属于已在下方单独展示的三个次级模块之一。
+ * 供首页排行榜卡片区调用：这三个榜已在外部单独成块，卡片区不再重复展示，
+ * 只在「全部榜单」页里保留入口。匹配规则与 matchRank 完全一致，
+ * 保证「外面展示哪个榜、卡片区就剔除哪个榜」。
+ */
+export function isFeaturedRankTitle(title?: string): boolean {
+    const lower = (title ?? "").toLowerCase();
+    return FEATURED.some(feature =>
+        feature.keywords.some(k => lower.includes(k.toLowerCase())),
+    );
+}
+
 /** 排行榜条目（与 homeBody TopListEntry 同构，避免循环引用在此重声明） */
 interface RankItem {
     item: IMusic.IMusicSheetItemBase;

@@ -183,3 +183,20 @@
 - 清理：`titleGroup`/`emoji`/`originTag` 旧样式全部删除，新增 `list`/`songRow`/`cover`/`songInfo`/`songTitle`/`songArtist`。注意全项目源码为双引号风格（`.prettierrc.js` 的 `singleQuote:true` 与实际不符），已按项目主流风格保持双引号。
 
 **验证**：TSC 0 错误、ESLint 0 error、Metro bundle 打包通过（30 个资源文件）、版本号 `1.0.0` → `versionCode 1000000`。
+
+## 十五、第十轮（2026-12-02，v1.0.1）：卡片区去重 + 更新功能核验
+
+**一、排行榜卡片区去重**（`homeBody/index.tsx` + `featuredRanks.tsx`）
+- 用户诉求：三个榜已在下方单独成块，卡片区（「音乐排行·独属于你」横滑）不应再重复展示，只在「全部榜单」页保留。
+- 实现：`featuredRanks.tsx` 导出 `isFeaturedRankTitle(title)`，复用 `FEATURED` 关键词；`index.tsx` 新增 `withoutFeatured(list)` = 过滤掉命中榜 + `slice(0,6)`，仅作用于展示层。
+- 关键设计：缓存 `writeDiscoverCache` 与 `allRanks` 保留**完整**榜单列表（不写过滤结果），确保三个次级模块仍能匹配并秒开；若把过滤后数据写缓存会导致次级模块匹配不到榜。首帧 state、dataVersion 回调、缓存命中、网络落地、后台封面解析五处展示点统一走 `withoutFeatured`。
+- 验证：TSC 0 错误、ESLint 0 error（仅 2 条既有 exhaustive-deps 警告）。
+
+**二、内置更新功能核验与增强**（`utils/checkUpdate.ts`、`release/version.json`）
+- 关联核验：更新源为 `raw.githubusercontent.com/oynana8023/FreeTune-Player/main/release/version.json`，与 git remote `github.com/oynana8023/FreeTune-Player.git` 一致；WebFetch 实测线上可读（原为 1.0.0）。**确认已与本仓库关联，非上游 MusicFree**。
+- 发现问题：① 单源，raw 直连在部分网络超时（沙箱 curl 20s 超时，WebFetch 可读，属网络波动）；② axios 可能返回 JSON 字符串未兼容；③ 单源 CDN 缓存旧版会漏报更新；④ `version.json` 停留在 1.0.0 与要发布的 1.0.1 不一致；⑤ download 仅 1 项、无精确 tag 直链。
+- 修复：新增 jsdelivr CDN 备用源；`parseInfo` 兼容字符串/对象并校验字段；改为并发拉全部源、取版本号最高一份比较；compare 全程 try/catch 容错；`version.json` 更新为 1.0.1 + 三条变更日志 + v1.0.1 tag 直链 + releases 备用。
+- 版本比较验证：`compare('1.0.1','1.0.0','>')=true`、`('1.0.0','1.0.1','>')=false`、相等为 false —— 老版本提示、新版本不打扰。
+- 结论：更新功能链路完整（读清单→比对→DownloadDialog→浏览器打开+复制链接），指向本仓库，1.0.1 起可正常提示老版本用户升级。
+
+**三、版本**：`package.json` 1.0.0 → 1.0.1，`versionCode` 自动换算 1000001；编译 APK 验签 + 版本号核对，发布 GitHub Release v1.0.1。

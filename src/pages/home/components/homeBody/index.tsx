@@ -10,7 +10,7 @@ import { ROUTE_PATH, useNavigate } from "@/core/router";
 import Banner from "./banner";
 import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
-import FeaturedRanks from "./featuredRanks";
+import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { CACHE_TTL, isFresh, readEnvelope } from "@/utils/queryCache";
 import {
@@ -284,17 +284,30 @@ type TopListEntry = {
     cover?: string;
 };
 
+/**
+ * 卡片区展示专用：剔除已在下方单独成块的一路狂飙/今日尝鲜/大家都在听，
+ * 再从剩余榜单里取前 6 展示。只作用于「展示」，不写入缓存、不影响 allRanks——
+ * 后者需保留完整榜单列表，否则 FeaturedRanks 无法再匹配到这三个榜。
+ * 过滤规则与次级模块完全共用，保证「外面展示哪个榜、卡片区就剔除哪个榜」。
+ */
+function withoutFeatured(list: TopListEntry[]): TopListEntry[] {
+    return list
+        .filter(entry => !isFeaturedRankTitle(entry.item?.title))
+        .slice(0, 6);
+}
+
 /** 板块二：音乐排行 · 独属于你 */
 function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const palette = useConceptPalette();
     const navigate = useNavigate();
     const cacheKey = getDiscoverCacheKey("topList");
     // 首帧读内存快照/磁盘缓存，避免启动空白
-    const [items, setItems] = useState<TopListEntry[]>(
-        () =>
+    const [items, setItems] = useState<TopListEntry[]>(() =>
+        withoutFeatured(
             getMemoryCache<TopListEntry[]>(cacheKey) ??
-            readEnvelope<TopListEntry[]>(cacheKey)?.data ??
-            [],
+                readEnvelope<TopListEntry[]>(cacheKey)?.data ??
+                [],
+        ),
     );
     const [noPlugin, setNoPlugin] = useState(false);
     const dataVersion = useDiscoverDataVersion();
@@ -308,7 +321,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 getMemoryCache<TopListEntry[]>(cacheKey) ??
                 readEnvelope<TopListEntry[]>(cacheKey)?.data;
             if (data?.length) {
-                setItems(data);
+                setItems(withoutFeatured(data));
                 setAllRanks(data);
             }
         }
@@ -334,9 +347,9 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
 
         const env = readEnvelope<TopListEntry[]>(cacheKey);
 
-        // 命中缓存先秒出
+        // 命中缓存先秒出（展示过滤三类榜，allRanks 保留完整）
         if (env?.data?.length) {
-            setItems(env.data);
+            setItems(withoutFeatured(env.data));
             setAllRanks(env.data);
         }
         // 非强制且缓存新鲜：不再请求
@@ -364,24 +377,17 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
                         done = true;
-                        const boards = flat.slice(0, 6);
-                        // 先用榜单自身封面秒出，前台就此结束——绝不 await 封面解析
-                        const basic: TopListEntry[] = boards.map(item => ({
+                        // 完整榜单（可能几十个）都保留：写入缓存 + allRanks，
+                        // 既保证三个次级模块（飙升/新歌/热歌）可匹配，也让它们秒开；
+                        // 卡片区展示时再由 withoutFeatured 过滤掉这三个并取前 6。
+                        const all: TopListEntry[] = flat.map(item => ({
                             item,
                             hash: plugin.hash,
                             cover: item.coverImg ?? item.artwork,
                         }));
-                        setItems(basic);
-                        writeDiscoverCache(cacheKey, basic);
-                        // 完整榜单（可能几十个）供三个次级模块匹配飙升/新歌/热歌，
-                        // 不写入主缓存（主缓存只放前 6 保证榜单卡不超长）
-                        setAllRanks(
-                            flat.map(item => ({
-                                item,
-                                hash: plugin.hash,
-                                cover: item.coverImg ?? item.artwork,
-                            })),
-                        );
+                        setItems(withoutFeatured(all));
+                        writeDiscoverCache(cacheKey, all);
+                        setAllRanks(all);
                         // 立即结束本板块转圈；封面解析完全放到后台静默进行。
                         // 这是防"刷新卡住"的关键：前台只等一次 getTopLists，
                         // 每个榜单详情/封面请求都可能在真机上耗时数秒，若串行 await
@@ -390,7 +396,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
 
                         // 后台补齐缺失/默认封面，完成后单独落地并通知页面
                         mapWithConcurrency(
-                            basic,
+                            all,
                             3,
                             async entry => ({
                                 ...entry,
@@ -403,7 +409,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                         )
                             .then(resolved => {
                                 if (alive) {
-                                    setItems(resolved);
+                                    setItems(withoutFeatured(resolved));
                                     writeDiscoverCache(cacheKey, resolved);
                                 }
                             })

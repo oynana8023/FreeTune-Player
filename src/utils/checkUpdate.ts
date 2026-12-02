@@ -3,14 +3,18 @@ import { compare } from "compare-versions";
 import DeviceInfo from "react-native-device-info";
 
 /**
- * 版本检查（FreeTune Community）
+ * 版本检查（FreeTune 独立维护版）
  *
  * 上游检查的是 maotoumao/MusicFree 的版本清单，直接沿用会把用户导向上游安装包，
  * 既与本项目无关，也会提示一个「装了也不是这个 App」的更新。
  * 这里改为读取本仓库的 release/version.json：发布新版本时更新该文件即可。
+ *
+ * 双源冗余：GitHub raw 为主，jsdelivr CDN 为辅（部分网络下 raw 直连不稳/超时）。
+ * 取所有源中版本号最高的一份比较，避免单个源 CDN 缓存旧版导致漏报更新。
  */
 const updateList = [
     "https://raw.githubusercontent.com/oynana8023/FreeTune-Player/main/release/version.json",
+    "https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-Player@main/release/version.json",
 ];
 
 interface IUpdateInfo {
@@ -22,21 +26,64 @@ interface IUpdateInfo {
     };
 }
 
+/** 兼容 axios 拿到的是对象还是 JSON 字符串；校验必要字段，脏数据直接忽略 */
+function parseInfo(raw: unknown): IUpdateInfo["data"] | undefined {
+    let obj = raw;
+    if (typeof obj === "string") {
+        try {
+            obj = JSON.parse(obj);
+        } catch {
+            return undefined;
+        }
+    }
+    if (!obj || typeof obj !== "object") return undefined;
+    const info = obj as Partial<IUpdateInfo["data"]>;
+    if (
+        typeof info.version === "string" &&
+        Array.isArray(info.changeLog) &&
+        Array.isArray(info.download) &&
+        info.download.length > 0
+    ) {
+        return info as IUpdateInfo["data"];
+    }
+    return undefined;
+}
+
 export default async function checkUpdate(): Promise<IUpdateInfo | undefined> {
     const currentVersion = DeviceInfo.getVersion();
-    for (let i = 0; i < updateList.length; ++i) {
-        try {
-            const rawInfo = (
-                await axios.get(updateList[i], { timeout: 8000 })
-            ).data;
-            if (rawInfo?.version && compare(rawInfo.version, currentVersion, ">")) {
-                return {
-                    needUpdate: true,
-                    data: rawInfo,
-                };
+
+    // 并发拉取所有更新源；单个源失败不影响其它源
+    const infos = await Promise.all(
+        updateList.map(async url => {
+            try {
+                const resp = await axios.get(url, { timeout: 8000 });
+                return parseInfo(resp?.data);
+            } catch {
+                return undefined;
             }
-            // 已是最新：不需要更新
-            return undefined;
-        } catch {}
+        }),
+    );
+
+    // 取版本号最高的一份（compare 对非法版本串抛错，这里容错忽略）
+    let latest: IUpdateInfo["data"] | undefined;
+    for (const info of infos) {
+        if (!info) continue;
+        try {
+            if (!latest || compare(info.version, latest.version, ">")) {
+                latest = info;
+            }
+        } catch {
+            // 非法版本串跳过
+        }
     }
+
+    if (!latest) return undefined;
+    try {
+        if (compare(latest.version, currentVersion, ">")) {
+            return { needUpdate: true, data: latest };
+        }
+    } catch {
+        // 版本格式异常时按「无需更新」处理，避免打扰用户
+    }
+    return undefined;
 }
