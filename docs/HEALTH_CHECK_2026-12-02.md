@@ -200,3 +200,20 @@
 - 结论：更新功能链路完整（读清单→比对→DownloadDialog→浏览器打开+复制链接），指向本仓库，1.0.1 起可正常提示老版本用户升级。
 
 **三、版本**：`package.json` 1.0.0 → 1.0.1，`versionCode` 自动换算 1000001；编译 APK 验签 + 版本号核对，发布 GitHub Release v1.0.1。
+
+## 十六、第十一轮（2026-12-02，覆盖 v1.0.1）：应用内直接下载并安装
+
+用户反馈：点「检查更新」跳 GitHub 弹系统「打开 GitHub」确认框，普通用户不会用、懒得点，要求 App 内直接下载并安装。
+
+**实现**（完整闭环，覆盖发布不升版本）：
+- **原生层（Android）**：新增 `apkInstaller/ApkInstallerModule.kt`（Kotlin）+ `ApkInstallerPackage.kt`，在 `MainApplication.kt` 注册。三个 ReactMethod：`canInstallUnknownApps`（Android 8+ 安装未知应用权限判断）、`openInstallSettings`（跳系统设置页引导授权）、`installApk(path)`（FileProvider 生成 `content://` URI + `FLAG_GRANT_READ_URI_PERMISSION` 调起系统安装界面，规避 Android 7+ 的 FileUriExposedException）。Manifest 增 `REQUEST_INSTALL_PACKAGES` 权限与 FileProvider 声明；新增 `res/xml/file_paths.xml`（external-files/cache/files 三目录）；build.gradle 增 `androidx.core:core-ktx:1.13.1`。
+- **JS 层**：新增 `native/apkInstaller/index.ts`（无原生模块/iOS 全 no-op 降级，`isApkInstallAvailable` 能力开关）；新增 `utils/appInstaller.ts`（RNFS `downloadFile` 带进度、下载到 `basePath/update/`、校验文件、权限检查、调起安装，返回 needInstallPermission/installLaunched 状态）。
+- **UI**：`downloadDialog.tsx` 增「立即下载并安装」主按钮（暖阳色），下载中进度条+百分比、失败重试、需授权提示；浏览器/备用链接保留为次要入口。
+- **更新源**：`version.json` 增 `apk` 字段（arm64/universal 直链）；`useCheckUpdate.ts` 用 `DeviceInfo.supportedAbisSync()[0]` 按设备 ABI 选直链；`IUpdateInfo.data.apk` 类型扩展。`getAbi` 不在公开类型，改用 `supportedAbisSync`。
+- **降级**：iOS 未注册原生模块 → 不显示应用内安装按钮，仅浏览器下载；无原生模块时能力开关关闭。
+
+**验证**：TSC 0 错误、ESLint 0 error（1 条既有 callOnMount exhaustive-deps 警告）、Metro bundle 通过、Gradle assembleRelease **BUILD SUCCESSFUL**（原生模块/Manifest/FileProvider/依赖均正确集成）。
+
+**交付**：按用户决定覆盖 v1.0.1 的两个 APK（arm64-v8a / universal），验签通过、版本 1.0.1 不变；同步 changelog 与 version.json 变更日志。
+
+**边界**：① Android 8+ 首次更新需用户授权「安装未知应用」，授权后走系统安装界面（系统弹窗确认，非静默安装——Android 不允许普通 App 静默安装）；② 覆盖同版本号不会触发已装 1.0.1 用户的更新提示，仅新安装/主动检查者获得新包；③ 安装来源须为 GitHub Release 直链，国内网络可能较慢，保留浏览器下载备用。

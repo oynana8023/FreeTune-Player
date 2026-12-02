@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 应用外部私有目录（-context.getExternalFilesDir），APK 下载落点 -->
+    <external-files-path name="external_files" path="." />
+    <!-- 应用内部缓存目录，作为备用下载落点 -->
+    <cache-path name="cache" path="." />
+    <!-- 应用内部文件目录 -->
+    <files-path name="files" path="." />
+</paths>

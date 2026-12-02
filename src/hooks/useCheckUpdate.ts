@@ -1,10 +1,29 @@
 import { showDialog } from "@/components/dialogs/useDialog";
 import PersistStatus from "@/utils/persistStatus";
-import checkUpdate from "@/utils/checkUpdate";
+import checkUpdate, { IUpdateApk } from "@/utils/checkUpdate";
 import Toast from "@/utils/toast";
 import { compare } from "compare-versions";
 import { useEffect } from "react";
 import i18n from "@/core/i18n";
+import DeviceInfo from "react-native-device-info";
+import { isApkInstallAvailable } from "@/native/apkInstaller";
+
+/** 根据设备 ABI 选择最合适的 APK 直链（arm64 优先，逐级回退到 universal） */
+function pickApkUrl(apk?: IUpdateApk): string | undefined {
+    if (!apk) return undefined;
+    let abi = "";
+    try {
+        // supportedAbisSync 首个元素为设备主 ABI，如 arm64-v8a / armeabi-v7a
+        abi = (DeviceInfo.supportedAbisSync?.()[0] ?? "").toLowerCase();
+    } catch {
+        // 取不到 ABI 时用 universal
+    }
+    if (abi.includes("arm64")) return apk.arm64 ?? apk.universal;
+    if (abi.includes("armeabi") || abi === "armv7") return apk.arm32 ?? apk.universal;
+    if (abi.includes("x86_64")) return apk.x64 ?? apk.universal;
+    if (abi.includes("x86")) return apk.x86 ?? apk.universal;
+    return apk.universal;
+}
 
 export const checkUpdateAndShowResult = (
     showToast = false,
@@ -26,6 +45,9 @@ export const checkUpdateAndShowResult = (
                 content: data.changeLog,
                 fromUrl: data.download[0],
                 backUrl: data.download[1],
+                apkUrl: isApkInstallAvailable
+                    ? pickApkUrl(data.apk)
+                    : undefined,
             });
         } else {
             if (showToast) {

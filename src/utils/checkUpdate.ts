@@ -17,12 +17,23 @@ const updateList = [
     "https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-Player@main/release/version.json",
 ];
 
-interface IUpdateInfo {
+/** release/version.json 中 APK 直链配置：按 ABI 精确匹配 + universal 兜底 */
+export interface IUpdateApk {
+    arm64?: string;
+    arm32?: string;
+    x64?: string;
+    x86?: string;
+    universal?: string;
+}
+
+export interface IUpdateInfo {
     needUpdate: boolean;
     data: {
         version: string;
         changeLog: string[];
         download: string[];
+        /** 应用内直接下载用的 APK 直链（可选，缺省则只提供浏览器下载） */
+        apk?: IUpdateApk;
     };
 }
 

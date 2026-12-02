@@ -14,6 +14,7 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.facebook.react.defaults.DefaultReactNativeHost
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
+import com.freetune.player.apkInstaller.ApkInstallerPackage
 import com.freetune.player.lyricUtil.LyricUtilPackage
 import com.freetune.player.mp3Util.Mp3UtilPackage
 import com.freetune.player.utils.UtilsPackage
@@ -29,6 +30,7 @@ class MainApplication : Application(), ReactApplication {
               add(UtilsPackage())
               add(Mp3UtilPackage())
               add(LyricUtilPackage())
+              add(ApkInstallerPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"

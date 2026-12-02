@@ -3,10 +3,15 @@
   "changeLog": [
     "排行榜首页不再重复展示飙升榜/新歌榜/热歌榜，这三个榜只在「全部榜单」页保留入口，已单独成块展示",
     "次级榜单模块（一路狂飙/今日尝鲜/大家都在听）改为竖排列表：封面在前、歌名歌手在后，去除了原榜名标注与表情图标",
+    "新增应用内直接下载并安装：更新弹窗点「立即下载并安装」即可，无需跳转浏览器",
     "检查更新已指向本仓库 release/version.json，1.0.1 起可正常提示新版本"
   ],
   "download": [
     "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.1",
     "https://github.com/oynana8023/FreeTune-Player/releases"
-  ]
+  ],
+  "apk": {
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.1/FreeTune-1.0.1-arm64-v8a-release.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.1/FreeTune-1.0.1-universal-release.apk"
+  }
 }
