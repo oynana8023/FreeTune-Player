@@ -1,10 +1,10 @@
 import React, { createContext, useContext } from "react";
 import { StyleSheet, View } from "react-native";
-import { useNavigationState } from "@react-navigation/native";
+import { useAtomValue } from "jotai";
 
 import DesktopSidebar from "./DesktopSidebar";
 import { useDesktopShell } from "@/hooks/useOrientation";
-import { ROUTE_PATH } from "@/core/router";
+import { currentRouteAtom, ROUTE_PATH } from "@/core/router";
 
 /** 当前是否为桌面式外框布局（供子页面读取，避免各自重复判断） */
 const DesktopShellContext = createContext(false);
@@ -40,16 +40,14 @@ interface IProps {
  * 只切换 sideBar 是否为 null。这样路由切换/横竖屏切换时 Navigator 不会被
  * 卸载重建，导航栈与页面状态得以保留。
  *
- * 放在 NavigationContainer 内部、Stack.Navigator 外层，因此：
- *   - useNavigationState 能读到当前焦点路由；
- *   - 侧栏与内容共享同一 Navigator，导航项可直接 navigate。
+ * 放在 NavigationContainer 内部、Stack.Navigator 外层。
+ * 【重要】此位置没有 navigator context，绝不能调用 useNavigationState /
+ * useNavigation（会拿到 undefined state 并崩溃）。当前焦点路由改由
+ * NavigationContainer 的 onStateChange 写入 currentRouteAtom，这里读取 atom。
  */
 export default function DesktopShell({ children }: IProps) {
     const desktop = useDesktopShell();
-    const currentRoute = useNavigationState(state => {
-        const route = state.routes[state.index];
-        return route?.name ?? "";
-    });
+    const currentRoute = useAtomValue(currentRouteAtom);
 
     const immersive = IMMERSIVE_ROUTES.has(currentRoute);
     const showSidebar = desktop && !immersive;

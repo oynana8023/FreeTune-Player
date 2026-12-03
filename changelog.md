@@ -1,4 +1,9 @@
 `2026.12.2 v1.0.2 覆盖更新（App 内隐藏歌词 · 解锁条零占位）`
+## 桌面布局崩溃修复（navigation context）
+
+- 修复宽屏/横屏进入首页即崩溃：DesktopShell / DesktopSidebar 位于 Stack.Navigator 外层，错误调用了仅能在 navigator 内部使用的 useNavigationState / useNavigation，真机上 state 为 undefined 导致 `Cannot read property 'routes' of undefined`。
+- 改用 React Navigation 官方 navigationRef + NavigationContainer.onStateChange：焦点路由写入 currentRouteAtom 供外壳读取，导航改用 navigateTo(全局 ref)，彻底脱离组件树 context 依赖。
+
 ## 桌面式横屏布局重构（代码改动，版本号沿用 1.0.3.1）
 
 ### 桌面/平板/电脑模式

@@ -1,5 +1,10 @@
 import React from "react";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, NavigationState } from "@react-navigation/native";
+import { useSetAtom } from "jotai";
+import {
+    currentRouteAtom,
+    navigationRef,
+} from "@/core/router";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import bootstrap from "./bootstrap/bootstrap";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -29,8 +34,22 @@ StatusBar.setTranslucent(true);
 bootstrap();
 const Stack = createNativeStackNavigator<any>();
 
+/** 从根导航 state 里取出当前焦点路由名（兼容嵌套 navigator） */
+function getFocusedRouteName(state: NavigationState | undefined): string {
+    if (!state) return "home";
+    let route: NavigationState["routes"][number] | undefined =
+        state.routes[state.index];
+    // 焦点可能落在嵌套 navigator 内，向下钻取 until 找到叶子路由
+    while (route && route.state && "routes" in route.state) {
+        const nested = route.state as NavigationState;
+        route = nested.routes[nested.index];
+    }
+    return route?.name ?? "home";
+}
+
 export default function Pages() {
     const theme = Theme.useTheme();
+    const setCurrentRoute = useSetAtom(currentRouteAtom);
 
     return (
         <ErrorBoundary>
@@ -38,7 +57,12 @@ export default function Pages() {
             <ReducedMotionConfig mode={ReduceMotion.Never} />
             <GestureHandlerRootView style={globalStyle.flex1}>
                 <SafeAreaProvider>
-                    <NavigationContainer theme={theme}>
+                    <NavigationContainer
+                        ref={navigationRef}
+                        theme={theme}
+                        onStateChange={state =>
+                            setCurrentRoute(getFocusedRouteName(state))
+                        }>
                         <PageBackground />
                         {/* 桌面式外框：宽屏时左侧常驻导航 + 右侧内容；
                             竖屏 / 播放页 / 歌词页自动透传，零影响 */}

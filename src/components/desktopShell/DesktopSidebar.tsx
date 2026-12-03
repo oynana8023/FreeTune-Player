@@ -6,7 +6,7 @@ import {
     View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigationState } from "@react-navigation/native";
+import { useAtomValue } from "jotai";
 
 import Icon, { IIconName } from "@/components/base/icon";
 import Text from "@/components/base/appText";
@@ -14,7 +14,7 @@ import FastImage from "@/components/base/fastImage";
 import { ImgAsset } from "@/constants/assetsConst";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { DESKTOP_SIDEBAR_WIDTH } from "@/constants/uiTokens";
-import { ROUTE_PATH, useNavigate } from "@/core/router";
+import { currentRouteAtom, navigateTo, ROUTE_PATH } from "@/core/router";
 import TrackPlayer, {
     useCurrentMusic,
     useMusicState,
@@ -114,19 +114,16 @@ const NAV_GROUPS: INavGroup[] = [
  * 时由 DesktopShell 挂载；竖屏不渲染，零影响。
  */
 export default function DesktopSidebar() {
-    const navigate = useNavigate();
     const palette = useConceptPalette();
     const insets = useSafeAreaInsets();
     const musicItem = useCurrentMusic();
     const musicState = useMusicState();
     const paused = musicIsPaused(musicState);
 
-    // 当前焦点路由名（用于导航项高亮）。侧边栏挂在 NavigationContainer 内、
-    // Stack 外层，这里读到的是 Stack 的 state；深层嵌套时在末尾再取一次。
-    const currentRoute = useNavigationState(state => {
-        const route = state.routes[state.index];
-        return route?.name ?? "";
-    });
+    // 侧栏位于 Stack.Navigator 外层，无 navigator context，不能用 useNavigationState。
+    // 焦点路由由 NavigationContainer 的 onStateChange 写入 atom，这里读取。
+    // 导航同样改用全局 navigationRef（navigateTo），不依赖 useNavigation。
+    const currentRoute = useAtomValue(currentRouteAtom);
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
@@ -145,7 +142,7 @@ export default function DesktopSidebar() {
                         accessibilityRole="button"
                         accessibilityLabel={item.label}
                         accessibilityState={{ selected: active }}
-                        onPress={() => navigate(item.route as any)}
+                        onPress={() => navigateTo(item.route as any)}
                         style={({ pressed }) => [
                             styles.navItem,
                             active && {
@@ -181,7 +178,7 @@ export default function DesktopSidebar() {
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="返回首页"
-                onPress={() => navigate(ROUTE_PATH.HOME)}
+                onPress={() => navigateTo(ROUTE_PATH.HOME)}
                 style={({ pressed }) => [
                     styles.brand,
                     { opacity: pressed ? 0.65 : 1 },
@@ -220,7 +217,7 @@ export default function DesktopSidebar() {
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="打开播放页"
-                    onPress={() => navigate(ROUTE_PATH.MUSIC_DETAIL)}
+                    onPress={() => navigateTo(ROUTE_PATH.MUSIC_DETAIL)}
                     style={({ pressed }) => [
                         styles.miniPlayer,
                         {
@@ -296,7 +293,7 @@ export default function DesktopSidebar() {
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="设置"
-                        onPress={() => navigate(ROUTE_PATH.SETTING)}
+                        onPress={() => navigateTo(ROUTE_PATH.SETTING)}
                         style={[styles.miniCtrlBtn, styles.settingBtn]}>
                         <Icon
                             name="cog-8-tooth"

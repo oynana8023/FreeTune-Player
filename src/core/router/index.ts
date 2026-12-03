@@ -1,10 +1,40 @@
-import { useNavigation, useRoute } from "@react-navigation/native";
+import {
+    createNavigationContainerRef,
+    useNavigation,
+    useRoute,
+} from "@react-navigation/native";
 import { useCallback } from "react";
 import { LogBox } from "react-native";
+import { atom } from "jotai";
 
 LogBox.ignoreLogs([
     "Non-serializable values were found in the navigation state",
 ]);
+
+/**
+ * 全局导航引用（React Navigation 官方推荐）。
+ *
+ * 用于脱离 navigator 组件树上下文的场景——例如桌面式外壳 DesktopShell /
+ * DesktopSidebar 挂在 NavigationContainer 内、但位于 Stack.Navigator 外层，
+ * 无法使用 useNavigation / useNavigationState（这些 hook 在 navigator 外会
+ * 拿到 undefined state 并崩溃）。通过 ref 导航与读取焦点路由则完全不依赖树位置。
+ */
+export const navigationRef = createNavigationContainerRef<any>();
+
+/** 当前焦点路由名 atom，由 NavigationContainer 的 onStateChange 写入 */
+export const currentRouteAtom = atom<string>("home");
+
+/** 脱离 navigator 上下文的安全导航（桌面侧栏等外壳组件使用） */
+export function navigateTo<T extends RoutePaths>(
+    route: T,
+    params?: RouterParams[T],
+) {
+    if (navigationRef.isReady()) {
+        // createNavigationContainerRef<any> 的 navigate 在 7.x 泛型较严格，
+        // 用 as any 传入路由名与参数（路由名仍是类型安全的 RoutePaths 子集）。
+        (navigationRef.navigate as any)(route, params);
+    }
+}
 
 /** 路由key */
 export const ROUTE_PATH = {
