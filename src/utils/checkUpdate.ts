@@ -44,24 +44,29 @@ export interface IUpdateApk {
 }
 
 /**
- * GitHub Releases 下载加速镜像模板。
+ * GitHub Releases 下载加速镜像。
  * 国内直连 github.com 下载大文件经常超时（用户实测 5s 连接失败），
- * 这里按优先级内置多个第三方镜像；镜像可能随时失效，所以客户端会逐个回退。
- * {url} 会被替换为官方 releases/download 直链。
+ * 这里按优先级内置「官方 + 两个实测可用的第三方镜像」；
+ * 镜像可能随时失效，所以客户端会逐个回退。
+ * 生成候选和解析镜像共用同一份 host 列表，避免“配置里写了却没生成”的不一致。
  */
-const APK_MIRROR_HOSTS = ["ghfast.top", "gh-proxy.com", "gh-proxy.net", "ghproxy.net"];
-const APK_MIRROR_TEMPLATES = [
-    (url: string) => url, // 官方直链（海外/网络良好时最快）
-    (url: string) => `https://ghfast.top/${url}`, // 实测国内稳定可用
-    (url: string) => `https://gh-proxy.com/${url}`,
+const APK_MIRROR_BUILDERS: { host: string; build: (url: string) => string }[] = [
+    { host: "github.com", build: (url: string) => url }, // 官方直链（海外/网络良好时最快）
+    { host: "ghfast.top", build: (url: string) => `https://ghfast.top/${url}` }, // 实测国内稳定可用
+    { host: "gh-proxy.com", build: (url: string) => `https://gh-proxy.com/${url}` },
 ];
+/** 历史配置里可能出现的镜像域名：只用于反推官方直链，不参与生成候选，避免每次多等一轮 12s 连接超时 */
+const LEGACY_MIRROR_HOSTS = ["gh-proxy.net", "ghproxy.net"];
 
 /** 若传入的是镜像 URL，剥离镜像前缀还原出官方 github 直链 */
 function toOfficialUrl(url: string): string | undefined {
     // 官方直链本身
     if (/^https?:\/\/github\.com\/.+\/releases\/download\//.test(url)) return url;
     // 形如 https://ghfast.top/https://github.com/... 的镜像
-    for (const host of APK_MIRROR_HOSTS) {
+    for (const host of [
+        ...APK_MIRROR_BUILDERS.map(m => m.host).filter(h => h !== "github.com"),
+        ...LEGACY_MIRROR_HOSTS,
+    ]) {
         const prefix = new RegExp(`^https?://${host.replace(/\./g, "\\.")}/(https?://.+)$`);
         const m = url.match(prefix);
         if (m) return m[1];
@@ -91,7 +96,7 @@ export function expandApkSources(source?: ApkSource): string[] {
     for (const url of originals) {
         const official = toOfficialUrl(url);
         if (official) {
-            APK_MIRROR_TEMPLATES.forEach(t => push(t(official)));
+            APK_MIRROR_BUILDERS.forEach(m => push(m.build(official)));
         }
     }
     return result;

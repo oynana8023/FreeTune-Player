@@ -16,7 +16,6 @@ import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import MusicSheet, { useFavorite } from "@/core/musicSheet";
 import { ROUTE_PATH } from "@/core/router";
-import Text from "@/components/base/appText";
 
 interface IProps {
     /** 横屏双栏左栏使用：固定 dp 的紧凑尺寸，避免 rpx 短边基准下控件过高挤出容器 */
@@ -154,7 +153,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
 
             {/* 底栏
                 竖屏：保持原样（循环 / 评论 / 播放列表，space-between）。
-                横屏 compact：补齐 循环 / 收藏 / 评论 / 歌曲设置 / 播放列表，
+                横屏 compact：补齐 循环 / 收藏 / 评论 / 更多 / 播放列表，
                 统一居中等距排列；评论不支持时直接隐藏，不留占位空白。 */}
             {!compact ? (
                 /* 竖屏底栏：收藏 / 更多从歌词下方移到这里，分列评论两侧。
@@ -191,22 +190,24 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     {supportComment ? (
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="评论"
+                            accessibilityLabel={t("common.comment")}
                             onPress={openComment}
                             style={({ pressed }) => [
                                 styles.portraitAction,
                                 { opacity: pressed ? 0.6 : 1 },
                             ]}>
-                            <Text style={[styles.commentText, { color: fg.secondary }]}>
-                                {t("common.comment")}
-                            </Text>
+                            <Icon
+                                name="chat-bubble-oval-left-ellipsis"
+                                size={rpx(40)}
+                                color={fg.primary}
+                            />
                         </Pressable>
                     ) : (
                         <View style={styles.portraitAction} />
                     )}
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="歌曲设置"
+                        accessibilityLabel="更多"
                         onPress={openSongOptions}
                         style={({ pressed }) => [
                             styles.portraitAction,
@@ -281,7 +282,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ) : null}
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="歌曲设置"
+                        accessibilityLabel="更多"
                         onPress={openSongOptions}
                         style={({ pressed }) => [
                             styles.compactAction,
@@ -360,10 +361,6 @@ const styles = StyleSheet.create({
         height: rpx(72),
         alignItems: "center",
         justifyContent: "center",
-    },
-    commentText: {
-        fontSize: rpx(24),
-        includeFontPadding: false,
     },
     // ==== 横屏双栏紧凑模式：固定 dp，不受 rpx 短边基准二次缩放 ====
     // 黄金比例重排：主播放键适度缩小(72→64)，侧键缩小(52→48)但拉开水平间距，

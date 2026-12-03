@@ -192,8 +192,14 @@ export async function hasUsableApk(filePath: string, url?: string): Promise<bool
 
 /** 单个下载源的连接超时（毫秒）：这段时间内没有任何响应头/进度就换下一个源 */
 const CONNECT_TIMEOUT_MS = 12000;
-/** 单个下载源的整体超时（毫秒）：防止挂在半途不出错 */
-const DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000;
+/**
+ * 整体超时：慢网下 3 分钟可能连一个 50MB 的包都下不完，
+ * 因此按 contentLength 动态放宽（按最低 40KB/s 估算），
+ * 下限 3 分钟、上限 10 分钟，既不让坏源挂死，也不误杀正常慢速下载。
+ */
+const MIN_DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000;
+const MAX_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const ASSUMED_MIN_SPEED_BPS = 40 * 1024;
 
 /** 数组去重且保序 */
 function uniqueUrls(urls: (string | undefined)[]): string[] {
@@ -222,6 +228,7 @@ async function tryDownloadFromUrl(
     let jobId: number | undefined;
     let connectTimer: ReturnType<typeof setTimeout> | undefined;
     let totalTimer: ReturnType<typeof setTimeout> | undefined;
+    let rejectTotal: ((reason?: any) => void) | undefined;
     let settled = false;
 
     const clearTimers = () => {
@@ -241,6 +248,23 @@ async function tryDownloadFromUrl(
         }
     };
 
+    /** 按已知的包体大小重新安排整体超时（contentLength 未知时按最小值兜底） */
+    const scheduleTotalTimeout = (size: number) => {
+        if (totalTimer) clearTimeout(totalTimer);
+        const estimated =
+            size > 0 ? (size / ASSUMED_MIN_SPEED_BPS) * 1000 : MIN_DOWNLOAD_TIMEOUT_MS;
+        const timeoutMs = Math.min(
+            MAX_DOWNLOAD_TIMEOUT_MS,
+            Math.max(MIN_DOWNLOAD_TIMEOUT_MS, estimated),
+        );
+        totalTimer = setTimeout(() => {
+            if (!settled) {
+                abort();
+                rejectTotal?.(new Error("下载超时"));
+            }
+        }, timeoutMs);
+    };
+
     try {
         const { promise, jobId: id } = downloadFile({
             fromUrl: url,
@@ -253,6 +277,8 @@ async function tryDownloadFromUrl(
                     connectTimer = undefined;
                 }
                 expectedSize = res.contentLength ?? 0;
+                // 拿到包体大小后按最低速度估算整体超时，避免慢网被 3 分钟误杀
+                scheduleTotalTimeout(expectedSize);
                 options.onProgress?.({
                     percent: 0,
                     received: 0,
@@ -288,15 +314,11 @@ async function tryDownloadFromUrl(
                 }
             }, CONNECT_TIMEOUT_MS);
         });
-        // 整体超时：下载太久也取消
+        // 整体超时：先按最小值兜底，begin 拿到 contentLength 后再动态放宽
         const totalPromise = new Promise<never>((_, reject) => {
-            totalTimer = setTimeout(() => {
-                if (!settled) {
-                    abort();
-                    reject(new Error("下载超时"));
-                }
-            }, DOWNLOAD_TIMEOUT_MS);
+            rejectTotal = reject;
         });
+        scheduleTotalTimeout(0);
 
         const result = await Promise.race([promise, connectPromise, totalPromise]);
         settled = true;
