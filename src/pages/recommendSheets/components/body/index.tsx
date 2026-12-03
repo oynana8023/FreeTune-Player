@@ -8,7 +8,12 @@ import { TabView } from "react-native-tab-view";
 import SheetBody from "./sheetBody";
 import CollapsibleSourceTab from "@/components/base/collapsibleSourceTab";
 
-export default function Body() {
+interface IProps {
+    expanded?: boolean;
+    onExpandedChange?: (v: boolean) => void;
+}
+
+export default function Body({ expanded, onExpandedChange }: IProps) {
     const [index, setIndex] = useState(0);
     const routes = PluginManager.getSortedPluginsWithAbility("getRecommendSheetsByTag").map(
         _ => ({
@@ -23,6 +28,8 @@ export default function Body() {
             routes={props.navigationState.routes}
             index={props.navigationState.index}
             jumpTo={props.jumpTo}
+            expanded={expanded}
+            onExpandedChange={onExpandedChange}
         />
     );
 
