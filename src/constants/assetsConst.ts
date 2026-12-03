@@ -6,6 +6,9 @@ export const ImgAsset = {
     logoTransparent: require("@/assets/imgs/logo-transparent.png"),
     // 黄色小猫（透明底，无边框）：侧边栏品牌位 / 通知图标统一使用
     logoCatGold: require("@/assets/imgs/logo-cat-gold.png"),
+    // 通知栏自定义按钮图标（白色单色，适配深色/浅色通知底）
+    notifHeart: require("@/assets/imgs/notif_heart.png"),
+    notifLyric: require("@/assets/imgs/notif_lyric.png"),
     // 音质
     quality: {
         low: require("@/assets/imgs/low-quality.png"),

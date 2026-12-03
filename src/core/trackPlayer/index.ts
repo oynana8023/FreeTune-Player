@@ -89,11 +89,18 @@ class TrackPlayer extends EventEmitter<{
     private consecutiveFailSkips = 0;
     private handlingPlayFail = false;
     /**
-     * 缓存只保留 30s：部分音源是带时效签名的直链，5 分钟缓存会让
-     * “刚听完再点一次”命中过期 URL；30s 足够覆盖重复点击，又不易过期。
+     * 音源缓存 TTL。设为 5 分钟：
+     * - 配合「预加载下一首」——当前歌起播时就把下一首的音源解析好写入缓存，
+     *   切歌时命中缓存、零网络等待。后台 JS 引擎被冻结时，网络解析无法完成，
+     *   这是「后台切歌后永久暂停、切回前台才继续」的根因；预加载把网络解析
+     *   提前到当前歌播放期间完成，从根本上消除切歌瞬间的后台网络依赖。
+     * - 5 分钟足以覆盖一首歌的播放时长 + 预加载提前量；带签名直链若有有效期，
+     *   失效时 PlaybackError 会走 handlePlayFail 重解析（缓存未命中即重新取源）。
      */
-    private static sourceCacheTTL = 30 * 1000;
+    private static sourceCacheTTL = 5 * 60 * 1000;
     private static sourceCacheMax = 200;
+    /** 正在预加载/已预加载的歌单 key（避免重复预加载同一首） */
+    private prefetchedSourceKeys = new Set<string>();
 
     private static maxMusicQueueLength = 10000;
     private static halfMaxMusicQueueLength = 5000;
@@ -602,6 +609,12 @@ class TrackPlayer extends EventEmitter<{
             await this.setTrackSource(track as Track);
             this.markPlaySuccess();
 
+            // 9.1 预加载下一首音源（治本：消除后台切歌瞬间的网络依赖）。
+            // 当前歌已开始播放，此时用空闲时间把下一首的真实音源解析好写进缓存；
+            // 切歌时 resolveMediaSource 命中缓存即可同步返回，无需在后台 JS 里
+            // 发起网络请求（后台 JS 被冻结会卡住 await，导致永久暂停）。
+            this.prefetchNextSource(musicItem).catch(() => {});
+
             // 10/11. 补充信息（歌词/封面等）：放到后台执行，不阻塞 play() 返回。
             // 声音已在第 9 步 setTrackSource 内开始播放，这里再慢也不影响起播速度。
             (async () => {
@@ -873,6 +886,69 @@ class TrackPlayer extends EventEmitter<{
      * 命中 5 分钟内的缓存直接返回，省掉一次网络往返 —— 这是「点播放要等一下」
      * 的主要优化；同一首歌并发调用时共享同一个 in-flight Promise，不重复请求。
      */
+    /**
+     * 预加载下一首音源：在当前歌播放期间，提前把下一首的真实音源解析好写入缓存。
+     * 这样切歌时 resolveMediaSource 命中缓存、无需网络往返——后台 JS 引擎被冻结时
+     * 仍能瞬间起播，从根本上解决「后台切歌后暂停、切回前台才继续」的问题。
+     *
+     * 设计要点（避免引入副作用）：
+     * - 只解析、写入 sourceCache，不 setQueue / 不改 currentMusic / 不 setQuality，
+     *   因此完全不触碰播放状态，不会造成切歌或界面跳动。
+     * - resolveMediaSource 内部有 isCurrentMusic 守卫，切歌后会返回 null，
+     *   配合 prefetchedSourceKeys 去重，避免重复/串味预加载。
+     * - 全程静默，任何失败都不影响当前播放。
+     */
+    private async prefetchNextSource(currentItem?: IMusic.IMusicItem | null) {
+        try {
+            if (!currentItem || this.repeatMode === MusicRepeatMode.SINGLE) {
+                return;
+            }
+            const nextItem = this.getPlayListMusicAt(this.currentIndex + 1);
+            if (!nextItem || isSameMediaItem(nextItem, currentItem)) {
+                return;
+            }
+            const key = this.sourceCacheKey(nextItem);
+            const cached = this.sourceCache.get(key);
+            // 已有有效缓存则无需重复解析
+            if (cached && Date.now() - cached.ts < TrackPlayer.sourceCacheTTL) {
+                return;
+            }
+            if (this.prefetchedSourceKeys.has(key)) {
+                return;
+            }
+            this.prefetchedSourceKeys.add(key);
+            try {
+                const plugin = this.pluginManagerService.getByName(nextItem.platform);
+                const qualityOrder = getQualityOrder(
+                    this.configService.getConfig("basic.defaultPlayQuality") ?? "standard",
+                    this.configService.getConfig("basic.playQualityOrder") ?? "asc",
+                );
+                // resolveMediaSource 依赖 isCurrentMusic 守卫，而 nextItem 此刻并非
+                // 当前歌，守卫会直接返回 null。这里临时按缓存键解析：绕过守卫、直接
+                // 逐档取源并写缓存，不改动任何全局播放状态。
+                for (const quality of qualityOrder) {
+                    let source: IPlugin.IMediaSourceResult | null = null;
+                    try {
+                        source =
+                            (await plugin?.methods?.getMediaSource(nextItem, quality)) ?? null;
+                    } catch (e) {
+                        // 单档失败继续尝试下一档
+                    }
+                    if (source) {
+                        if (!getLocalPath(nextItem)) {
+                            this.putSourceCache(nextItem, source, quality);
+                        }
+                        break;
+                    }
+                }
+            } finally {
+                this.prefetchedSourceKeys.delete(key);
+            }
+        } catch (e) {
+            // 预加载失败完全静默，绝不影响当前播放
+        }
+    }
+
     private async resolveMediaSource(
         musicItem: IMusic.IMusicItem,
         qualityOrder: IMusic.IQualityKey[],

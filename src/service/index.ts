@@ -4,8 +4,64 @@ import TrackPlayer from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
 import PersistStatus from "@/utils/persistStatus";
 import PlayStats from "@/core/playStats";
+import MusicSheet from "@/core/musicSheet";
+import desktopLyricBridge from "@/core/desktopLyricBridge";
 
 let resumeState: State | null;
+
+/**
+ * 后台切歌看门狗（兜底，对应官方 MusicFree 的"加载超时自愈"思路）：
+ * 后台时切歌链若因 JS 引擎冻结卡在占位音频（proposed/fake），会表现为永久暂停。
+ * 预加载已解决绝大多数场景；这里再兜一层：进入 Buffering/Stopped 且非用户主动
+ * 暂停时，用后台定时器延时复查，若仍未起播则重试一次当前歌。
+ * 严格限制：每次切歌最多自愈一次、用户主动暂停不触发、只在非 Playing 时动作。
+ */
+const STALL_CHECK_MS = 6000;
+/** 看门狗代数：每次 arm/clear 递增，回调里比对，作废已被取代的旧定时器 */
+let stallGen = 0;
+let stallRetriedFor = "";
+let userPaused = false;
+
+function clearStallTimer() {
+    // 递增代数即让所有待触发的旧定时器作废（后台定时器无法用 clearTimeout 取消）
+    stallGen++;
+}
+
+function armStallWatchdog() {
+    clearStallTimer();
+    const gen = stallGen;
+    // 用后台定时器（默认走 react-native-background-timer），熄屏后仍会触发
+    require("@/utils/delay").default(STALL_CHECK_MS, true).then(async () => {
+        if (gen !== stallGen) {
+            return; // 已被新的状态变化取代
+        }
+        try {
+            const state = (await RNTrackPlayer.getPlaybackState()).state;
+            if (state === State.Playing || userPaused) {
+                return;
+            }
+            const track = await RNTrackPlayer.getActiveTrack();
+            const url = track?.url;
+            // 只在卡在占位音频（真实源未替换）时自愈；真实源卡住交给 PlaybackError
+            const isPlaceholder =
+                typeof url === "string" &&
+                (url.indexOf("musicfree://proposed-audio") >= 0 ||
+                    url.indexOf("musicfree://fake-audio") >= 0);
+            if (!isPlaceholder) {
+                return;
+            }
+            const token = `${track?.title ?? ""}_${url}`;
+            if (stallRetriedFor === token) {
+                return;
+            }
+            stallRetriedFor = token;
+            // 重试当前歌（重新走解析 + setTrackSource + play），不切下一首，杜绝连锁切歌
+            await TrackPlayer.play(TrackPlayer.currentMusic, true);
+        } catch (e) {
+            // 自愈失败保持静默
+        }
+    });
+}
 
 /**
  * 收听时长采集（放在播放服务里，跟随播放状态，而不是页面里的定时器）。
@@ -41,16 +97,32 @@ module.exports = async function () {
         if (nextPlaying && !playing) {
             playing = true;
             lastPlayingAt = Date.now();
+            // 真正进入播放：解除自愈标记并撤销看门狗
+            clearStallTimer();
+            stallRetriedFor = "";
         } else if (!nextPlaying && playing) {
             settleListenTime();
             playing = false;
             lastPlayingAt = 0;
         }
+        // 只在 Buffering（占位音频加载中）布防：这正是后台切歌卡住的形态。
+        // 不碰 Paused/Stopped——那是用户主动暂停或正常停止，绝不能误恢复。
+        if (evt.state === State.Buffering && !userPaused) {
+            armStallWatchdog();
+        } else if (evt.state === State.Playing || evt.state === State.Paused || userPaused) {
+            clearStallTimer();
+        }
     });
-    RNTrackPlayer.addEventListener(Event.RemotePlay, () => TrackPlayer.play());
-    RNTrackPlayer.addEventListener(Event.RemotePause, () =>
-        TrackPlayer.pause(),
-    );
+    RNTrackPlayer.addEventListener(Event.RemotePlay, () => {
+        userPaused = false;
+        stallRetriedFor = "";
+        TrackPlayer.play();
+    });
+    RNTrackPlayer.addEventListener(Event.RemotePause, () => {
+        userPaused = true;
+        clearStallTimer();
+        TrackPlayer.pause();
+    });
     RNTrackPlayer.addEventListener(Event.RemotePrevious, () =>
         TrackPlayer.skipToPrevious(),
     );
@@ -112,5 +184,38 @@ module.exports = async function () {
 
     RNTrackPlayer.addEventListener(Event.RemoteSeek, async evt => {
         TrackPlayer.seekTo(evt.position);
+    });
+
+    // 通知栏「喜欢」按钮（借 JumpBackward 承载）：切换当前歌曲的收藏状态
+    RNTrackPlayer.addEventListener(Event.RemoteJumpBackward, async () => {
+        try {
+            const musicItem = TrackPlayer.currentMusic;
+            if (!musicItem?.id) {
+                return;
+            }
+            const favoriteId = MusicSheet.defaultSheet.id;
+            const favoriteList = MusicSheet.getSortedMusicListBySheetId(favoriteId);
+            if (favoriteList.has(musicItem)) {
+                await MusicSheet.removeMusic(favoriteId, musicItem);
+            } else {
+                await MusicSheet.addMusic(favoriteId, musicItem);
+            }
+        } catch (e) {
+            // 通知栏喜欢操作失败保持静默，不影响播放
+        }
+    });
+
+    // 通知栏「悬浮歌词」按钮（借 JumpForward 承载）：开/关状态栏歌词
+    RNTrackPlayer.addEventListener(Event.RemoteJumpForward, async () => {
+        try {
+            const enabled = Config.getConfig("lyric.showStatusBarLyric");
+            if (enabled) {
+                desktopLyricBridge.disable();
+            } else {
+                await desktopLyricBridge.enable();
+            }
+        } catch (e) {
+            // 无悬浮窗权限时 enable 会返回 false，保持静默
+        }
     });
 };

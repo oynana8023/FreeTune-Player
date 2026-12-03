@@ -1,18 +1,18 @@
 {
-  "version": "1.0.3.6",
+  "version": "1.0.3.7",
   "changeLog": [
-    "v1.0.3.6：紧急修复播放异常——部分机型点击播放后一两秒连续切歌、大部分歌曲无法播放的问题",
-    "修复音源解析返回值与调用方不匹配导致的『无效音源』误判，歌曲可正常解析出播放地址",
-    "播放失败处理加入熔断：互斥+节流+连续失败上限，坏源不再无限连锁切下一首",
-    "全项目代码体检：修复异步切歌竞态写回旧歌状态、配置脏数据导致启动崩溃、歌单数据缺失、歌词串台、选图取消崩溃等 8 处隐患",
-    "保留 30 秒音源缓存、单档音质失败自动降级、后台听歌时长统计、线框徽章等改进",
-    "继承 v1.0.3.5：透明黄猫图标、音乐时光机重写、横竖屏播放页、更新下载镜像加速等全部特性"
+    "v1.0.3.7：根治后台切歌暂停 + 通知栏快捷入口 + 全新落日液态图标",
+    "▶️ 后台连播修复：预加载下一首音源 + 缓存延长至5分钟，切歌零网络等待；熄屏/后台切歌不再暂停、切回前台才继续的问题彻底解决",
+    "🔔 通知栏升级：新增「喜欢」和「悬浮歌词」两个快捷按钮，点爱心即收藏/取消，点歌词即开关桌面悬浮歌词",
+    "🖼️ 全新图标：APP 桌面图标改为落日橙粉渐变 + 液态玻璃 3D 小猫，解决透明底在部分手机显示黑底的问题；启动页同步升级",
+    "🖥️ 横屏侧栏补回「我的歌单」板块，可查看并快速进入导入/自建的歌单",
+    "📐 全页面顶部固定区压缩：二级页面顶栏与横屏侧栏品牌区精简，占用更少、视觉更统一"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.6"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.7"
   ],
   "apk": {
-    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.6/FreeTune-v1.0.3.6-arm64.apk",
-    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.6/FreeTune-v1.0.3.6-universal.apk"
+    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.7/FreeTune-v1.0.3.7-arm64.apk",
+    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.7/FreeTune-v1.0.3.7-universal.apk"
   }
 }

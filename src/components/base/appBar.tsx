@@ -26,6 +26,7 @@ import Portal from "./portal";
 import ListItem from "./listItem";
 import { IIconName } from "@/components/base/icon.tsx";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import { useBreakpoint } from "@/hooks/useOrientation";
 
 interface IAppBarProps {
     titleTextOpacity?: number;
@@ -78,6 +79,8 @@ export default function AppBar(props: IAppBarProps) {
     const colors = useColors();
     const palette = useConceptPalette();
     const navigation = useNavigation();
+    // 宽屏（横屏/平板/折叠展开）：rpx 以短边为基准会被放大，顶栏需压缩；竖屏保持原尺寸
+    const isWide = useBreakpoint() !== "compact";
 
     // 暖阳主题：默认顶栏用渐变顶色（与 ConceptBackground 无缝衔接）+ 暖棕文字，
     // 不再用上游那条深灰/纯色 appBar。显式传入 backgroundColor/color 的页面（如设置页）优先。
@@ -110,6 +113,7 @@ export default function AppBar(props: IAppBarProps) {
             <View
                 style={[
                     styles.container,
+                    isWide && styles.containerWide,
                     containerStyle,
                     { backgroundColor: bgColor },
                 ]}>
@@ -128,7 +132,7 @@ export default function AppBar(props: IAppBarProps) {
                 <View style={[globalStyle.grow, styles.content, contentStyle]}>
                     {typeof children === "string" ? (
                         <ThemeText
-                            fontSize="title"
+                            fontSize={isWide ? "subTitle" : "title"}
                             fontWeight="bold"
                             numberOfLines={1}
                             color={
@@ -251,6 +255,10 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: rpx(24),
+    },
+    // 宽屏二级页统一压缩顶栏高度 rpx(88) -> rpx(58)，字号同步缩小；竖屏不变
+    containerWide: {
+        height: rpx(58),
     },
     content: {
         flexDirection: "row",

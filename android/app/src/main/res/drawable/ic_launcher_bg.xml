@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应图标背景：透明底，桌面只显示抠图黄猫本身，无色块无边框 -->
+<!-- 自适应图标背景：落日渐变（暖金→橙→珊瑚粉），避免透明底在部分机型渲染成黑底 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@android:color/transparent" />
+    <gradient
+        android:type="linear"
+        android:angle="315"
+        android:startColor="#FFCE6E"
+        android:centerColor="#FF9250"
+        android:endColor="#EE5874" />
 </shape>

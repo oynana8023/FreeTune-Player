@@ -182,24 +182,47 @@ export async function initTrackPlayer(logger?: IPerfLogger) {
     }
     logger?.mark("加载播放器");
 
-    // 通知栏能力固定为播放控制四件套；不使用 Stop（多数系统通知样式也不用）
+    // 通知栏能力：播放控制 + 喜欢(爱心) + 悬浮歌词。
+    // 借用 JumpBackward/JumpForward 两个 capability 承载自定义按钮：
+    //  - JumpBackward → rewindIcon → 爱心（点喜欢/取消喜欢）
+    //  - JumpForward  → forwardIcon → 歌词（开/关悬浮歌词）
+    // 点击只会发出 remote-jump-* 事件（RNTP 底层不实际快进），由 service 接管业务逻辑。
     const capabilities = [
         Capability.Play,
         Capability.Pause,
         Capability.SkipToNext,
         Capability.SkipToPrevious,
+        Capability.JumpBackward,
+        Capability.JumpForward,
     ];
     await RNTrackPlayer.updateOptions({
         icon: ImgAsset.logoTransparent,
         progressUpdateEventInterval: 1,
+        // 通知栏大视图按钮图标：rewind=爱心、forward=歌词（白色单色，任意通知底都清晰）
+        rewindIcon: ImgAsset.notifHeart,
+        forwardIcon: ImgAsset.notifLyric,
         android: {
             alwaysPauseOnInterruption: true,
             appKilledPlaybackBehavior:
                 AppKilledPlaybackBehavior.ContinuePlayback,
         },
         capabilities: capabilities,
-        compactCapabilities: capabilities,
-        notificationCapabilities: [...capabilities, Capability.SeekTo],
+        compactCapabilities: [
+            Capability.Play,
+            Capability.Pause,
+            Capability.SkipToNext,
+            Capability.SkipToPrevious,
+        ],
+        // 大视图顺序：爱心 / 上一首 / 播放暂停 / 下一首 / 歌词
+        notificationCapabilities: [
+            Capability.JumpBackward,
+            Capability.SkipToPrevious,
+            Capability.Play,
+            Capability.Pause,
+            Capability.SkipToNext,
+            Capability.JumpForward,
+            Capability.SeekTo,
+        ],
     });
     logger?.mark("播放器初始化完成");
     trace("播放器初始化完成");
