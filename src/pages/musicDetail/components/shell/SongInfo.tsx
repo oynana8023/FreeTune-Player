@@ -102,16 +102,16 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     currentLyric: {
-        fontSize: rpx(32),
+        fontSize: rpx(34),
         fontWeight: "700",
     },
     otherLyric: {
-        fontSize: rpx(26),
-        marginTop: rpx(20),
+        fontSize: rpx(27),
+        marginTop: rpx(26),
     },
     subtitle: {
         fontSize: rpx(23),
-        marginTop: rpx(24),
+        marginTop: rpx(28),
         textAlign: "center",
         includeFontPadding: false,
     },

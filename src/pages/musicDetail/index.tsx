@@ -262,6 +262,7 @@ function CoverSideActions() {
 
     return (
         <SideActions
+            horizontal
             actions={[
                 {
                     key: "favorite",
@@ -329,6 +330,8 @@ const styles = StyleSheet.create({
         minHeight: rpx(240),
         width: "100%",
         justifyContent: "center",
+        // 封面与歌词之间留出呼吸感，不再紧贴
+        marginTop: rpx(24),
     },
     sideWrap: {
         width: "100%",
