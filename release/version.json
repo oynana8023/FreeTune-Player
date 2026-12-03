@@ -8,13 +8,14 @@
     "横屏顶部条与侧栏品牌区压缩节省空间，横屏播放页歌名移至封面上方、播放键与图标比例优化",
     "启动页黄猫高清优化，横竖屏样式彻底隔离互不污染",
     "全项目按钮/交互/弹窗点击反馈与播放反馈打磨，修复多处定时器清理与卸载守卫，提升响应速度",
+    "修复应用内更新下载失败：内置国内加速镜像并自动回退，解决 github.com 连接超时导致下载失败",
     "继承 v1.0.3.4：更新下载临时文件+三重完整性校验、4源冗余检查、竖屏封面羽化与排版优化"
   ],
   "download": [
     "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.5"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-arm64.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-universal.apk"
+    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-arm64.apk",
+    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-universal.apk"
   }
 }
