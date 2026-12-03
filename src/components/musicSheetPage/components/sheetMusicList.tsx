@@ -9,9 +9,8 @@ import globalStyle from "@/constants/globalStyle";
 import HorizontalSafeAreaView from "@/components/base/horizontalSafeAreaView.tsx";
 import TrackPlayer from "@/core/trackPlayer";
 import { RequestStateCode } from "@/constants/commonConst";
-import { useConceptPalette } from "@/constants/conceptTokens";
 import { useIsWideLayout } from "@/hooks/useOrientation";
-import rpx from "@/utils/rpx";
+import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 
 interface IMusicListProps {
     sheetInfo: IMusic.IMusicSheetItem | null;
@@ -29,10 +28,10 @@ interface IMusicListProps {
 /**
  * 歌单详情主体
  *
- * 响应式：
- * - 手机竖屏：头部跟随列表滚动（沿用上游行为，省一次滚动追逐）
- * - 折叠内屏 / 平板：左栏固定头部信息，右栏独立滚动的歌曲列表，
- *   避免宽屏下一行歌名被拉得过长、视线来回跳
+ * 布局（按用户要求统一为「上方信息头 + 下方歌曲列表」）：
+ * - 头部：封面在左、歌单描述等内容在右（横向排列）
+ * - 歌曲列表：在头部下方全宽展示
+ * - 竖屏与宽屏统一该结构，宽屏下信息头限宽居中，避免封面溢出/内容被拉伸重叠。
  */
 export default function SheetMusicList(props: IMusicListProps) {
     const {
@@ -44,8 +43,9 @@ export default function SheetMusicList(props: IMusicListProps) {
         onLoadMore,
         highlightMusicItem,
     } = props;
-    const palette = useConceptPalette();
     const isWide = useIsWideLayout();
+    // 宽屏下信息头限宽居中，封面/描述不无限拉伸
+    const headerMaxWidth = isWide ? MAX_CONTENT_WIDTH : undefined;
 
     const handleItemPress = (
         musicItem: IMusic.IMusicItem,
@@ -69,49 +69,26 @@ export default function SheetMusicList(props: IMusicListProps) {
         );
     }
 
-    if (isWide) {
-        return (
-            <View style={[styles.dualPane, globalStyle.fwflex1]}>
-                <View style={styles.leftPane}>
-                    <Header
-                        variant="column"
-                        canStar={canStar}
-                        musicSheet={sheetInfo}
-                        musicList={musicList}
-                    />
-                </View>
-                <View
-                    style={[
-                        styles.divider,
-                        { backgroundColor: palette.divider },
-                    ]}
-                />
-                <View style={styles.rightPane}>
-                    <MusicList
-                        showIndex
-                        onLoadMore={onLoadMore}
-                        onRetry={onRetry}
-                        state={state}
-                        musicList={musicList}
-                        highlightMusicItem={highlightMusicItem}
-                        onItemPress={handleItemPress}
-                    />
-                </View>
-            </View>
-        );
-    }
-
     return (
         <View style={globalStyle.fwflex1}>
             <HorizontalSafeAreaView style={globalStyle.fwflex1}>
                 <MusicList
                     showIndex
                     Header={
-                        <Header
-                            canStar={canStar}
-                            musicSheet={sheetInfo}
-                            musicList={musicList}
-                        />
+                        <View
+                            style={[
+                                styles.headerWrap,
+                                headerMaxWidth
+                                    ? { maxWidth: headerMaxWidth, alignSelf: "center" }
+                                    : null,
+                            ]}>
+                            <Header
+                                variant="row"
+                                canStar={canStar}
+                                musicSheet={sheetInfo}
+                                musicList={musicList}
+                            />
+                        </View>
                     }
                     onLoadMore={onLoadMore}
                     onRetry={onRetry}
@@ -126,18 +103,7 @@ export default function SheetMusicList(props: IMusicListProps) {
 }
 
 const styles = StyleSheet.create({
-    dualPane: {
-        flexDirection: "row",
-    },
-    leftPane: {
-        width: "40%",
-        paddingTop: rpx(8),
-    },
-    rightPane: {
-        flex: 1,
-    },
-    divider: {
-        width: StyleSheet.hairlineWidth,
-        marginVertical: rpx(24),
+    headerWrap: {
+        width: "100%",
     },
 });

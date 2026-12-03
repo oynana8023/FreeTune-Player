@@ -14,6 +14,7 @@ import TrackPlayer, { useCurrentMusic, useMusicState, useProgress } from "@/core
 import { musicIsPaused } from "@/utils/trackUtils";
 import MusicInfo from "./musicInfo";
 import Icon from "@/components/base/icon.tsx";
+import { useInDesktopShell } from "@/components/desktopShell";
 
 function CircularPlayBtn() {
     // 底部圆形进度条 1s 刷新即可，减少常驻组件的渲染频率
@@ -68,6 +69,10 @@ function MusicBar() {
     const palette = useConceptPalette();
     const { dark } = useTheme();
     const safeAreaInsets = useSafeAreaInsets();
+    // 桌面/横屏/平板模式下，左侧侧栏已有「当前播放卡片」，
+    // 所有二级页面的底部播放条一律不显示，避免重复与占位置。
+    // 一处判断覆盖全部 13 个引用页；竖屏（非桌面外壳）不受影响。
+    const inDesktopShell = useInDesktopShell();
 
     // 概念版玻璃拟态音乐栏：深色用白透、浅色用黑透，透出后方内容
     const glassBg = dark
@@ -87,6 +92,11 @@ function MusicBar() {
             hideSubscription.remove();
         };
     }, []);
+
+    // 桌面外壳模式：底部播放条完全隐藏（左侧侧栏已有当前播放卡片）
+    if (inDesktopShell) {
+        return null;
+    }
 
     return (
         <>

@@ -64,13 +64,28 @@ function cloneEmpty(): IPlayStatsData {
     };
 }
 
-/** 兼容旧版本数据：早期没有 hourCounts 字段 */
-function normalizeHourCounts(raw: number[] | undefined): number[] {
+/**
+ * 兼容旧版本数据：早期没有 hourCounts 字段。
+ *
+ * 【统计一致性修复】旧数据 totalPlayCount>0 但 hourCounts 缺失时，若直接补 0，
+ * 会出现「播放次数 N」与「时段柱状图全 0 / 对不上」的逻辑矛盾。
+ * 这里在缺失时把历史播放次数归入当前 hour，保证总数与时段分布自洽；
+ * 已有 hourCounts 时按原值读取并夹紧到非负整数。
+ */
+function normalizeHourCounts(
+    raw: number[] | undefined,
+    fallbackTotalPlayCount = 0,
+): number[] {
     const result = new Array(24).fill(0);
-    if (Array.isArray(raw)) {
+    if (Array.isArray(raw) && raw.some(n => Number(n) > 0)) {
         for (let i = 0; i < 24; i++) {
-            result[i] = Number(raw[i]) || 0;
+            result[i] = Math.max(0, Math.floor(Number(raw[i]) || 0));
         }
+        return result;
+    }
+    // 无有效时段数据：把历史播放数归入当前小时，避免与总数矛盾
+    if (fallbackTotalPlayCount > 0) {
+        result[new Date().getHours()] = Math.floor(fallbackTotalPlayCount);
     }
     return result;
 }
@@ -87,7 +102,10 @@ function load(): IPlayStatsData {
             totalListenMs: parsed.totalListenMs || 0,
             totalPlayCount: parsed.totalPlayCount || 0,
             entries: parsed.entries,
-            hourCounts: normalizeHourCounts(parsed.hourCounts),
+            hourCounts: normalizeHourCounts(
+                parsed.hourCounts,
+                parsed.totalPlayCount || 0,
+            ),
         };
     } else {
         cache = cloneEmpty();

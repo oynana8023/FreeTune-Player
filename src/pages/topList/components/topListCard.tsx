@@ -44,6 +44,7 @@ export default function TopListCard(props: ITopListCardProps) {
 
     return (
         <ImageBtn
+            fluid
             style={{ marginBottom: rpx(16) }}
             uri={cover}
             title={item.title}

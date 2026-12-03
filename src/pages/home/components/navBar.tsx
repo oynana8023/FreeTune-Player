@@ -1,27 +1,21 @@
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
-import { useI18N } from "@/core/i18n";
-import { ROUTE_PATH } from "@/core/router";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
-import { useNavigation } from "@react-navigation/native";
 import Text from "@/components/base/appText";
 
 /**
  * 首页顶栏（概念版）
  *
- * 原型是「问候语 + 大标题 + 通栏搜索框」。
- * 顶栏不放任何设置入口：三横线菜单已挪到「我的」页右上角，
- * 抽屉里可以进设置页，设置只能从「我的」进。
+ * 只保留「问候语 + 大标题」。搜索入口已由左侧常驻导航的独立搜索页承担，
+ * 首页不再放通栏搜索框（避免重复、节省竖向空间）。
+ * 顶栏不放设置入口：设置在左侧导航分组与「我的」页。
  */
 export default function NavBar() {
-    const navigation = useNavigation<any>();
     const palette = useConceptPalette();
-    const { t } = useI18N();
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== "compact";
 
@@ -45,44 +39,6 @@ export default function NavBar() {
                         发现音乐
                     </Text>
                 </View>
-            </View>
-
-            <View
-                style={[
-                    styles.searchWrapper,
-                    isWide ? styles.wideContent : null,
-                ]}>
-                <Pressable
-                    style={({ pressed }) => [
-                        styles.searchBar,
-                        {
-                            backgroundColor: palette.surfaceGlass,
-                            borderColor: palette.divider,
-                            opacity: pressed ? 0.75 : 1,
-                        },
-                    ]}
-                    accessible
-                    accessibilityRole="search"
-                    accessibilityLabel={t("home.clickToSearch")}
-                    onPress={() => {
-                        navigation.navigate(ROUTE_PATH.SEARCH_PAGE);
-                    }}>
-                    <Icon
-                        accessible={false}
-                        name="magnifying-glass"
-                        size={rpx(30)}
-                        color={palette.textTertiary}
-                    />
-                    <Text
-                        accessible={false}
-                        numberOfLines={1}
-                        style={[
-                            styles.searchText,
-                            { color: palette.textTertiary },
-                        ]}>
-                        {t("home.clickToSearch")}
-                    </Text>
-                </Pressable>
             </View>
         </View>
     );
@@ -135,22 +91,5 @@ const styles = StyleSheet.create({
         fontSize: rpx(46),
         fontWeight: "700",
         letterSpacing: rpx(1),
-    },
-    searchWrapper: {
-        paddingHorizontal: rpx(24),
-        marginTop: rpx(16),
-    },
-    searchBar: {
-        flexDirection: "row",
-        alignItems: "center",
-        height: rpx(80),
-        borderRadius: rpx(40),
-        borderWidth: StyleSheet.hairlineWidth,
-        paddingHorizontal: rpx(24),
-    },
-    searchText: {
-        marginLeft: rpx(12),
-        fontSize: rpx(26),
-        flexShrink: 1,
     },
 });

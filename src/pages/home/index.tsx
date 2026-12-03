@@ -15,7 +15,6 @@ import Theme from "@/core/theme";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import HomeBody from "./components/homeBody";
 import Mine from "@/pages/mine";
-import usePlayTimeTracker from "@/hooks/usePlayTimeTracker";
 import { useInDesktopShell } from "@/components/desktopShell";
 
 function Home() {
@@ -23,8 +22,8 @@ function Home() {
     const [tab, setTab] = useState<TConceptTab>("discover");
     const inDesktop = useInDesktopShell();
 
-    // 常驻采集收听时长，「我的」页的听歌时光机依赖它
-    usePlayTimeTracker();
+    // 收听时长采集已上移到 BootstrapComponent（常驻根组件），
+    // 避免离开 Home 后漏记；此处不再重复挂载。
 
     // 桌面模式：底部 TabBar 由左侧常驻导航取代，隐藏；
     // 其余（竖屏 / 横屏播放页）保持原样。

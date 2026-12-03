@@ -8,9 +8,16 @@ interface ITagProps {
     tagName: string;
     containerStyle?: StyleProp<ViewStyle>;
     style?: StyleProp<TextStyle>;
+    /** 强制显示歌源标签；默认隐藏（用户要求歌源名不主动显示） */
+    forceShow?: boolean;
 }
 export default function Tag(props: ITagProps) {
     const colors = useColors();
+    // 歌源名称（如「全网聚合·终极音源」）默认折叠隐藏，不主动显示，
+    // 避免列表里每个条目都挂一个标签造成视觉噪音。需要时传 forceShow。
+    if (!props.forceShow) {
+        return null;
+    }
     return (
         <View
             style={[

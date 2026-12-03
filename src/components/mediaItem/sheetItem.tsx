@@ -17,6 +17,7 @@ export default function SheetItem(props: ISheetItemProps) {
     return (
         <View style={style.imageWrapper}>
             <ImageBtn
+                fluid
                 style={{
                     marginBottom,
                 }}

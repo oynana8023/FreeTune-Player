@@ -112,11 +112,14 @@ function WidePlayerLayout() {
     const palette = useConceptPalette();
     const { width, height } = useWindowSize();
 
-    // 左右各占 50%；左右栏最大宽度用全局上限控制，超大屏居中不无限拉伸
-    const halfWidth = Math.min(width, MAX_DUAL_PANE_WIDTH) * 0.5;
+    // 【崩溃/溢出修复】横屏旋转瞬间 useWindowDimensions 的 height 可能仍是竖屏大值，
+    // 直接用 height 算会把封面撑到超大、挤出右栏（表现为封面溢出+右栏空白）。
+    // 只取 min(width,height) 短边（横竖切换都稳定），并给固定 dp 下限与保守系数。
+    const shortSide = Math.min(width, height);
+    const halfWidth = width * 0.5;
     const discDiameter = Math.max(
-        rpx(220),
-        Math.min(halfWidth * 0.78, height * 0.62),
+        120,
+        Math.min(shortSide * 0.46, halfWidth * 0.76),
     );
 
     return (
@@ -138,7 +141,8 @@ function WidePlayerLayout() {
 
             {/* 左栏：上封面（点击进歌词页）+ 标题 + 下控制区 */}
             <View style={[styles.wideLeft, { maxWidth: halfWidth }]}>
-                <View style={styles.wideCoverStage}>
+                {/* 封面容器给明确高度（=直径），杜绝 flex:1 嵌套测量异常导致的溢出 */}
+                <View style={[styles.wideCoverStage, { height: discDiameter }]}>
                     <RoundCover
                         diameter={discDiameter}
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
@@ -302,10 +306,9 @@ const styles = StyleSheet.create({
     },
     wideCoverStage: {
         width: "100%",
-        flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        minHeight: 0,
+        flexShrink: 0,
     },
     wideDivider: {
         width: StyleSheet.hairlineWidth,
