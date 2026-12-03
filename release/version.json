@@ -1,17 +1,16 @@
 {
-  "version": "1.0.3.1",
+  "version": "1.0.3.2",
   "changeLog": [
-    "补丁 1.0.3.1：横屏/折叠/平板切换为桌面式双栏布局（歌词页封面+歌词并排、首页内容居中收拢、顶栏与控制条不再被拉伸）",
-    "小窗/分屏/旋转时尺寸变化实时响应，内容宽度改用固定 dp，消除横屏留白与拉伸",
-    "媒体通知跨品牌/系统适配说明，通知渠道中文化（Android 13+ 权限已申请）",
-    "修复版本号算法：补丁版本 1.0.3.1 的 versionCode 正确递增，可正常覆盖安装"
+    "1.0.3.2：音源切换器改版——还原胶囊样式、默认折叠隐藏，右侧橙色箭头点击展开查看/切换音源",
+    "竖屏播放页细节：歌词行距加大更舒展、封面与歌词留白、喜欢/更多按钮横排消除下方空白带",
+    "封面边缘由生硬白边改为径向渐变羽化，自然融入氛围背景",
+    "版本号递增至 1.0.3.2（versionCode 1000302），修复同版本号导致旧包无法被覆盖的问题"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.1",
     "https://github.com/oynana8023/FreeTune-Player/releases"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.1/FreeTune-1.0.3.1-arm64-v8a-release.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.1/FreeTune-1.0.3.1-universal-release.apk"
+    "arm64": "",
+    "universal": ""
   }
 }
