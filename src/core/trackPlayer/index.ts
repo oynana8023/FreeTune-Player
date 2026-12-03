@@ -878,7 +878,10 @@ class TrackPlayer extends EventEmitter<{
                     (await plugin?.methods?.getMediaSource(musicItem, quality)) ?? null;
                 if (source) {
                     this.setQuality(quality);
-                    this.putSourceCache(musicItem, source, quality);
+                    // 本地文件不需要缓存（路径本身就是稳定音源，且下载/删除后状态会变）
+                    if (!getLocalPath(musicItem)) {
+                        this.putSourceCache(musicItem, source, quality);
+                    }
                     return source;
                 }
             }
