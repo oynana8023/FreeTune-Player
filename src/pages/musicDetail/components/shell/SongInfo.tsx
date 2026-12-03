@@ -15,8 +15,8 @@ interface IProps {
 /**
  * 封面下方的歌词预览 + 歌曲信息
  *
- * 显示当前句前后共 5 行歌词（当前句高亮，其余弱化），行距舒展、垂直居中不拥挤。
- * 点这块进入完整歌词页。无歌词时给友好提示。
+ * 显示当前句前后共 7 行歌词（当前句高亮，其余弱化），往下多展示两行，
+ * 行距舒展、垂直居中不拥挤。点这块进入完整歌词页。无歌词时给友好提示。
  * 全部使用暖阳前景 token，与主题一致。
  */
 export default function SongInfo({ onPress }: IProps) {
@@ -26,11 +26,11 @@ export default function SongInfo({ onPress }: IProps) {
     const { lyrics } = useLyricState();
 
     const idx = current?.index ?? -1;
-    // 当前句前后各取 2 行，共 5 行
+    // 当前句前 2 行 + 当前句 + 后 4 行 = 共 7 行（往下多展示两行）
     const start = Math.max(0, idx - 2);
     const lines: { key: number; text: string; active: boolean }[] = [];
     if (idx >= 0 && lyrics?.length) {
-        for (let i = start; i < Math.min(start + 5, lyrics.length); i++) {
+        for (let i = start; i < Math.min(start + 7, lyrics.length); i++) {
             lines.push({
                 key: i,
                 text: lyrics[i]?.lrc ?? "",
@@ -106,8 +106,8 @@ const styles = StyleSheet.create({
         fontWeight: "700",
     },
     otherLyric: {
-        fontSize: rpx(27),
-        marginTop: rpx(26),
+        fontSize: rpx(26),
+        marginTop: rpx(18),
     },
     subtitle: {
         fontSize: rpx(23),

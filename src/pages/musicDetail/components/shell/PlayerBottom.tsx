@@ -156,7 +156,84 @@ export default function PlayerBottom({ compact = false }: IProps) {
                 竖屏：保持原样（循环 / 评论 / 播放列表，space-between）。
                 横屏 compact：补齐 循环 / 收藏 / 评论 / 歌曲设置 / 播放列表，
                 统一居中等距排列；评论不支持时直接隐藏，不留占位空白。 */}
-            {compact ? (
+            {!compact ? (
+                /* 竖屏底栏：收藏 / 更多从歌词下方移到这里，分列评论两侧。
+                   顺序：循环 / 收藏 / 评论 / 更多 / 播放列表，等距排列。 */
+                <View style={styles.bottomRowPortrait}>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="循环模式"
+                        onPress={toggleRepeat}
+                        style={({ pressed }) => [
+                            styles.portraitAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name={repeatModeConst[repeatMode].icon}
+                            size={rpx(40)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={isFavorite ? "取消喜欢" : "喜欢"}
+                        onPress={toggleFavorite}
+                        style={({ pressed }) => [
+                            styles.portraitAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name={isFavorite ? "heart" : "heart-outline"}
+                            size={rpx(40)}
+                            color={isFavorite ? fg.accent : fg.primary}
+                        />
+                    </Pressable>
+                    {supportComment ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="评论"
+                            onPress={openComment}
+                            style={({ pressed }) => [
+                                styles.portraitAction,
+                                { opacity: pressed ? 0.6 : 1 },
+                            ]}>
+                            <Text style={[styles.commentText, { color: fg.secondary }]}>
+                                {t("common.comment")}
+                            </Text>
+                        </Pressable>
+                    ) : (
+                        <View style={styles.portraitAction} />
+                    )}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="歌曲设置"
+                        onPress={openSongOptions}
+                        style={({ pressed }) => [
+                            styles.portraitAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name="ellipsis-vertical"
+                            size={rpx(40)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="播放列表"
+                        onPress={() => showPanel("PlayList")}
+                        style={({ pressed }) => [
+                            styles.portraitAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name="playlist"
+                            size={rpx(40)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                </View>
+            ) : compact ? (
                 <View style={styles.bottomRowCompact}>
                     <Pressable
                         accessibilityRole="button"
@@ -231,46 +308,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         />
                     </Pressable>
                 </View>
-            ) : (
-                <View style={styles.bottomRow}>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="循环模式"
-                        onPress={toggleRepeat}
-                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                        <Icon
-                            name={repeatModeConst[repeatMode].icon}
-                            size={rpx(40)}
-                            color={fg.primary}
-                        />
-                    </Pressable>
-                    {/* 音源不支持评论时隐藏入口，避免点了只弹「暂不可用」 */}
-                    {supportComment ? (
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="评论"
-                            onPress={openComment}
-                            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                            <Text style={[styles.commentText, { color: fg.secondary }]}>
-                                {t("common.comment")}
-                            </Text>
-                        </Pressable>
-                    ) : (
-                        <View style={styles.commentPlaceholder} />
-                    )}
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="播放列表"
-                        onPress={() => showPanel("PlayList")}
-                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                        <Icon
-                            name="playlist"
-                            size={rpx(40)}
-                            color={fg.primary}
-                        />
-                    </Pressable>
-                </View>
-            )}
+            ) : null}
         </View>
     );
 }
@@ -307,21 +345,25 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         marginHorizontal: rpx(40),
     },
-    bottomRow: {
+    // 竖屏底栏：5 个操作等距排列，收藏/更多分列评论两侧
+    bottomRowPortrait: {
         width: "100%",
-        height: rpx(72),
+        minHeight: rpx(80),
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: rpx(64),
+        justifyContent: "space-evenly",
+        paddingHorizontal: rpx(20),
         marginTop: rpx(4),
+    },
+    portraitAction: {
+        minWidth: rpx(64),
+        height: rpx(72),
+        alignItems: "center",
+        justifyContent: "center",
     },
     commentText: {
         fontSize: rpx(24),
         includeFontPadding: false,
-    },
-    commentPlaceholder: {
-        width: rpx(48),
     },
     // ==== 横屏双栏紧凑模式：固定 dp，不受 rpx 短边基准二次缩放 ====
     // 黄金比例重排：主播放键适度缩小(72→64)，侧键缩小(52→48)但拉开水平间距，

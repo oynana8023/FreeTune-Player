@@ -1,11 +1,14 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useRef } from "react";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { useSetAtom } from "jotai";
 
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
+import Icon from "@/components/base/icon";
+import { homeRefreshAtom } from "../refreshAtom";
 
 /**
  * 首页顶栏（概念版）
@@ -18,6 +21,23 @@ export default function NavBar() {
     const palette = useConceptPalette();
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== "compact";
+    const bumpRefresh = useSetAtom(homeRefreshAtom);
+    const spin = useRef(new Animated.Value(0)).current;
+
+    // 刷新按钮点击反馈：图标旋转一圈，让用户明确知道已触发
+    const onRefreshPress = () => {
+        spin.setValue(0);
+        Animated.timing(spin, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+        }).start(() => spin.setValue(0));
+        bumpRefresh(v => v + 1);
+    };
+    const rotate = spin.interpolate({
+        inputRange: [0, 1],
+        outputRange: ["0deg", "360deg"],
+    });
 
     return (
         <View style={[styles.appbar, isWide && styles.appbarWide]}>
@@ -44,6 +64,23 @@ export default function NavBar() {
                         发现音乐
                     </Text>
                 </View>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="刷新首页"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    onPress={onRefreshPress}
+                    style={({ pressed }) => [
+                        styles.refreshBtn,
+                        { backgroundColor: palette.surfaceGlass, opacity: pressed ? 0.6 : 1 },
+                    ]}>
+                    <Animated.View style={{ transform: [{ rotate }] }}>
+                        <Icon
+                            name="arrow-path"
+                            size={rpx(40)}
+                            color={palette.textSecondary}
+                        />
+                    </Animated.View>
+                </Pressable>
             </View>
         </View>
     );
@@ -93,6 +130,13 @@ const styles = StyleSheet.create({
     titleGroup: {
         flex: 1,
         marginHorizontal: rpx(20),
+    },
+    refreshBtn: {
+        width: rpx(72),
+        height: rpx(72),
+        borderRadius: rpx(36),
+        alignItems: "center",
+        justifyContent: "center",
     },
     greeting: {
         fontSize: rpx(22),

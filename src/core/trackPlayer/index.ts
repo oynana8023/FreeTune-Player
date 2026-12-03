@@ -69,6 +69,20 @@ class TrackPlayer extends EventEmitter<{
     // 播放队列索引map
     private playListIndexMap = createMediaIndexMap([] as IMusic.IMusicItem[]);
 
+    /**
+     * 音源解析缓存：解决「点播放要等一下才出声」。
+     * getMediaSource 是一次网络往返，串行 await 常耗时数百毫秒到数秒。
+     * 同一首歌短时间（5 分钟）内再次播放直接复用已解析的 URL，跳过网络；
+     * 同时用 in-flight Promise 去重，避免并发重复解析同一首歌。
+     */
+    private sourceCache = new Map<string, {
+        source: IPlugin.IMediaSourceResult;
+        quality: IMusic.IQualityKey;
+        ts: number;
+    }>();
+    private sourceInflight = new Map<string, Promise<IPlugin.IMediaSourceResult | null>>();
+    private static sourceCacheTTL = 5 * 60 * 1000;
+    private static sourceCacheMax = 200;
 
     private static maxMusicQueueLength = 10000;
     private static halfMaxMusicQueueLength = 5000;
@@ -483,25 +497,9 @@ class TrackPlayer extends EventEmitter<{
                 this.configService.getConfig("basic.defaultPlayQuality") ?? "standard",
                 this.configService.getConfig("basic.playQualityOrder") ?? "asc",
             );
-            // 5.3 插件返回音源
-            let source: IPlugin.IMediaSourceResult | null = null;
-            for (let quality of qualityOrder) {
-                if (this.isCurrentMusic(musicItem)) {
-                    source =
-                        (await plugin?.methods?.getMediaSource(
-                            musicItem,
-                            quality,
-                        )) ?? null;
-                    // 5.3.1 获取到真实源
-                    if (source) {
-                        this.setQuality(quality);
-                        break;
-                    }
-                } else {
-                    // 5.3.2 已经切换到其他歌曲了，
-                    return;
-                }
-            }
+            // 5.3 插件返回音源（缓存优先，命中则跳过网络往返，明显加快起播）
+            const resolved = await this.resolveMediaSource(musicItem, qualityOrder, plugin);
+            let source: IPlugin.IMediaSourceResult | null = resolved?.source ?? null;
 
             if (!this.isCurrentMusic(musicItem)) {
                 return;
@@ -583,28 +581,29 @@ class TrackPlayer extends EventEmitter<{
             // 9. 设置音源
             await this.setTrackSource(track as Track);
 
-            // 10. 获取补充信息
-            let info: Partial<IMusic.IMusicItem> | null = null;
-            try {
-                info =
-                    (await plugin?.methods?.getMusicInfo?.(musicItem)) ?? null;
-                if (
-                    (typeof info?.url === "string" && info.url.trim() === "") ||
-                    (info?.url && typeof info.url !== "string")
-                ) {
-                    delete info.url;
+            // 10/11. 补充信息（歌词/封面等）：放到后台执行，不阻塞 play() 返回。
+            // 声音已在第 9 步 setTrackSource 内开始播放，这里再慢也不影响起播速度。
+            (async () => {
+                let info: Partial<IMusic.IMusicItem> | null = null;
+                try {
+                    info =
+                        (await plugin?.methods?.getMusicInfo?.(musicItem)) ?? null;
+                    if (
+                        (typeof info?.url === "string" && info.url.trim() === "") ||
+                        (info?.url && typeof info.url !== "string")
+                    ) {
+                        delete info.url;
+                    }
+                } catch { }
+                if (info && this.isCurrentMusic(musicItem)) {
+                    const mergedTrack = this.mergeTrackSource(track, info);
+                    getDefaultStore().set(currentMusicAtom, mergedTrack as IMusic.IMusicItem);
+                    await ReactNativeTrackPlayer.updateMetadataForTrack(
+                        0,
+                        mergedTrack as TrackMetadataBase,
+                    );
                 }
-            } catch { }
-
-            // 11. 设置补充信息
-            if (info && this.isCurrentMusic(musicItem)) {
-                const mergedTrack = this.mergeTrackSource(track, info);
-                getDefaultStore().set(currentMusicAtom, mergedTrack as IMusic.IMusicItem);
-                await ReactNativeTrackPlayer.updateMetadataForTrack(
-                    0,
-                    mergedTrack as TrackMetadataBase,
-                );
-            }
+            })();
         } catch (e: any) {
             const message = e?.message;
             if (
@@ -795,6 +794,62 @@ class TrackPlayer extends EventEmitter<{
         );
         // 记录
         PersistStatus.set("music.repeatMode", mode);
+    }
+
+    /** 音源缓存 key：平台 + id + 标题，避免不同平台同 id 串味 */
+    private sourceCacheKey(musicItem: IMusic.IMusicItem): string {
+        return `${musicItem.platform ?? ""}|${musicItem.id ?? ""}|${musicItem.title ?? ""}`;
+    }
+
+    /**
+     * 解析音源（缓存优先 + 并发去重）。
+     * 命中 5 分钟内的缓存直接返回，省掉一次网络往返 —— 这是「点播放要等一下」
+     * 的主要优化；同一首歌并发调用时共享同一个 in-flight Promise，不重复请求。
+     */
+    private async resolveMediaSource(
+        musicItem: IMusic.IMusicItem,
+        qualityOrder: IMusic.IQualityKey[],
+        plugin?: any,
+    ): Promise<{ source: IPlugin.IMediaSourceResult; quality: IMusic.IQualityKey } | null> {
+        const key = this.sourceCacheKey(musicItem);
+        const cached = this.sourceCache.get(key);
+        if (cached && Date.now() - cached.ts < TrackPlayer.sourceCacheTTL) {
+            // 仍是我们正在/刚刚播放的歌，直接复用（同步音质显示）
+            this.setQuality(cached.quality);
+            return { source: cached.source, quality: cached.quality };
+        }
+
+        const inflight = this.sourceInflight.get(key);
+        if (inflight) {
+            const source = await inflight;
+            const c = this.sourceCache.get(key);
+            return source ? { source, quality: c?.quality ?? qualityOrder[0] } : null;
+        }
+
+        const task = (async () => {
+            for (const quality of qualityOrder) {
+                if (!this.isCurrentMusic(musicItem)) return null;
+                const source =
+                    (await plugin?.methods?.getMediaSource(musicItem, quality)) ?? null;
+                if (source) {
+                    this.setQuality(quality);
+                    // 写缓存并做容量裁剪
+                    this.sourceCache.set(key, { source, quality, ts: Date.now() });
+                    if (this.sourceCache.size > TrackPlayer.sourceCacheMax) {
+                        const oldest = this.sourceCache.keys().next().value;
+                        if (oldest !== undefined) this.sourceCache.delete(oldest);
+                    }
+                    return source;
+                }
+            }
+            return null;
+        })();
+        this.sourceInflight.set(key, task);
+        try {
+            return await task;
+        } finally {
+            this.sourceInflight.delete(key);
+        }
     }
 
     private setQuality(quality: IMusic.IQualityKey) {

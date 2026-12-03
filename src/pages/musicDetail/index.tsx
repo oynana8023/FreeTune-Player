@@ -22,9 +22,6 @@ import Icon from "@/components/base/icon";
 import Lyric from "./components/content/lyric";
 import { useNavigation } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
-import SideActions from "./components/shell/SideActions";
-import { showPanel } from "@/components/panels/usePanel";
-import MusicSheet, { useFavorite } from "@/core/musicSheet";
 
 /**
  * 播放页（暖阳主题）
@@ -98,12 +95,12 @@ function PortraitPlayerLayout() {
      * 不同尺寸/长宽比的机型都能保持协调比例，不贴顶也不压控制区。
      */
     const headerH = rpx(150);
-    // PlayerBottom：进度(约 rpx70) + 控制行(rpx72) + 底栏 + padding，预留约 rpx(300)
-    const bottomReserve = rpx(300);
+    // PlayerBottom：进度(约 rpx70) + 控制行(rpx160) + 5 图标底栏(rpx80) + padding，预留约 rpx(330)
+    const bottomReserve = rpx(330);
     const usableHeight = Math.max(rpx(400), height - headerH - bottomReserve);
-    // 内容组里歌词约 rpx(300)、侧按钮约 rpx(88)、间距约 rpx(32)、上下呼吸约 rpx(40)
-    // 从可用高度里先扣掉这些固定内容，剩下的才给封面，保证任何机型都不挤占歌词
-    const nonCover = rpx(300) + rpx(88) + rpx(32) + rpx(40);
+    // 内容组里歌词 7 行约 rpx(300)、间距约 rpx(24)、上下呼吸约 rpx(40)
+    // 收藏/更多已移到底栏，不再占用竖屏中部空间；省下的高度给封面与歌词。
+    const nonCover = rpx(300) + rpx(24) + rpx(40);
     const coverAllowance = Math.max(rpx(150), usableHeight - nonCover);
     // 宽高双重约束：短屏不让封面挤占歌词，宽屏不让封面按宽度失控放大
     const discSize = Math.max(
@@ -127,12 +124,10 @@ function PortraitPlayerLayout() {
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
                 </View>
-                {/* 歌词预览：内容驱动，不再 flex:1 撑出大空白 */}
+                {/* 歌词预览：内容驱动，不再 flex:1 撑出大空白。
+                    收藏/更多按钮已移到底部评论两侧，这里留出更多行歌词。 */}
                 <View style={styles.lyricArea}>
                     <SongInfo onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)} />
-                </View>
-                <View style={styles.sideWrap}>
-                    <CoverSideActions />
                 </View>
                 <View style={styles.bottomSpacer} />
             </View>
@@ -284,56 +279,6 @@ function WideSongTitle() {
     );
 }
 
-/** 竖屏封面右侧竖排按钮：喜欢 / 更多（横屏不用，控制已并入 PlayerBottom 区） */
-function CoverSideActions() {
-    const musicItem = useCurrentMusic();
-    const isFavorite = useFavorite(musicItem);
-    const palette = useConceptPalette();
-
-    return (
-        <SideActions
-            horizontal
-            actions={[
-                {
-                    key: "favorite",
-                    icon: isFavorite ? "heart" : "heart-outline",
-                    label: isFavorite ? "取消喜欢" : "喜欢",
-                    color: isFavorite ? palette.accent : undefined,
-                    onPress: () => {
-                        if (!musicItem) {
-                            return;
-                        }
-                        if (isFavorite) {
-                            MusicSheet.removeMusic(
-                                MusicSheet.defaultSheet.id,
-                                musicItem,
-                            );
-                        } else {
-                            MusicSheet.addMusic(
-                                MusicSheet.defaultSheet.id,
-                                musicItem,
-                            );
-                        }
-                    },
-                },
-                {
-                    key: "more",
-                    icon: "ellipsis-vertical",
-                    label: "更多",
-                    onPress: () => {
-                        if (musicItem) {
-                            showPanel("MusicItemOptions", {
-                                musicItem,
-                                from: ROUTE_PATH.MUSIC_DETAIL,
-                            });
-                        }
-                    },
-                },
-            ]}
-        />
-    );
-}
-
 const style = StyleSheet.create({
     bodyWrapper: {
         width: "100%",
@@ -377,12 +322,6 @@ const styles = StyleSheet.create({
         flexShrink: 0,
         // 封面与歌词之间留出呼吸感，不再紧贴
         marginTop: rpx(20),
-    },
-    sideWrap: {
-        width: "100%",
-        alignItems: "center",
-        marginTop: rpx(12),
-        flexShrink: 0,
     },
     // ==== 横屏双栏 ====
     wideRow: {

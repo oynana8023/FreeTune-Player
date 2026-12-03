@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
+import { useAtomValue } from "jotai";
 
 import { useBreakpoint } from "@/hooks/useOrientation";
 import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
@@ -29,6 +30,7 @@ import {
 import { resolveTopListCover } from "@/utils/topListCover";
 import { errorLog } from "@/utils/log";
 import Text from "@/components/base/appText";
+import { homeRefreshAtom } from "../../refreshAtom";
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
 const REQ_TIMEOUT = 6000;
@@ -102,6 +104,17 @@ export default function HomeBody() {
 
     useEffect(() => () => clearRefreshTimer(), []);
 
+    // NavBar 刷新按钮：订阅刷新信号，变化时执行与下拉一致的刷新流程。
+    // 首次（值为 0）跳过，避免进入页面就自动刷新一次。
+    const refreshSignal = useAtomValue(homeRefreshAtom);
+    const lastRefreshSignal = useRef(refreshSignal);
+    useEffect(() => {
+        if (refreshSignal !== lastRefreshSignal.current) {
+            lastRefreshSignal.current = refreshSignal;
+            onRefresh();
+        }
+    }, [refreshSignal, onRefresh]);
+
     return (
         <ScrollView
             style={styles.flex1}
@@ -114,6 +127,7 @@ export default function HomeBody() {
                     tintColor={palette.accent}
                     title="正在刷新音乐数据…"
                     titleColor={palette.textSecondary}
+                    progressViewOffset={rpx(24)}
                 />
             }
             contentContainerStyle={styles.scrollContent}>

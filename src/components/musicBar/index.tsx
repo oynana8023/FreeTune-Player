@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useState } from "react";
-import { Keyboard, StyleSheet, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
 import { tintAlpha, glassAlpha } from "@/constants/uiTokens";
@@ -9,7 +9,6 @@ import { CircularProgressBase } from "react-native-circular-progress-indicator";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { showPanel } from "../panels/usePanel";
 import useColors from "@/hooks/useColors";
-import IconButton from "../base/iconButton";
 import TrackPlayer, { useCurrentMusic, useMusicState, useProgress } from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
 import MusicInfo from "./musicInfo";
@@ -62,19 +61,30 @@ function CircularPlayBtn() {
             radius={rpx(36)}
             activeStrokeColor={colors.musicBarText}
             inActiveStrokeColor={colors.textSecondary}>
-            <IconButton
-                accessibilityLabel={"播放或暂停歌曲"}
-                name={isPaused ? "play" : "pause"}
-                sizeType={"normal"}
-                hitSlop={{
-                    top: 10,
-                    left: 10,
-                    right: 10,
-                    bottom: 10,
-                }}
-                color={colors.musicBarText}
+            {/*
+                播放键必须几何居中于圆环。旧版直接用 IconButton，其 Pressable 带
+                alignSelf:flex-start，覆盖了 CircularProgressBase valueContainer 的
+                alignItems:center，导致三角偏右下。这里用一个铺满且双向居中的容器
+                包裹图标，彻底消除偏移；三角图标自身视觉重心略偏左，补一点右移让它
+                看起来正好在圆心。
+            */}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="播放或暂停歌曲"
+                hitSlop={{ top: 10, left: 10, right: 10, bottom: 10 }}
                 onPress={togglePlay}
-            />
+                style={({ pressed }) => [
+                    playStyle.center,
+                    { opacity: pressed ? 0.7 : 1 },
+                ]}>
+                <View style={playStyle.iconShift}>
+                    <Icon
+                        name={isPaused ? "play" : "pause"}
+                        size={rpx(42)}
+                        color={colors.musicBarText}
+                    />
+                </View>
+            </Pressable>
         </CircularProgressBase>
     );
 }
@@ -193,5 +203,19 @@ const style = StyleSheet.create({
     },
     actionIcon: {
         marginLeft: rpx(36),
+    },
+});
+
+/** 圆形播放键：铺满圆环 inner 区域并双向居中，杜绝三角偏移 */
+const playStyle = StyleSheet.create({
+    center: {
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    // play 三角在 24x24 viewBox 中的几何中心略偏左，右移一点让视觉重心落在圆心
+    iconShift: {
+        transform: [{ translateX: rpx(2) }],
     },
 });
