@@ -197,13 +197,12 @@ function DesktopSidebar() {
                     styles.brand,
                     { opacity: pressed ? 0.65 : 1 },
                 ]}>
-                <View style={[styles.brandIcon, { backgroundColor: palette.accent }]}>
-                    <Icon
-                        name="musical-note"
-                        size={rpx(34)}
-                        color={palette.onAccent}
-                    />
-                </View>
+                {/* 品牌图标：项目自有黄色小猫（透明底、无白边无边框），
+                    不再用橙色方块 + 音符。 */}
+                <FastImage
+                    style={styles.brandIcon}
+                    placeholderSource={ImgAsset.logoCatGold}
+                />
                 <View style={styles.brandTextGroup}>
                     <Text style={[styles.brandName, { color: palette.text }]}>
                         Free Tune
@@ -334,28 +333,27 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     brand: {
-        height: 76,
+        // 从 76 压到 56：横屏竖向空间紧张，品牌区少占 20dp 给下方列表
+        height: 56,
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
     },
     brandIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
+        width: 34,
+        height: 34,
+        // 透明黄猫：不加背景色、不加边框，直接透出侧栏底色
     },
     brandTextGroup: {
-        marginLeft: 12,
+        marginLeft: 10,
     },
     brandName: {
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: "700",
     },
     brandSlogan: {
-        fontSize: 11,
-        marginTop: 2,
+        fontSize: 10,
+        marginTop: 1,
     },
     navScroll: {
         flex: 1,
@@ -365,21 +363,21 @@ const styles = StyleSheet.create({
         paddingBottom: 12,
     },
     group: {
-        marginTop: 16,
+        marginTop: 10,
     },
     groupTitle: {
-        fontSize: 11,
+        fontSize: 10,
         paddingHorizontal: 12,
-        marginBottom: 6,
+        marginBottom: 4,
         letterSpacing: 1,
     },
     navItem: {
-        height: 44,
+        height: 38,
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: 12,
         borderRadius: 10,
-        marginBottom: 2,
+        marginBottom: 1,
     },
     navLabel: {
         fontSize: 14,

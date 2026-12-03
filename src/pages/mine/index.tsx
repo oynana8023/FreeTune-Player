@@ -10,6 +10,7 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import MusicSheet, { useSheetsBase, useStarredSheets } from "@/core/musicSheet";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
+import { computePersona } from "@/utils/musicInsights";
 import rpx from "@/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
 import Text from "@/components/base/appText";
@@ -34,6 +35,7 @@ export default function Mine() {
     const sheets = useSheetsBase();
     const starredSheets = useStarredSheets();
     const stats = usePlayStats();
+    const persona = React.useMemo(() => computePersona(stats), [stats]);
 
     const favoriteSheet = sheets.find(it => it.id === MusicSheet.defaultSheet.id);
     /**
@@ -186,7 +188,7 @@ export default function Mine() {
                                 styles.heroBadgeText,
                                 { color: palette.accent },
                             ]}>
-                            你的听歌记忆
+                            {`${persona.emoji} ${persona.title}`}
                         </Text>
                     </View>
                     <Icon

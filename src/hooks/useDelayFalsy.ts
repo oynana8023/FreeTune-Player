@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function useDelayFalsy<T extends any = any>(
     init?: T,
@@ -6,6 +6,16 @@ export default function useDelayFalsy<T extends any = any>(
 ) {
     const [_state, _setState] = useState<T | undefined>(init);
     const timer = useRef<any>();
+
+    // 组件卸载时清理尚未触发的延时，避免卸载后 setState 造成警告/泄漏
+    useEffect(() => {
+        return () => {
+            if (timer.current) {
+                clearTimeout(timer.current);
+                timer.current = undefined;
+            }
+        };
+    }, []);
 
     function setState(st: T) {
         if (st === undefined || st === null || st === false) {

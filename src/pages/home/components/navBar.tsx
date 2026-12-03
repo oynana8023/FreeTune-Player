@@ -20,7 +20,7 @@ export default function NavBar() {
     const isWide = breakpoint !== "compact";
 
     return (
-        <View style={styles.appbar}>
+        <View style={[styles.appbar, isWide && styles.appbarWide]}>
             <View
                 style={[styles.content, isWide ? styles.wideContent : null]}>
                 <View style={styles.titleGroup}>
@@ -28,6 +28,7 @@ export default function NavBar() {
                         numberOfLines={1}
                         style={[
                             styles.greeting,
+                            isWide && styles.greetingWide,
                             { color: palette.textSecondary },
                         ]}>
                         {getGreeting()}
@@ -35,7 +36,11 @@ export default function NavBar() {
                     <Text
                         numberOfLines={1}
                         accessibilityRole="header"
-                        style={[styles.title, { color: palette.text }]}>
+                        style={[
+                            styles.title,
+                            isWide && styles.titleWide,
+                            { color: palette.text },
+                        ]}>
                         发现音乐
                     </Text>
                 </View>
@@ -68,6 +73,12 @@ const styles = StyleSheet.create({
         paddingTop: rpx(12),
         paddingBottom: rpx(8),
     },
+    // 宽屏（横屏/平板）：rpx 以短边=屏高为基准，标题会被放大到挤占内容，
+    // 这里收紧上下留白 + 缩小字号，把竖向空间还给可滚动内容。
+    appbarWide: {
+        paddingTop: rpx(4),
+        paddingBottom: rpx(2),
+    },
     content: {
         flexDirection: "row",
         alignItems: "center",
@@ -87,9 +98,17 @@ const styles = StyleSheet.create({
         fontSize: rpx(22),
         marginBottom: rpx(2),
     },
+    greetingWide: {
+        fontSize: rpx(16),
+        marginBottom: 0,
+    },
     title: {
         fontSize: rpx(46),
         fontWeight: "700",
         letterSpacing: rpx(1),
+    },
+    titleWide: {
+        fontSize: rpx(30),
+        lineHeight: rpx(38),
     },
 });

@@ -172,6 +172,9 @@ class TrackPlayer extends EventEmitter<{
                             this.seekTo(progress);
                         }
                     }
+                })
+                .catch(() => {
+                    // 插件取源失败时保留原始 url，避免产生未处理的 Promise rejection
                 });
             this.setCurrentMusic(track);
 
@@ -958,7 +961,7 @@ class TrackPlayer extends EventEmitter<{
                     break;
                 } else {
                     const dist =
-                        minDistance(keyword, musicItem.title) +
+                        minDistance(keyword, item.title) +
                         minDistance(item.artist, musicItem.artist);
                     if (dist < distance) {
                         distance = dist;

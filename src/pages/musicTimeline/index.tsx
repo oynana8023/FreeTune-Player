@@ -1,23 +1,42 @@
-import React, { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import AppBar from "@/components/base/appBar";
 import ConceptBackground from "@/components/base/conceptBackground";
+import Icon from "@/components/base/icon";
 import StatusBar from "@/components/base/statusBar";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import globalStyle from "@/constants/globalStyle";
 import { formatListenDuration, usePlayStats } from "@/core/playStats";
+import { useI18N } from "@/core/i18n";
+import {
+    computeBadges,
+    computeInsights,
+    computePersona,
+    computeStreak,
+    computeWeekTrend,
+    generateShareCaption,
+    IBadge,
+} from "@/utils/musicInsights";
 import { extractGenres, extractKeywords } from "@/utils/tasteProfile";
+import Toast from "@/utils/toast";
+import Clipboard from "@react-native-clipboard/clipboard";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
 
 /**
  * 音乐时光机 · 听歌统计
  *
- * 这里不是播放历史列表，而是对「你听了什么、听了多久、什么时候听、喜欢什么」的归纳：
- * - 时段分布来自 playStats.hourCounts（每次播放按本地小时累加）
- * - 关键词 / 风格从已记录歌曲的标题与歌手名推导，不作云端分析、不上传任何数据
+ * 从「冰冷数字」升级为「有反馈的音乐档案」：
+ * - 音乐人格卡：根据行为生成称号 + 描述，可点按换一换
+ * - 成就徽章墙：解锁点亮、进度展示，点击查看详情
+ * - 连续打卡 + 周趋势：激励持续使用
+ * - 趣味发现：黄金时段、循环之王、陪伴最久等
+ * - 关键词 / 风格：本地归纳，不上传
+ * - 一句话名片：一键复制分享
+ *
+ * 数据全部来自本地 playStats，跨冷启动持久化。
  */
 const TIME_BUCKETS = [
     { label: "凌晨", from: 0, to: 5 },
@@ -28,10 +47,58 @@ const TIME_BUCKETS = [
     { label: "夜晚", from: 18, to: 23 },
 ];
 
+/** 数字滚动动画组件 */
+function CountUp({
+    value,
+    suffix,
+    color,
+    style,
+}: {
+    value: number;
+    suffix?: string;
+    color: string;
+    style?: any;
+}) {
+    const anim = useRef(new Animated.Value(0)).current;
+    const [display, setDisplay] = useState(0);
+
+    React.useEffect(() => {
+        const listener = anim.addListener(({ value: v }) => {
+            setDisplay(Math.round(v));
+        });
+        Animated.timing(anim, {
+            toValue: value,
+            duration: 900,
+            useNativeDriver: false,
+        }).start();
+        return () => {
+            anim.removeListener(listener);
+        };
+    }, [value, anim]);
+
+    return (
+        <Text style={[style, { color }]}>
+            {display}
+            {suffix}
+        </Text>
+    );
+}
+
 export default function MusicTimeline() {
     const palette = useConceptPalette();
     const stats = usePlayStats();
+    const { t } = useI18N();
     const [rankTab, setRankTab] = useState<0 | 1>(0);
+    const [badgeDetail, setBadgeDetail] = useState<IBadge | null>(null);
+
+    const persona = useMemo(() => computePersona(stats), [stats]);
+    const badges = useMemo(() => computeBadges(stats), [stats]);
+    const insights = useMemo(() => computeInsights(stats), [stats]);
+    const streak = useMemo(() => computeStreak(stats.dailyStats), [stats.dailyStats]);
+    const week = useMemo(() => computeWeekTrend(stats.dailyStats, 7), [stats.dailyStats]);
+    const unlockedCount = badges.filter(b => b.unlocked).length;
+
+    const maxWeek = Math.max(1, ...week.map(d => d.minutes));
 
     const bucketData = useMemo(
         () =>
@@ -62,6 +129,12 @@ export default function MusicTimeline() {
         borderColor: palette.divider,
     } as const;
 
+    const copyShare = () => {
+        const text = generateShareCaption(stats);
+        Clipboard.setString(text);
+        Toast.success(`${t("toast.copiedToClipboard")} · 去分享给朋友吧`);
+    };
+
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
             <ConceptBackground ratio={0.3} />
@@ -78,35 +151,327 @@ export default function MusicTimeline() {
                     这些数字，是你听过的每一天
                 </Text>
 
+                {/* 音乐人格卡 */}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="复制我的听歌名片"
+                    onPress={copyShare}
+                    style={({ pressed }) => [
+                        styles.personaCard,
+                        card,
+                        { opacity: pressed ? 0.82 : 1 },
+                    ]}>
+                    <View style={styles.personaTop}>
+                        <View
+                            style={[
+                                styles.personaAvatar,
+                                { backgroundColor: palette.accentSoft },
+                            ]}>
+                            <Text style={styles.personaEmoji}>{persona.emoji}</Text>
+                        </View>
+                        <View style={styles.personaText}>
+                            <Text
+                                style={[
+                                    styles.personaCaption,
+                                    { color: palette.textTertiary },
+                                ]}>
+                                你的音乐人格
+                            </Text>
+                            <Text
+                                style={[
+                                    styles.personaTitle,
+                                    { color: palette.accent },
+                                ]}>
+                                {persona.title}
+                            </Text>
+                        </View>
+                        <Icon
+                            name="share"
+                            size={rpx(30)}
+                            color={palette.textTertiary}
+                        />
+                    </View>
+                    <Text
+                        style={[
+                            styles.personaDesc,
+                            { color: palette.textSecondary },
+                        ]}>
+                        {persona.desc}
+                    </Text>
+                </Pressable>
+
                 {/* 数据总览 */}
-                <View style={[styles.card, styles.firstCard, card]}>
+                <View style={[styles.card, card]}>
                     <View style={styles.statGrid}>
                         <View style={styles.statBlock}>
-                            <Text style={[styles.statValue, { color: palette.accent }]}>
+                            <Text
+                                style={[styles.statValue, { color: palette.accent }]}>
                                 {formatListenDuration(stats.totalListenMs)}
                             </Text>
-                            <Text style={[styles.statLabel, { color: palette.textTertiary }]}>
+                            <Text
+                                style={[
+                                    styles.statLabel,
+                                    { color: palette.textTertiary },
+                                ]}>
                                 累计收听
                             </Text>
                         </View>
                         <View style={styles.statBlock}>
-                            <Text style={[styles.statValue, { color: palette.text }]}>
-                                {`${stats.totalPlayCount}`}
-                            </Text>
-                            <Text style={[styles.statLabel, { color: palette.textTertiary }]}>
+                            <CountUp
+                                value={stats.totalPlayCount}
+                                color={palette.text}
+                                style={styles.statValue}
+                            />
+                            <Text
+                                style={[
+                                    styles.statLabel,
+                                    { color: palette.textTertiary },
+                                ]}>
                                 播放次数
                             </Text>
                         </View>
                         <View style={styles.statBlock}>
-                            <Text style={[styles.statValue, { color: palette.text }]}>
-                                {`${stats.entries.length}`}
-                            </Text>
-                            <Text style={[styles.statLabel, { color: palette.textTertiary }]}>
+                            <CountUp
+                                value={stats.entries.length}
+                                color={palette.text}
+                                style={styles.statValue}
+                            />
+                            <Text
+                                style={[
+                                    styles.statLabel,
+                                    { color: palette.textTertiary },
+                                ]}>
                                 听过的歌
                             </Text>
                         </View>
                     </View>
+                    {/* 连续打卡条 */}
+                    <View
+                        style={[
+                            styles.streakStrip,
+                            { borderTopColor: palette.divider },
+                        ]}>
+                        <Icon name="fire" size={rpx(30)} color={palette.warn} />
+                        <Text
+                            style={[
+                                styles.streakText,
+                                { color: palette.textSecondary },
+                            ]}>
+                            连续听歌
+                        </Text>
+                        <Text style={[styles.streakValue, { color: palette.warn }]}>
+                            {streak} 天
+                        </Text>
+                    </View>
                 </View>
+
+                {/* 成就徽章墙 */}
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                            成就徽章
+                        </Text>
+                        <Text style={[styles.sectionHint, { color: palette.accent }]}>
+                            {unlockedCount} / {badges.length} 已点亮
+                        </Text>
+                    </View>
+                    <View style={[styles.card, card]}>
+                        <View style={styles.badgeGrid}>
+                            {badges.map(badge => (
+                                <Pressable
+                                    key={badge.id}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${badge.name}徽章`}
+                                    onPress={() => setBadgeDetail(badge)}
+                                    style={({ pressed }) => [
+                                        styles.badgeItem,
+                                        { opacity: pressed ? 0.7 : 1 },
+                                    ]}>
+                                    <View
+                                        style={[
+                                            styles.badgeCircle,
+                                            {
+                                                backgroundColor: badge.unlocked
+                                                    ? palette.accentSoft
+                                                    : palette.surfaceMuted,
+                                                borderColor: badge.unlocked
+                                                    ? palette.accent
+                                                    : palette.divider,
+                                            },
+                                        ]}>
+                                        <Text
+                                            style={[
+                                                styles.badgeEmoji,
+                                                // 徽章锁定态置灰，动态二值透明度
+                                                // eslint-disable-next-line react-native/no-inline-styles
+                                                { opacity: badge.unlocked ? 1 : 0.35 },
+                                            ]}>
+                                            {badge.emoji}
+                                        </Text>
+                                        {!badge.unlocked && badge.progress > 0 ? (
+                                            <View
+                                                style={[
+                                                    styles.badgeProgress,
+                                                    {
+                                                        width: `${badge.progress * 100}%`,
+                                                        backgroundColor: palette.accent,
+                                                    },
+                                                ]}
+                                            />
+                                        ) : null}
+                                    </View>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[
+                                            styles.badgeName,
+                                            {
+                                                color: badge.unlocked
+                                                    ? palette.text
+                                                    : palette.textTertiary,
+                                            },
+                                        ]}>
+                                        {badge.name}
+                                    </Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                        {badgeDetail ? (
+                            <Pressable
+                                onPress={() => setBadgeDetail(null)}
+                                style={styles.badgeDetailWrap}>
+                                <Text
+                                    style={[
+                                        styles.badgeDetailTitle,
+                                        { color: palette.accent },
+                                    ]}>
+                                    {badgeDetail.unlocked ? "✓ 已解锁" : "尚未解锁"} ·{" "}
+                                    {badgeDetail.name}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.badgeDetailDesc,
+                                        { color: palette.textSecondary },
+                                    ]}>
+                                    {badgeDetail.desc}（点击此处关闭）
+                                </Text>
+                            </Pressable>
+                        ) : null}
+                    </View>
+                </View>
+
+                {/* 最近 7 天趋势 */}
+                {stats.totalPlayCount > 0 ? (
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeader}>
+                            <Text
+                                style={[styles.sectionTitle, { color: palette.text }]}>
+                                最近 7 天
+                            </Text>
+                            <Text
+                                style={[
+                                    styles.sectionHint,
+                                    { color: palette.textTertiary },
+                                ]}>
+                                单位：分钟
+                            </Text>
+                        </View>
+                        <View style={[styles.card, card]}>
+                            <View style={styles.weekRow}>
+                                {week.map(day => (
+                                    <View key={day.date} style={styles.weekItem}>
+                                        <Text
+                                            style={[
+                                                styles.weekValue,
+                                                { color: palette.textTertiary },
+                                            ]}>
+                                            {day.minutes || ""}
+                                        </Text>
+                                        <View
+                                            style={[
+                                                styles.weekBarTrack,
+                                                { backgroundColor: palette.surfaceMuted },
+                                            ]}>
+                                            <View
+                                                style={[
+                                                    styles.weekBar,
+                                                    {
+                                                        height: rpx(
+                                                            Math.max(
+                                                                6,
+                                                                Math.round(
+                                                                    (day.minutes / maxWeek) *
+                                                                        110,
+                                                                ),
+                                                            ),
+                                                        ),
+                                                        backgroundColor: palette.accent,
+                                                    },
+                                                ]}
+                                            />
+                                        </View>
+                                        <Text
+                                            style={[
+                                                styles.weekLabel,
+                                                { color: palette.textSecondary },
+                                            ]}>
+                                            {day.label}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                        </View>
+                    </View>
+                ) : null}
+
+                {/* 趣味发现 */}
+                {insights.length ? (
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeader}>
+                            <Text
+                                style={[styles.sectionTitle, { color: palette.text }]}>
+                                关于你的趣事
+                            </Text>
+                        </View>
+                        <View style={[styles.card, card]}>
+                            {insights.map((insight, index) => (
+                                <View
+                                    key={insight.id}
+                                    style={[
+                                        styles.insightRow,
+                                        index > 0
+                                            ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.divider }
+                                            : null,
+                                    ]}>
+                                    <Text style={styles.insightEmoji}>{insight.emoji}</Text>
+                                    <View style={styles.insightBody}>
+                                        <Text
+                                            style={[
+                                                styles.insightTitle,
+                                                { color: palette.textSecondary },
+                                            ]}>
+                                            {insight.title}
+                                        </Text>
+                                        <Text
+                                            numberOfLines={1}
+                                            style={[
+                                                styles.insightValue,
+                                                { color: palette.text },
+                                            ]}>
+                                            {insight.value}
+                                        </Text>
+                                        <Text
+                                            style={[
+                                                styles.insightDesc,
+                                                { color: palette.textTertiary },
+                                            ]}>
+                                            {insight.desc}
+                                        </Text>
+                                    </View>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                ) : null}
 
                 {/* 时段分布 */}
                 <View style={styles.section}>
@@ -177,32 +542,46 @@ export default function MusicTimeline() {
                             单曲排行
                         </Text>
                         <View style={styles.tabRow}>
-                            <Text
+                            <Pressable
+                                accessibilityRole="button"
                                 onPress={() => setRankTab(0)}
-                                style={[
-                                    styles.tab,
-                                    {
-                                        color:
-                                            rankTab === 0
-                                                ? palette.accent
-                                                : palette.textTertiary,
-                                    },
+                                style={({ pressed }) => [
+                                    styles.tabPressable,
+                                    { opacity: pressed ? 0.6 : 1 },
                                 ]}>
-                                按次数
-                            </Text>
-                            <Text
+                                <Text
+                                    style={[
+                                        styles.tab,
+                                        {
+                                            color:
+                                                rankTab === 0
+                                                    ? palette.accent
+                                                    : palette.textTertiary,
+                                        },
+                                    ]}>
+                                    按次数
+                                </Text>
+                            </Pressable>
+                            <Pressable
+                                accessibilityRole="button"
                                 onPress={() => setRankTab(1)}
-                                style={[
-                                    styles.tab,
-                                    {
-                                        color:
-                                            rankTab === 1
-                                                ? palette.accent
-                                                : palette.textTertiary,
-                                    },
+                                style={({ pressed }) => [
+                                    styles.tabPressable,
+                                    { opacity: pressed ? 0.6 : 1 },
                                 ]}>
-                                按时长
-                            </Text>
+                                <Text
+                                    style={[
+                                        styles.tab,
+                                        {
+                                            color:
+                                                rankTab === 1
+                                                    ? palette.accent
+                                                    : palette.textTertiary,
+                                        },
+                                    ]}>
+                                    按时长
+                                </Text>
+                            </Pressable>
                         </View>
                     </View>
                     <View style={[styles.card, card]}>
@@ -346,7 +725,7 @@ export default function MusicTimeline() {
                                 styles.disclaimer,
                                 { color: palette.textTertiary },
                             ]}>
-                            关键词与风格仅根据你的本地歌名、歌手名归纳，不会上传
+                            所有数据仅保存在你的设备上，不会上传
                         </Text>
                     </View>
                 </View>
@@ -374,13 +753,47 @@ const styles = StyleSheet.create({
         marginTop: rpx(8),
         marginBottom: rpx(28),
     },
+    personaCard: {
+        borderRadius: rpx(28),
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: rpx(26),
+        marginBottom: rpx(16),
+    },
+    personaTop: {
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    personaAvatar: {
+        width: rpx(88),
+        height: rpx(88),
+        borderRadius: rpx(44),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    personaEmoji: {
+        fontSize: rpx(52),
+    },
+    personaText: {
+        flex: 1,
+        marginLeft: rpx(20),
+    },
+    personaCaption: {
+        fontSize: rpx(20),
+    },
+    personaTitle: {
+        fontSize: rpx(40),
+        fontWeight: "800",
+        marginTop: rpx(4),
+    },
+    personaDesc: {
+        fontSize: rpx(24),
+        lineHeight: rpx(38),
+        marginTop: rpx(20),
+    },
     card: {
         borderRadius: rpx(28),
         borderWidth: StyleSheet.hairlineWidth,
         padding: rpx(24),
-    },
-    firstCard: {
-        marginBottom: rpx(8),
     },
     statGrid: {
         flexDirection: "row",
@@ -395,6 +808,22 @@ const styles = StyleSheet.create({
     statLabel: {
         fontSize: rpx(22),
         marginTop: rpx(8),
+    },
+    streakStrip: {
+        flexDirection: "row",
+        alignItems: "center",
+        borderTopWidth: StyleSheet.hairlineWidth,
+        marginTop: rpx(24),
+        paddingTop: rpx(18),
+    },
+    streakText: {
+        fontSize: rpx(24),
+        marginLeft: rpx(10),
+        flex: 1,
+    },
+    streakValue: {
+        fontSize: rpx(28),
+        fontWeight: "700",
     },
     section: {
         marginTop: rpx(32),
@@ -411,6 +840,108 @@ const styles = StyleSheet.create({
     },
     sectionHint: {
         fontSize: rpx(22),
+    },
+    badgeGrid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+    },
+    badgeItem: {
+        width: "20%",
+        alignItems: "center",
+        marginBottom: rpx(20),
+    },
+    badgeCircle: {
+        width: rpx(92),
+        height: rpx(92),
+        borderRadius: rpx(46),
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+    },
+    badgeEmoji: {
+        fontSize: rpx(46),
+    },
+    badgeProgress: {
+        position: "absolute",
+        bottom: 0,
+        left: 0,
+        height: rpx(6),
+        opacity: 0.7,
+    },
+    badgeName: {
+        fontSize: rpx(20),
+        marginTop: rpx(10),
+        textAlign: "center",
+    },
+    badgeDetailWrap: {
+        marginTop: rpx(8),
+        paddingTop: rpx(18),
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: "transparent",
+    },
+    badgeDetailTitle: {
+        fontSize: rpx(24),
+        fontWeight: "700",
+    },
+    badgeDetailDesc: {
+        fontSize: rpx(22),
+        marginTop: rpx(6),
+        lineHeight: rpx(32),
+    },
+    weekRow: {
+        flexDirection: "row",
+        alignItems: "flex-end",
+        justifyContent: "space-between",
+    },
+    weekItem: {
+        flex: 1,
+        alignItems: "center",
+    },
+    weekValue: {
+        fontSize: rpx(18),
+        height: rpx(26),
+    },
+    weekBarTrack: {
+        width: rpx(30),
+        borderRadius: rpx(15),
+        alignItems: "center",
+        justifyContent: "flex-end",
+        overflow: "hidden",
+    },
+    weekBar: {
+        width: rpx(30),
+        borderRadius: rpx(15),
+    },
+    weekLabel: {
+        fontSize: rpx(20),
+        marginTop: rpx(10),
+    },
+    insightRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        paddingVertical: rpx(16),
+    },
+    insightEmoji: {
+        fontSize: rpx(44),
+        width: rpx(64),
+        textAlign: "center",
+    },
+    insightBody: {
+        flex: 1,
+        marginLeft: rpx(8),
+    },
+    insightTitle: {
+        fontSize: rpx(20),
+    },
+    insightValue: {
+        fontSize: rpx(28),
+        fontWeight: "700",
+        marginTop: rpx(2),
+    },
+    insightDesc: {
+        fontSize: rpx(20),
+        marginTop: rpx(4),
     },
     bucketRow: {
         flexDirection: "row",
@@ -443,9 +974,12 @@ const styles = StyleSheet.create({
     tabRow: {
         flexDirection: "row",
     },
+    tabPressable: {
+        marginLeft: rpx(20),
+        paddingVertical: rpx(6),
+    },
     tab: {
         fontSize: rpx(24),
-        marginLeft: rpx(20),
     },
     rankRow: {
         flexDirection: "row",

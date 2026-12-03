@@ -55,7 +55,7 @@ export default function (props: IPanelBaseProps) {
     const orientation = useOrientation();
     const useAnimatedBase = useMemo(
         () => (orientation === "horizontal" ? rpx(750) : height),
-        [orientation],
+        [orientation, height],
     );
 
     const backHandlerRef = useRef<NativeEventSubscription>();
@@ -104,6 +104,8 @@ export default function (props: IPanelBaseProps) {
             }
             listenerSubscription.remove();
         };
+        // 仅挂载时初始化一次；snapPoint 为稳定引用，loading 取初始值做兜底
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const maskAnimated = useAnimatedStyle(() => {
@@ -135,7 +137,10 @@ export default function (props: IPanelBaseProps) {
             name: null,
             payload: null,
         });
-        hideCallbackRef.current.forEach(cb => cb?.());
+        // 执行后清空，避免连续 showPanel 切换时回调累积导致重复执行
+        const callbacks = hideCallbackRef.current;
+        hideCallbackRef.current = [];
+        callbacks.forEach(cb => cb?.());
     }, []);
 
     useAnimatedReaction(
@@ -156,23 +161,33 @@ export default function (props: IPanelBaseProps) {
         [],
     );
 
-    const panelBody = (
-        <Animated.View
-            style={[
-                style.wrapper,
-                orientation === "horizontal" ? {
+    // 面板主体动态样式：记忆化避免每次渲染重建对象（渲染热路径）
+    const panelBodyStyle = useMemo(
+        () => [
+            style.wrapper,
+            orientation === "horizontal"
+                ? {
                     height: vh(100) - safeAreaInsets.top,
                     bottom: 0,
-                } : {
-                    top: positionMethod === "top" ? (NativeUtils.getWindowDimensions().height + safeAreaInsets.top) - height - safeAreaInsets.bottom : undefined,
+                }
+                : {
+                    top:
+                          positionMethod === "top"
+                              ? NativeUtils.getWindowDimensions().height +
+                                safeAreaInsets.top -
+                                height -
+                                safeAreaInsets.bottom
+                              : undefined,
                     bottom: positionMethod === "bottom" ? 0 : undefined,
-                    height: height,
+                    height,
                 },
-                {
-                    backgroundColor: palette.surface,
-                },
-                panelAnimated,
-            ]}>
+            { backgroundColor: palette.surface },
+        ],
+        [orientation, safeAreaInsets, positionMethod, height, palette.surface],
+    );
+
+    const panelBody = (
+        <Animated.View style={[...panelBodyStyle, panelAnimated]}>
             {renderBody(loading)}
         </Animated.View>
     );

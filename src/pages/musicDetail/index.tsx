@@ -86,27 +86,55 @@ function PortraitPlayerLayout() {
     const navigate = useNavigate();
     const { width, height } = useWindowSize();
 
-    // 封面直径：竖屏按屏宽取 0.58，但不超过可用高度的 40%，避免挤占歌词区
-    const discSize = Math.max(150, Math.min(width * 0.58, height * 0.4));
+    /*
+     * 【竖屏垂直分布重做】旧实现 lyricArea 用 flex:1 + justifyContent:center，
+     * 在整个剩余空间里把歌词垂直居中：长屏（如 20:9）上剩余空间极大，歌词被顶到
+     * 中间偏下、封面显得贴顶、歌词与控制区之间堆出一大片空白——即用户反馈的
+     * 「留白又回来了 / 封面太靠上」。
+     *
+     * 新实现：把「封面 + 歌词 + 侧按钮」当作一个固定内容组，用两个等权 flex 占位块
+     * 上下夹持，使内容组在 header 与 PlayerBottom 之间的可用区里真正垂直居中；
+     * 空白均分到上下两侧，不再单堆在歌词下方。封面直径按可用高度与宽度共同约束，
+     * 不同尺寸/长宽比的机型都能保持协调比例，不贴顶也不压控制区。
+     */
+    const headerH = rpx(150);
+    // PlayerBottom：进度(约 rpx70) + 控制行(rpx72) + 底栏 + padding，预留约 rpx(300)
+    const bottomReserve = rpx(300);
+    const usableHeight = Math.max(rpx(400), height - headerH - bottomReserve);
+    // 内容组里歌词约 rpx(300)、侧按钮约 rpx(88)、间距约 rpx(32)、上下呼吸约 rpx(40)
+    // 从可用高度里先扣掉这些固定内容，剩下的才给封面，保证任何机型都不挤占歌词
+    const nonCover = rpx(300) + rpx(88) + rpx(32) + rpx(40);
+    const coverAllowance = Math.max(rpx(150), usableHeight - nonCover);
+    // 宽高双重约束：短屏不让封面挤占歌词，宽屏不让封面按宽度失控放大
+    const discSize = Math.max(
+        rpx(200),
+        Math.min(width * 0.62, coverAllowance, height * 0.42),
+    );
 
     return (
         <View style={globalStyle.flex1}>
             <PlayerHeader
                 onCoverPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
             />
-            {/* 封面：明确高度 = 直径，杜绝 flex 测量异常 */}
-            <View style={[styles.stage, { height: discSize }]}>
-                <RoundCover
-                    diameter={discSize}
-                    onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
-                />
-            </View>
-            {/* 歌词预览：拿剩余空间，minHeight 保证 5 行歌词不被压没 */}
-            <View style={styles.lyricArea}>
-                <SongInfo onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)} />
-            </View>
-            <View style={styles.sideWrap}>
-                <CoverSideActions />
+            <View style={styles.portraitCenter}>
+                {/* 上下不等权占位：上 0.8 / 下 1.2，让内容组略微偏上，
+                    既避免封面贴顶，也不把封面压得太低 */}
+                <View style={styles.topSpacer} />
+                {/* 封面：明确高度 = 直径，杜绝 flex 测量异常 */}
+                <View style={[styles.stage, { height: discSize }]}>
+                    <RoundCover
+                        diameter={discSize}
+                        onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                    />
+                </View>
+                {/* 歌词预览：内容驱动，不再 flex:1 撑出大空白 */}
+                <View style={styles.lyricArea}>
+                    <SongInfo onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)} />
+                </View>
+                <View style={styles.sideWrap}>
+                    <CoverSideActions />
+                </View>
+                <View style={styles.bottomSpacer} />
             </View>
             <PlayerBottom />
         </View>
@@ -148,9 +176,9 @@ function WidePlayerLayout() {
         );
     }, [width, height]);
 
-    // 固定 dp 预留：标题约 60 + 紧凑控制区约 136（进度 28 + 按钮 76 + 底栏 32）
-    // 再留约 29dp 呼吸位，保证封面+标题+控制在横屏短边（约 540dp）下完整居中不贴底
-    const reservedHeight = 225;
+    // 固定 dp 预留：标题(顶部)约 56 + 封面上下呼吸间隙约 20 + 紧凑控制区约 136
+    // （进度 28 + 按钮 76 + 底栏 32）+ 少量余量，横屏短边（约 540dp）下完整居中不贴边
+    const reservedHeight = 232;
     const leftPadding = 12;
     const coverSpace = Math.max(96, left.height - reservedHeight);
     const coverWidth = Math.max(96, left.width - leftPadding * 2);
@@ -200,6 +228,9 @@ function WidePlayerLayout() {
                         );
                     }
                 }}>
+                {/* 横屏左栏：歌名在【封面顶部】——封面下不再压歌名（旧版放下方
+                    既挤占封面又不符合用户预期）。标题与封面之间留出呼吸间隙，不顶拢。 */}
+                <WideSongTitle />
                 {/* 封面容器高度 = 直径，杜绝 flex:1 嵌套测量异常导致的溢出 */}
                 <View style={[styles.wideCoverStage, { height: discDiameter }]}>
                     <RoundCover
@@ -207,7 +238,6 @@ function WidePlayerLayout() {
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
                 </View>
-                <WideSongTitle />
                 <View style={styles.wideControlBlock}>
                     <PlayerBottom compact />
                 </View>
@@ -318,6 +348,22 @@ const style = StyleSheet.create({
 
 const styles = StyleSheet.create({
     // ==== 竖屏单栏（独立，与横屏样式不共用） ====
+    // 封面/歌词/按钮作为一个内容组，在可用区里上下居中
+    portraitCenter: {
+        flex: 1,
+        width: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    topSpacer: {
+        flex: 0.8,
+        // 允许收缩到 0：矮屏/内容较高时优先让占位块收缩，避免整体溢出
+        minHeight: 0,
+    },
+    bottomSpacer: {
+        flex: 1.2,
+        minHeight: 0,
+    },
     stage: {
         width: "100%",
         alignItems: "center",
@@ -326,18 +372,16 @@ const styles = StyleSheet.create({
         paddingHorizontal: rpx(16),
     },
     lyricArea: {
-        flex: 1,
-        minHeight: rpx(240),
         width: "100%",
         justifyContent: "center",
+        flexShrink: 0,
         // 封面与歌词之间留出呼吸感，不再紧贴
-        marginTop: rpx(24),
+        marginTop: rpx(20),
     },
     sideWrap: {
         width: "100%",
-        alignItems: "flex-end",
-        paddingRight: rpx(52),
-        marginTop: rpx(8),
+        alignItems: "center",
+        marginTop: rpx(12),
         flexShrink: 0,
     },
     // ==== 横屏双栏 ====
@@ -383,23 +427,26 @@ const styles = StyleSheet.create({
         minWidth: 0,
         paddingHorizontal: 8,
     },
+    // 标题位于封面顶部：改 bottom 间距与封面拉开呼吸位，不贴拢封面
     titleGroup: {
         width: "100%",
         alignItems: "center",
-        marginTop: rpx(8),
-        marginBottom: rpx(4),
+        marginTop: rpx(12),
+        marginBottom: rpx(20),
     },
     wideTitle: {
-        fontSize: rpx(40),
+        fontSize: rpx(34),
         fontWeight: "800",
         includeFontPadding: false,
     },
     wideArtist: {
-        fontSize: rpx(24),
-        marginTop: rpx(4),
+        fontSize: rpx(21),
+        marginTop: rpx(3),
         includeFontPadding: false,
     },
     wideControlBlock: {
         width: "100%",
+        // 封面与控制区之间留呼吸距，避免控件顶到封面
+        marginTop: rpx(16),
     },
 });

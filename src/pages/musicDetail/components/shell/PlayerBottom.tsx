@@ -105,7 +105,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ]}>
                     <Icon
                         name="skip-left"
-                        size={compact ? rpx(36) : rpx(52)}
+                        size={compact ? rpx(32) : rpx(52)}
                         color={fg.primary}
                     />
                 </Pressable>
@@ -130,7 +130,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ]}>
                     <Icon
                         name={paused ? "play" : "pause"}
-                        size={compact ? rpx(52) : rpx(72)}
+                        size={compact ? rpx(44) : rpx(72)}
                         color={fg.primary}
                     />
                 </Pressable>
@@ -146,7 +146,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ]}>
                     <Icon
                         name="skip-right"
-                        size={compact ? rpx(36) : rpx(52)}
+                        size={compact ? rpx(32) : rpx(52)}
                         color={fg.primary}
                     />
                 </Pressable>
@@ -168,7 +168,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         ]}>
                         <Icon
                             name={repeatModeConst[repeatMode].icon}
-                            size={rpx(34)}
+                            size={rpx(28)}
                             color={fg.primary}
                         />
                     </Pressable>
@@ -182,7 +182,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         ]}>
                         <Icon
                             name={isFavorite ? "heart" : "heart-outline"}
-                            size={rpx(34)}
+                            size={rpx(28)}
                             color={isFavorite ? fg.accent : fg.primary}
                         />
                     </Pressable>
@@ -197,7 +197,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             ]}>
                             <Icon
                                 name="chat-bubble-oval-left-ellipsis"
-                                size={rpx(34)}
+                                size={rpx(28)}
                                 color={fg.primary}
                             />
                         </Pressable>
@@ -212,7 +212,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         ]}>
                         <Icon
                             name="ellipsis-vertical"
-                            size={rpx(34)}
+                            size={rpx(28)}
                             color={fg.primary}
                         />
                     </Pressable>
@@ -226,7 +226,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         ]}>
                         <Icon
                             name="playlist"
-                            size={rpx(34)}
+                            size={rpx(28)}
                             color={fg.primary}
                         />
                     </Pressable>
@@ -324,34 +324,39 @@ const styles = StyleSheet.create({
         width: rpx(48),
     },
     // ==== 横屏双栏紧凑模式：固定 dp，不受 rpx 短边基准二次缩放 ====
+    // 黄金比例重排：主播放键适度缩小(72→64)，侧键缩小(52→48)但拉开水平间距，
+    // 三键整体宽度基本不变而视觉更透气；底栏图标放大间距，避免挤成一团。
     wrapperCompact: {
-        paddingBottom: 2,
+        paddingBottom: 4,
     },
     controlsCompact: {
-        height: 76,
-        paddingHorizontal: 20,
+        height: 70,
+        // 加大两侧留白，让三键在左栏中居中且不过分撑满
+        paddingHorizontal: 32,
     },
     sideBtnCompact: {
-        width: 52,
-        height: 52,
+        width: 48,
+        height: 48,
     },
     mainBtnCompact: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        marginHorizontal: 16,
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        // 主播放键与侧键之间留出呼吸距
+        marginHorizontal: 26,
     },
     bottomRowCompact: {
         width: "100%",
-        minHeight: 40,
+        minHeight: 42,
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "center",
-        marginTop: 2,
+        justifyContent: "space-evenly",
+        marginTop: 6,
+        paddingHorizontal: 24,
     },
     compactAction: {
-        width: 52,
-        height: 40,
+        width: 56,
+        height: 42,
         alignItems: "center",
         justifyContent: "center",
     },

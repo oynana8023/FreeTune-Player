@@ -8,6 +8,7 @@ import Input from "@/components/base/input";
 import useColors from "@/hooks/useColors";
 import { useI18N } from "@/core/i18n";
 import PersistStatus from "@/utils/persistStatus";
+import Toast from "@/utils/toast";
 
 interface ISetScheduleCloseTimeDialogProps {
     onOk?: (minutes: number) => void;
@@ -35,8 +36,9 @@ export default function SetScheduleCloseTimeDialog(
             minutes = parseInt(placeholder, 10);
         }
         
-        // Validate input
+        // Validate input：非法值给出明确提示，避免"点了没反应"
         if (isNaN(minutes) || minutes <= 0 || minutes > 1440) {
+            Toast.warn(t("dialog.setScheduleCloseTime.hint"));
             return;
         }
         

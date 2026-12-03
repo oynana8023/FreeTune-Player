@@ -8,7 +8,7 @@ import { useI18N } from "@/core/i18n";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import deviceInfoModule from "react-native-device-info";
 import React from "react";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import rpx from "@/utils/rpx";
 
@@ -123,12 +123,19 @@ export default function SettingHome() {
             <ConceptBackground ratio={0.26} />
             <StatusBar backgroundColor="transparent" />
             <AppBar backgroundColor="transparent">{t("common.setting")}</AppBar>
-            <ListItemHeader>{t("common.setting")}</ListItemHeader>
-            {settingEntries.map(renderEntry)}
-            <ListItemHeader>{t("common.other")}</ListItemHeader>
-            {otherEntries.map(renderEntry)}
-            <ListItemHeader>{t("common.software")}</ListItemHeader>
-            {aboutEntries.map(renderEntry)}
+            {/* 二级菜单必须可滚动：分类较多时（尤其横屏矮屏）内容会超出一屏，
+                旧实现直接堆在 SafeAreaView 里导致下半部分看不到也滚不动。 */}
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}>
+                <ListItemHeader>{t("common.setting")}</ListItemHeader>
+                {settingEntries.map(renderEntry)}
+                <ListItemHeader>{t("common.other")}</ListItemHeader>
+                {otherEntries.map(renderEntry)}
+                <ListItemHeader>{t("common.software")}</ListItemHeader>
+                {aboutEntries.map(renderEntry)}
+            </ScrollView>
         </SafeAreaView>
     );
 }
@@ -137,5 +144,14 @@ const styles = StyleSheet.create({
     wrapper: {
         width: "100%",
         flex: 1,
+    },
+    scroll: {
+        flex: 1,
+    },
+    scrollContent: {
+        // 底部留出呼吸位，避免最后一项贴到屏幕底
+        paddingBottom: rpx(40),
+        // 让内容不足一屏时背景色仍铺满
+        flexGrow: 1,
     },
 });

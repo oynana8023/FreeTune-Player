@@ -1,18 +1,20 @@
 {
-  "version": "1.0.3.4",
+  "version": "1.0.3.5",
   "changeLog": [
-    "v1.0.3.4：修复更新下载——下载先写临时文件，校验通过才改名为正式包，彻底杜绝残缺包被当成完整包安装",
-    "安装包三重完整性校验：文件大小 + 服务端期望大小 + ZIP 结束记录(E O C D)签名，截断到 99% 的残缺包也能识别并拒绝",
-    "下载失败/校验失败自动清理临时文件，重试时强制重新下载，不再误复用损坏文件",
-    "安装前二次校验并写入元数据标记，缺权限返回后继续安装同样安全",
-    "更新检查 4 源冗余 + 回前台补检，网络失败明确提示，解决收不到更新提示的问题",
-    "音源切换器标题栏右侧箭头展开/换源，默认隐藏音源名；竖屏播放页排版与封面羽化优化"
+    "v1.0.3.5：应用图标全面换成透明底黄猫——去除橙色方块底与圆角边框，桌面只显示抠图小猫本身",
+    "自适应前景/圆形图标/旧版方形图标/商店图标全套同步为透明底黄猫，背景改全透明",
+    "音乐时光机重写：关闭APP不再清零、真实时钟精准计时，新增音乐人格/成就徽章/7日趋势/趣味洞察与分享名片",
+    "设置页二级菜单可滚动、搜索页折叠胶囊统一极简样式",
+    "横屏顶部条与侧栏品牌区压缩节省空间，横屏播放页歌名移至封面上方、播放键与图标比例优化",
+    "启动页黄猫高清优化，横竖屏样式彻底隔离互不污染",
+    "全项目按钮/交互/弹窗点击反馈与播放反馈打磨，修复多处定时器清理与卸载守卫，提升响应速度",
+    "继承 v1.0.3.4：更新下载临时文件+三重完整性校验、4源冗余检查、竖屏封面羽化与排版优化"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.4"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.5"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.4/FreeTune-v1.0.3.4-arm64.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.4/FreeTune-v1.0.3.4-universal.apk"
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-arm64.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.5/FreeTune-v1.0.3.5-universal.apk"
   }
 }

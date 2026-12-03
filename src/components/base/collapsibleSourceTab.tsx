@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import Icon from "@/components/base/icon";
 import Text from "@/components/base/appText";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { fontWeightConst } from "@/constants/uiConst";
@@ -137,46 +136,32 @@ export default function CollapsibleSourceTab({
 
     return (
         <View style={styles.container}>
-            {/* 非受控模式：本组件自己渲染头部（搜索页用） */}
+            {/* 非受控模式（搜索页）：与受控模式统一为极简箭头——去掉旧的「音源」胶囊
+                与圆形底边框按钮，只保留一个右对齐、无底无边框的箭头，点击展开音源列表。 */}
             {!controlled && (
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={expanded ? "收起音源列表" : "展开音源列表"}
-                    accessibilityState={{ expanded }}
-                    hitSlop={{ top: 6, bottom: 6 }}
-                    onPress={toggle}
-                    style={({ pressed }) => [
-                        styles.header,
-                        { opacity: pressed ? 0.7 : 1 },
-                    ]}>
-                    <View
-                        style={[
-                            styles.sourcePill,
-                            {
-                                backgroundColor: palette.surfaceGlass,
-                                borderColor: palette.divider,
-                            },
-                        ]}>
-                        <Icon name="circle-stack" size={rpx(28)} color={palette.accent} />
-                        <Text style={[styles.sourceLabel, { color: palette.text }]}>音源</Text>
-                    </View>
-                    <Animated.View
-                        accessibilityElementsHidden
-                        style={[
-                            styles.chevronWrap,
-                            {
-                                backgroundColor: palette.accentSoft,
-                                borderColor: palette.accent,
-                            },
+                <View style={styles.simpleHeader}>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={expanded ? "收起音源列表" : "展开音源列表"}
+                        accessibilityState={{ expanded }}
+                        hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                        onPress={toggle}
+                        style={({ pressed }) => [
+                            styles.expandBtn,
+                            { opacity: pressed ? 0.45 : 0.9 },
                         ]}>
                         <Animated.View
+                            accessibilityElementsHidden
                             style={[
-                                styles.chevron,
-                                { borderColor: palette.accent, transform: [{ rotate: chevronRotate }] },
+                                styles.expandChevron,
+                                {
+                                    borderColor: palette.accent,
+                                    transform: [{ rotate: chevronRotate }],
+                                },
                             ]}
                         />
-                    </Animated.View>
-                </Pressable>
+                    </Pressable>
+                </View>
             )}
 
             {/* 展开后露出音源胶囊列表（单音源也显示，避免点击无反馈） */}
@@ -251,41 +236,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: rpx(32),
         paddingVertical: rpx(10),
     },
-    header: {
+    // 非受控模式头部：箭头右对齐，与受控模式标题栏箭头视觉一致
+    simpleHeader: {
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
+        justifyContent: "flex-end",
         minHeight: rpx(56),
-    },
-    sourcePill: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: rpx(22),
-        paddingVertical: rpx(10),
-        borderRadius: rpx(28),
-        borderWidth: StyleSheet.hairlineWidth,
-    },
-    sourceLabel: {
-        fontSize: rpx(26),
-        fontWeight: "600",
-        marginLeft: rpx(10),
-    },
-    chevronWrap: {
-        width: rpx(56),
-        height: rpx(56),
-        borderRadius: rpx(28),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: "center",
-        justifyContent: "center",
-        marginLeft: rpx(12),
-    },
-    chevron: {
-        width: rpx(22),
-        height: rpx(22),
-        borderRightWidth: rpx(4),
-        borderBottomWidth: rpx(4),
-        borderRadius: rpx(2),
-        marginTop: -rpx(8),
     },
     // 极简箭头：无背景、无边框，只有一个小箭头
     expandBtn: {

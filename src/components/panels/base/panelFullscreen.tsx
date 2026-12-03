@@ -57,10 +57,13 @@ export default function (props: IPanelFullScreenProps) {
     const hideCallbackRef = useRef<Function[]>([]);
 
     const orientation = useOrientation();
+    // orientation 仅作为重算触发器：屏幕旋转后需重新测量 vh(100)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     const windowHeight = useMemo(() => vh(100), [orientation]);
 
     useEffect(() => {
-        snapPoint.value = 1;
+        // 与其它面板一致，入场走动画而非瞬间赋值，避免全屏面板"闪现"
+        snapPoint.value = withTiming(1, timingConfig);
 
         if (backHandlerRef.current) {
             backHandlerRef.current?.remove();
@@ -91,6 +94,8 @@ export default function (props: IPanelFullScreenProps) {
             }
             listenerSubscription.remove();
         };
+        // 仅挂载时初始化一次；snapPoint 为稳定引用
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const maskAnimated = useAnimatedStyle(() => {
@@ -131,7 +136,10 @@ export default function (props: IPanelFullScreenProps) {
             name: null,
             payload: null,
         });
-        hideCallbackRef.current.forEach(cb => cb?.());
+        // 执行后清空，避免连续 showPanel 切换时回调累积导致重复执行
+        const callbacks = hideCallbackRef.current;
+        hideCallbackRef.current = [];
+        callbacks.forEach(cb => cb?.());
     }, []);
 
     useAnimatedReaction(

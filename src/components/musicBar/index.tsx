@@ -22,7 +22,31 @@ function CircularPlayBtn() {
     const musicState = useMusicState();
     const colors = useColors();
 
-    const isPaused = musicIsPaused(musicState);
+    // 乐观态：点击后立即切换图标给出反馈，null 表示跟随底层播放状态
+    const [optimisticPaused, setOptimisticPaused] = useState<boolean | null>(
+        null,
+    );
+    // 底层状态真正变化后，交还控制权给底层
+    useEffect(() => {
+        setOptimisticPaused(null);
+    }, [musicState]);
+
+    const isPaused = optimisticPaused ?? musicIsPaused(musicState);
+
+    const togglePlay = async () => {
+        const nextPaused = !isPaused;
+        setOptimisticPaused(nextPaused);
+        try {
+            if (nextPaused) {
+                await TrackPlayer.pause();
+            } else {
+                await TrackPlayer.play();
+            }
+        } catch {
+            // 操作失败：回滚到实际状态，避免图标与播放状态不一致
+            setOptimisticPaused(null);
+        }
+    };
 
     return (
         <CircularProgressBase
@@ -49,13 +73,7 @@ function CircularPlayBtn() {
                     bottom: 10,
                 }}
                 color={colors.musicBarText}
-                onPress={async () => {
-                    if (isPaused) {
-                        await TrackPlayer.play();
-                    } else {
-                        await TrackPlayer.pause();
-                    }
-                }}
+                onPress={togglePlay}
             />
         </CircularProgressBase>
     );
@@ -142,7 +160,7 @@ function MusicBar() {
     );
 }
 
-export default memo(MusicBar, () => true);
+export default memo(MusicBar);
 
 const style = StyleSheet.create({
     /** 外层留白：让播放条成为悬浮胶囊，而不是贴着屏幕底的色块 */

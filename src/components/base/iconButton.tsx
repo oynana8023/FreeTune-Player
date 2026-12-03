@@ -1,7 +1,7 @@
 import React from "react";
 import { ColorKey, colorMap, iconSizeConst } from "@/constants/uiConst";
 import { TapGestureHandler } from "react-native-gesture-handler";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import useColors from "@/hooks/useColors";
 import { SvgProps } from "react-native-svg";
 import Icon, { IIconName } from "@/components/base/icon.tsx";
@@ -14,6 +14,7 @@ interface IIconButtonProps extends SvgProps {
     color?: string;
     onPress?: () => void;
     accessibilityLabel?: string;
+    disabled?: boolean;
 }
 export function IconButtonWithGesture(props: IIconButtonProps) {
     const {
@@ -44,17 +45,48 @@ export function IconButtonWithGesture(props: IIconButtonProps) {
 }
 
 export default function IconButton(props: IIconButtonProps) {
-    const { sizeType = "normal", fontColor = "normal", style, color } = props;
+    const {
+        sizeType = "normal",
+        fontColor = "normal",
+        style,
+        color,
+        onPress,
+        accessibilityLabel,
+        disabled,
+        hitSlop,
+        ...iconProps
+    } = props;
     const colors = useColors();
     const size = iconSizeConst[sizeType];
 
-    return (
+    const iconNode = (
         <Icon
-            {...props}
+            {...iconProps}
             color={color ?? colors[colorMap[fontColor]]}
             style={[{ minWidth: size }, styles.textCenter, style]}
             size={size}
         />
+    );
+
+    // 无点击行为时保持原样（纯展示图标），避免多余的可点击容器影响布局
+    if (!onPress) {
+        return iconNode;
+    }
+
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={{ disabled: !!disabled }}
+            disabled={disabled}
+            hitSlop={hitSlop ?? { top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [
+                styles.pressable,
+                { opacity: pressed || disabled ? 0.5 : 1 },
+            ]}
+            onPress={onPress}>
+            {iconNode}
+        </Pressable>
     );
 }
 
@@ -62,5 +94,8 @@ const styles = StyleSheet.create({
     textCenter: {
         height: "100%",
         textAlignVertical: "center",
+    },
+    pressable: {
+        alignSelf: "flex-start",
     },
 });

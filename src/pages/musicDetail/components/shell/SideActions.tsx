@@ -29,6 +29,8 @@ export default function SideActions({
     horizontal?: boolean;
 }) {
     const fg = usePlayerForeground();
+    // 触控热区不低于 44dp（短边小屏上 rpx(76) 可能不足 44dp）
+    const btnSize = Math.max(44, rpx(76));
 
     return (
         <View style={[styles.group, horizontal && styles.groupRow]}>
@@ -42,6 +44,9 @@ export default function SideActions({
                         styles.btn,
                         horizontal && styles.btnRow,
                         {
+                            width: btnSize,
+                            height: btnSize,
+                            borderRadius: btnSize / 2,
                             backgroundColor: fg.glassBg,
                             opacity: pressed ? 0.6 : 1,
                         },

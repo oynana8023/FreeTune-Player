@@ -5,6 +5,7 @@ import { iconSizeConst } from "@/constants/uiConst";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import ThemeText from "./themeText";
 import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import { showPanel } from "../panels/usePanel";
 import IconButton from "./iconButton";
 import TrackPlayer from "@/core/trackPlayer";
@@ -26,6 +27,7 @@ export default function (props: IProps) {
     const sheetId = musicSheet?.id;
 
     const colors = useColors();
+    const palette = useConceptPalette();
     const navigate = useNavigate();
     const { t } = useI18N();
 
@@ -34,7 +36,9 @@ export default function (props: IProps) {
     return (
         <View style={style.topWrapper}>
             <Pressable
-                style={style.playAll}
+                style={({ pressed }) => [style.playAll, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={t("playAllBar.title")}
                 onPress={() => {
                     if (musicList) {
                         let defaultPlayMusic = musicList[0];
@@ -65,7 +69,7 @@ export default function (props: IProps) {
                 <IconButton
                     name={starred ? "heart" : "heart-outline"}
                     sizeType={"normal"}
-                    color={starred ? "#e31639" : undefined}
+                    color={starred ? palette.accent : undefined}
                     style={style.optionButton}
                     onPress={async () => {
                         if (!starred) {

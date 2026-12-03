@@ -41,6 +41,10 @@ export interface IConceptPalette {
     accentSoft: string;
     /** 强调色上的文字 */
     onAccent: string;
+    /** -success 提示色（成功 toast / 完成态） */
+    success: string;
+    /** -warn 提示色（警告 toast / 提醒态） */
+    warn: string;
     /** 分割线 */
     divider: string;
     /** 卡片阴影色 */
@@ -72,6 +76,8 @@ export const conceptLight: IConceptPalette = {
     accentDeep: "#C75F38",
     accentSoft: "#FBEBDD",
     onAccent: "#FFFFFF",
+    success: "#5C8A4A",
+    warn: "#DF7B45",
     divider: "rgba(150,105,70,0.12)",
     shadow: "rgba(150,105,70,0.12)",
     iconButtonBg: "rgba(255,255,255,0.82)",
@@ -96,6 +102,8 @@ export const conceptDark: IConceptPalette = {
     accentDeep: "#E0795A",
     accentSoft: "rgba(240,162,110,0.16)",
     onAccent: "#2A1A12",
+    success: "#8FBF72",
+    warn: "#F0A26E",
     divider: "rgba(255,255,255,0.08)",
     shadow: "rgba(0,0,0,0.34)",
     iconButtonBg: "rgba(255,255,255,0.08)",

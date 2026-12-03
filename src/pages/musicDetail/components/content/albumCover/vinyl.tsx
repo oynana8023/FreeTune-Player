@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
+import MaskedView from "@react-native-masked-view/masked-view";
 import {
     Circle,
     Defs,
@@ -31,17 +32,21 @@ interface IProps {
  * 现在 FastImage 直接给明确的 width/height/borderRadius 并带兜底背景色，
  * 旋转动画作用在外层 Animated.View 上，图片节点本身结构最简单，确保真机显示。
  *
- * 边缘羽化（2026-12-03）：删掉原来那圈生硬的纯白描边，改用一层「径向渐变蒙层」
- * 从封面内 78% 开始、到边缘逐渐过渡到背景暖色，把封面与背景的硬切线柔化掉，
- * 看起来像自然渐隐而非贴了一个白色相框。渐变是静态的（不随封面旋转），
- * 且径向对称，旋转时观感一致。
+ * 边缘羽化（2026-12-03 重做）：
+ * 旧实现用「固定颜色」的 SVG 渐变去盖边缘，而真实背景是「暖色渐变 + 模糊放大的封面」，
+ * 颜色处处不同——用单一颜色去盖必然留下一条对不上色的色带（截图里封面下缘那条
+ * 水平直线就是这么来的）。新实现改用 alpha 蒙版（MaskedView）：让封面自身的透明度
+ * 从内圈 74% 开始平滑降到边缘 0，直接透出真实背景。无论背景是什么颜色/图片，
+ * 边缘都自然融入，不再有任何切割线或色圈。蒙版是静态且不随封面旋转的（径向对称）。
  */
 export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
     const palette = useConceptPalette();
     const rotateValue = useRef(new Animated.Value(0)).current;
     const animationRef = useRef<Animated.CompositeAnimation | null>(null);
     // 每个实例一个稳定的渐变 id，避免同页多实例时 url(#id) 冲突
-    const featherId = useRef(`coverFeather_${Math.random().toString(36).slice(2)}`).current;
+    const featherId = useRef(
+        `coverFeather_${Math.random().toString(36).slice(2)}`,
+    ).current;
 
     useEffect(() => {
         rotateValue.setValue(0);
@@ -74,53 +79,57 @@ export default function Vinyl({ size, artwork, spinning, resetKey }: IProps) {
 
     const safeSize = size > 0 ? size : rpx(400);
     const half = safeSize / 2;
-    // 背景暖色（渐变中段），用来把封面边缘渐渐融进氛围背景
-    const edgeColor = palette.gradient[1];
+
+    // alpha 蒙版：白色不透明=显示，透明=隐藏。径向从 74% 起渐隐到边缘 0，
+    // 让封面边缘平滑融入背景（不再使用任何固定颜色）。
+    const maskElement = (
+        <Svg width={safeSize} height={safeSize} pointerEvents="none">
+            <Defs>
+                <RadialGradient
+                    id={featherId}
+                    cx="50%"
+                    cy="50%"
+                    r="50%">
+                    <Stop offset="0%" stopColor="#fff" stopOpacity="1" />
+                    <Stop offset="70%" stopColor="#fff" stopOpacity="1" />
+                    <Stop offset="86%" stopColor="#fff" stopOpacity="0.72" />
+                    <Stop offset="100%" stopColor="#fff" stopOpacity="0" />
+                </RadialGradient>
+            </Defs>
+            <Circle
+                cx={half}
+                cy={half}
+                r={half}
+                fill={`url(#${featherId})`}
+            />
+        </Svg>
+    );
 
     return (
         <View style={[styles.root, { width: safeSize, height: safeSize }]}>
-            <Animated.View
-                style={[
-                    styles.wrapper,
-                    {
-                        width: safeSize,
-                        height: safeSize,
-                        borderRadius: half,
-                        transform: [{ rotate }],
-                    },
-                ]}>
-                <FastImage
-                    style={{
-                        width: safeSize,
-                        height: safeSize,
-                        borderRadius: half,
-                        backgroundColor: palette.surfaceMuted,
-                    }}
-                    source={artwork}
-                    placeholderSource={ImgAsset.albumDefault}
-                />
-            </Animated.View>
-
-            {/* 羽化蒙层：中心完全透明（露出封面），越靠边缘越融向背景色 */}
-            <Svg
-                width={safeSize}
-                height={safeSize}
-                style={StyleSheet.absoluteFillObject}
-                pointerEvents="none">
-                <Defs>
-                    <RadialGradient id={featherId} cx="50%" cy="50%" r="50%">
-                        <Stop offset="78%" stopColor={edgeColor} stopOpacity="0" />
-                        <Stop offset="91%" stopColor={edgeColor} stopOpacity="0.4" />
-                        <Stop offset="100%" stopColor={edgeColor} stopOpacity="0.92" />
-                    </RadialGradient>
-                </Defs>
-                <Circle
-                    cx={half}
-                    cy={half}
-                    r={half}
-                    fill={`url(#${featherId})`}
-                />
-            </Svg>
+            <MaskedView
+                style={{ width: safeSize, height: safeSize }}
+                maskElement={maskElement}>
+                <Animated.View
+                    style={[
+                        styles.wrapper,
+                        {
+                            width: safeSize,
+                            height: safeSize,
+                            transform: [{ rotate }],
+                        },
+                    ]}>
+                    <FastImage
+                        style={{
+                            width: safeSize,
+                            height: safeSize,
+                            backgroundColor: palette.surfaceMuted,
+                        }}
+                        source={artwork}
+                        placeholderSource={ImgAsset.albumDefault}
+                    />
+                </Animated.View>
+            </MaskedView>
         </View>
     );
 }
@@ -133,6 +142,5 @@ const styles = StyleSheet.create({
     wrapper: {
         alignItems: "center",
         justifyContent: "center",
-        overflow: "hidden",
     },
 });

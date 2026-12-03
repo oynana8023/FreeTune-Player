@@ -15,7 +15,7 @@ export default function () {
         <Icon
             name="heart"
             size={iconSizeConst.normal}
-            color="red"
+            color={fg.accent}
             onPress={() => {
                 if (!musicItem) {
                     return;

@@ -1,6 +1,7 @@
 import { timingConfig } from "@/constants/commonConst";
 import { fontSizeConst } from "@/constants/uiConst";
 import useColors from "@/hooks/useColors";
+import { useConceptPalette } from "@/constants/conceptTokens";
 import rpx from "@/utils/rpx";
 import { GlobalState } from "@/utils/stateMapper";
 import { nanoid } from "nanoid";
@@ -48,17 +49,18 @@ const activeToastStore = new GlobalState<IToastConfigInner | null>(null);
 const typeConfig = {
     success: {
         name: "check-circle",
-        color: "#5C8A4A",
+        colorKey: "success" as const,
     },
     warn: {
         name: "exclamation-circle",
-        color: "#DF7B45",
+        colorKey: "warn" as const,
     },
 } as const;
 
 export function ToastBaseComponent() {
     const activeToast = activeToastStore.useValue();
     const colors = useColors();
+    const palette = useConceptPalette();
 
     const toastAnim = useSharedValue(0);
 
@@ -79,7 +81,8 @@ export function ToastBaseComponent() {
                 );
             });
         }
-    }, [activeToast]);
+        // setNextToast / toastAnim 均为稳定引用，加入依赖不改变触发时机
+    }, [activeToast, setNextToast, toastAnim]);
 
     function removeCurrentToast() {
         if (toastAnim.value === 1) {
@@ -129,7 +132,7 @@ export function ToastBaseComponent() {
                     <Icon
                         size={fontSizeConst.appbar}
                         name={typeConfig[activeToast.type].name}
-                        color={typeConfig[activeToast.type].color}
+                        color={palette[typeConfig[activeToast.type].colorKey]}
                     />
                     <Text
                         numberOfLines={2}
@@ -138,12 +141,17 @@ export function ToastBaseComponent() {
                     </Text>
                     {activeToast.actionText && activeToast.onActionClick ? (
                         <Pressable
-                            style={[
+                            style={({ pressed }) => [
                                 styles.actionTextContainer,
                                 { backgroundColor: colors.primary },
+                                { opacity: pressed ? 0.7 : 1 },
                             ]}
+                            accessibilityRole="button"
+                            accessibilityLabel={activeToast.actionText}
                             onPress={activeToast.onActionClick}>
-                            <Text style={styles.actionText} numberOfLines={1}>
+                            <Text
+                                style={[styles.actionText, { color: palette.onAccent }]}
+                                numberOfLines={1}>
                                 {activeToast.actionText}
                             </Text>
                         </Pressable>
@@ -167,7 +175,6 @@ const styles = StyleSheet.create({
         width: rpx(688),
         height: "100%",
         borderRadius: rpx(24),
-        backgroundColor: "#FBF6EF",
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: rpx(24),
@@ -189,7 +196,6 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: fontSizeConst.content,
         includeFontPadding: false,
-        color: "white",
     },
     actionTextContainer: {
         marginLeft: rpx(24),

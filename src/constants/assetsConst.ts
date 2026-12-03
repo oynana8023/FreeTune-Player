@@ -4,6 +4,8 @@ export const ImgAsset = {
     add: require("@/assets/imgs/add.png"),
     logo: require("@/assets/imgs/logo.png"),
     logoTransparent: require("@/assets/imgs/logo-transparent.png"),
+    // 黄色小猫（透明底，无边框）：侧边栏品牌位 / 通知图标统一使用
+    logoCatGold: require("@/assets/imgs/logo-cat-gold.png"),
     // 音质
     quality: {
         low: require("@/assets/imgs/low-quality.png"),
