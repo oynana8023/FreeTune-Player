@@ -15,7 +15,8 @@ import { ImgAsset } from "@/constants/assetsConst";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { DESKTOP_SIDEBAR_WIDTH } from "@/constants/uiTokens";
 import { currentRouteAtom, navigateTo, ROUTE_PATH } from "@/core/router";
-import { useCurrentMusic } from "@/core/trackPlayer";
+import TrackPlayer, { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
+import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
 
 interface INavItem {
@@ -95,10 +96,10 @@ const NAV_GROUPS: INavGroup[] = [
                 route: ROUTE_PATH.STARRED_SHEETS,
             },
             {
-                key: ROUTE_PATH.SETTING,
+                key: ROUTE_PATH.SETTING_HOME,
                 label: "设置",
                 icon: "cog-8-tooth",
-                route: ROUTE_PATH.SETTING,
+                route: ROUTE_PATH.SETTING_HOME,
             },
         ],
     },
@@ -150,9 +151,19 @@ function DesktopSidebar() {
     const palette = useConceptPalette();
     const insets = useSafeAreaInsets();
     const musicItem = useCurrentMusic();
+    const musicState = useMusicState();
+    const paused = musicIsPaused(musicState);
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
+
+    const togglePlay = () => {
+        if (paused) {
+            TrackPlayer.play();
+        } else {
+            TrackPlayer.pause();
+        }
+    };
 
     const renderGroup = (group: INavGroup) => (
         <View key={group.title} style={styles.group}>
@@ -215,47 +226,98 @@ function DesktopSidebar() {
                 {NAV_GROUPS.map(renderGroup)}
             </ScrollView>
 
-            {/* 底部：当前播放歌曲卡片（点击进播放页）。
-                按用户要求删除了原控制按钮板块，仅保留这一块并置于最底部。 */}
+            {/* 底部：当前播放歌曲卡片
+                - 上半：封面 + 信息，点击进播放页
+                - 下半：上一首 / 播放暂停 / 下一首 三个真实控制按钮
+                按钮用独立 Pressable，不包在进播放页的 Pressable 内，避免点击冒泡。 */}
             <View style={styles.footer}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="打开播放页"
-                    onPress={() => navigateTo(ROUTE_PATH.MUSIC_DETAIL)}
-                    style={({ pressed }) => [
+                <View
+                    style={[
                         styles.miniPlayer,
                         {
                             backgroundColor: palette.surfaceMuted,
                             borderColor: palette.divider,
-                            opacity: pressed ? 0.7 : 1,
                         },
                     ]}>
-                    <FastImage
-                        style={styles.miniCover}
-                        source={artwork}
-                        placeholderSource={ImgAsset.albumDefault}
-                    />
-                    <View style={styles.miniInfo}>
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.miniTitle, { color: palette.text }]}>
-                            {musicItem?.title ?? "暂无播放"}
-                        </Text>
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.miniArtist,
-                                { color: palette.textTertiary },
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="打开播放页"
+                        onPress={() => navigateTo(ROUTE_PATH.MUSIC_DETAIL)}
+                        style={({ pressed }) => [
+                            styles.miniInfoRow,
+                            { opacity: pressed ? 0.7 : 1 },
+                        ]}>
+                        <FastImage
+                            style={styles.miniCover}
+                            source={artwork}
+                            placeholderSource={ImgAsset.albumDefault}
+                        />
+                        <View style={styles.miniInfo}>
+                            <Text
+                                numberOfLines={1}
+                                style={[styles.miniTitle, { color: palette.text }]}>
+                                {musicItem?.title ?? "暂无播放"}
+                            </Text>
+                            <Text
+                                numberOfLines={1}
+                                style={[
+                                    styles.miniArtist,
+                                    { color: palette.textTertiary },
+                                ]}>
+                                {musicItem?.artist ?? "Free Tune"}
+                            </Text>
+                        </View>
+                    </Pressable>
+
+                    <View style={styles.miniControls}>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="上一首"
+                            onPress={() => TrackPlayer.skipToPrevious()}
+                            style={({ pressed }) => [
+                                styles.miniCtrlBtn,
+                                { opacity: pressed ? 0.5 : 1 },
                             ]}>
-                            {musicItem?.artist ?? "Free Tune"}
-                        </Text>
+                            <Icon
+                                name="skip-left"
+                                size={rpx(34)}
+                                color={palette.text}
+                            />
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={paused ? "播放" : "暂停"}
+                            onPress={togglePlay}
+                            style={({ pressed }) => [
+                                styles.miniCtrlBtn,
+                                styles.miniPlayBtn,
+                                {
+                                    backgroundColor: palette.accentSoft,
+                                    opacity: pressed ? 0.6 : 1,
+                                },
+                            ]}>
+                            <Icon
+                                name={paused ? "play" : "pause"}
+                                size={rpx(32)}
+                                color={palette.accent}
+                            />
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="下一首"
+                            onPress={() => TrackPlayer.skipToNext()}
+                            style={({ pressed }) => [
+                                styles.miniCtrlBtn,
+                                { opacity: pressed ? 0.5 : 1 },
+                            ]}>
+                            <Icon
+                                name="skip-right"
+                                size={rpx(34)}
+                                color={palette.text}
+                            />
+                        </Pressable>
                     </View>
-                    <Icon
-                        name="play"
-                        size={rpx(30)}
-                        color={palette.textTertiary}
-                    />
-                </Pressable>
+                </View>
             </View>
         </View>
     );
@@ -330,11 +392,14 @@ const styles = StyleSheet.create({
         paddingBottom: 12,
     },
     miniPlayer: {
-        flexDirection: "row",
-        alignItems: "center",
         padding: 10,
+        paddingBottom: 6,
         borderRadius: 14,
         borderWidth: StyleSheet.hairlineWidth,
+    },
+    miniInfoRow: {
+        flexDirection: "row",
+        alignItems: "center",
     },
     miniCover: {
         width: 44,
@@ -353,5 +418,23 @@ const styles = StyleSheet.create({
     miniArtist: {
         fontSize: 11,
         marginTop: 3,
+    },
+    miniControls: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: 6,
+    },
+    miniCtrlBtn: {
+        width: 44,
+        height: 32,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 8,
+    },
+    miniPlayBtn: {
+        width: 44,
+        borderRadius: 16,
+        marginHorizontal: 8,
     },
 });

@@ -14,6 +14,8 @@ import rpx from "@/utils/rpx";
 import SeekBar from "../bottom/seekBar";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
+import MusicSheet, { useFavorite } from "@/core/musicSheet";
+import { ROUTE_PATH } from "@/core/router";
 import Text from "@/components/base/appText";
 
 interface IProps {
@@ -33,6 +35,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
     const musicState = useMusicState();
     const musicItem = useCurrentMusic();
     const { t } = useI18N();
+    const isFavorite = useFavorite(musicItem);
     // 宽屏下收拢控制区宽度并居中，避免进度条/按钮被拉满整行（横屏硬拉伸）
     const isWide = useBreakpoint() !== "compact";
 
@@ -55,6 +58,26 @@ export default function PlayerBottom({ compact = false }: IProps) {
     const openComment = () => {
         if (musicItem) {
             showPanel("MusicComment", { musicItem });
+        }
+    };
+
+    const toggleFavorite = () => {
+        if (!musicItem) {
+            return;
+        }
+        if (isFavorite) {
+            MusicSheet.removeMusic(MusicSheet.defaultSheet.id, musicItem);
+        } else {
+            MusicSheet.addMusic(MusicSheet.defaultSheet.id, musicItem);
+        }
+    };
+
+    const openSongOptions = () => {
+        if (musicItem) {
+            showPanel("MusicItemOptions", {
+                musicItem,
+                from: ROUTE_PATH.MUSIC_DETAIL,
+            });
         }
     };
 
@@ -129,45 +152,125 @@ export default function PlayerBottom({ compact = false }: IProps) {
                 </Pressable>
             </View>
 
-            {/* 底栏：循环 / 评论 / 播放列表 */}
-            <View style={[styles.bottomRow, compact && styles.bottomRowCompact]}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="循环模式"
-                    onPress={toggleRepeat}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <Icon
-                        name={repeatModeConst[repeatMode].icon}
-                        size={rpx(40)}
-                        color={fg.primary}
-                    />
-                </Pressable>
-                {/* 音源不支持评论时隐藏入口，避免点了只弹「暂不可用」 */}
-                {supportComment ? (
+            {/* 底栏
+                竖屏：保持原样（循环 / 评论 / 播放列表，space-between）。
+                横屏 compact：补齐 循环 / 收藏 / 评论 / 歌曲设置 / 播放列表，
+                统一居中等距排列；评论不支持时直接隐藏，不留占位空白。 */}
+            {compact ? (
+                <View style={styles.bottomRowCompact}>
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="评论"
-                        onPress={openComment}
-                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                        <Text style={[styles.commentText, { color: fg.secondary }]}>
-                            {t("common.comment")}
-                        </Text>
+                        accessibilityLabel="循环模式"
+                        onPress={toggleRepeat}
+                        style={({ pressed }) => [
+                            styles.compactAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name={repeatModeConst[repeatMode].icon}
+                            size={rpx(34)}
+                            color={fg.primary}
+                        />
                     </Pressable>
-                ) : (
-                    <View style={styles.commentPlaceholder} />
-                )}
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="播放列表"
-                    onPress={() => showPanel("PlayList")}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                    <Icon
-                        name="playlist"
-                        size={rpx(40)}
-                        color={fg.primary}
-                    />
-                </Pressable>
-            </View>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={isFavorite ? "取消喜欢" : "喜欢"}
+                        onPress={toggleFavorite}
+                        style={({ pressed }) => [
+                            styles.compactAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name={isFavorite ? "heart" : "heart-outline"}
+                            size={rpx(34)}
+                            color={isFavorite ? fg.accent : fg.primary}
+                        />
+                    </Pressable>
+                    {supportComment ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="评论"
+                            onPress={openComment}
+                            style={({ pressed }) => [
+                                styles.compactAction,
+                                { opacity: pressed ? 0.6 : 1 },
+                            ]}>
+                            <Icon
+                                name="chat-bubble-oval-left-ellipsis"
+                                size={rpx(34)}
+                                color={fg.primary}
+                            />
+                        </Pressable>
+                    ) : null}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="歌曲设置"
+                        onPress={openSongOptions}
+                        style={({ pressed }) => [
+                            styles.compactAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name="ellipsis-vertical"
+                            size={rpx(34)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="播放列表"
+                        onPress={() => showPanel("PlayList")}
+                        style={({ pressed }) => [
+                            styles.compactAction,
+                            { opacity: pressed ? 0.6 : 1 },
+                        ]}>
+                        <Icon
+                            name="playlist"
+                            size={rpx(34)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                </View>
+            ) : (
+                <View style={styles.bottomRow}>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="循环模式"
+                        onPress={toggleRepeat}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                        <Icon
+                            name={repeatModeConst[repeatMode].icon}
+                            size={rpx(40)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                    {/* 音源不支持评论时隐藏入口，避免点了只弹「暂不可用」 */}
+                    {supportComment ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="评论"
+                            onPress={openComment}
+                            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                            <Text style={[styles.commentText, { color: fg.secondary }]}>
+                                {t("common.comment")}
+                            </Text>
+                        </Pressable>
+                    ) : (
+                        <View style={styles.commentPlaceholder} />
+                    )}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="播放列表"
+                        onPress={() => showPanel("PlayList")}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                        <Icon
+                            name="playlist"
+                            size={rpx(40)}
+                            color={fg.primary}
+                        />
+                    </Pressable>
+                </View>
+            )}
         </View>
     );
 }
@@ -239,8 +342,17 @@ const styles = StyleSheet.create({
         marginHorizontal: 16,
     },
     bottomRowCompact: {
-        height: 32,
-        paddingHorizontal: 12,
-        marginTop: 0,
+        width: "100%",
+        minHeight: 40,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: 2,
+    },
+    compactAction: {
+        width: 52,
+        height: 40,
+        alignItems: "center",
+        justifyContent: "center",
     },
 });

@@ -8,6 +8,7 @@ import SheetDetail from "@/pages/sheetDetail";
 import AlbumDetail from "@/pages/albumDetail";
 import ArtistDetail from "@/pages/artistDetail";
 import Setting from "@/pages/setting";
+import SettingHome from "@/pages/setting/settingHome";
 import LocalMusic from "@/pages/localMusic";
 import Downloading from "@/pages/downloading";
 import SearchMusicList from "@/pages/searchMusicList";
@@ -68,6 +69,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.ARTIST_DETAIL,
         component: ArtistDetail,
+    },
+    {
+        path: ROUTE_PATH.SETTING_HOME,
+        component: SettingHome,
     },
     {
         path: ROUTE_PATH.SETTING,

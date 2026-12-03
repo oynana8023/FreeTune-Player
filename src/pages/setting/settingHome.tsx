@@ -1,0 +1,141 @@
+import AppBar from "@/components/base/appBar";
+import ConceptBackground from "@/components/base/conceptBackground";
+import { IIconName } from "@/components/base/icon.tsx";
+import ListItem, { ListItemHeader } from "@/components/base/listItem";
+import StatusBar from "@/components/base/statusBar";
+import { showDialog } from "@/components/dialogs/useDialog";
+import { useI18N } from "@/core/i18n";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
+import deviceInfoModule from "react-native-device-info";
+import React from "react";
+import { Platform, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import rpx from "@/utils/rpx";
+
+/**
+ * 设置首页（上一级设置栏）
+ *
+ * 侧栏点击「设置」先进入本页，列出所有设置分类，点进去才是具体设置页
+ * （基本设置 / 插件管理 / 主题设置 / 备份与恢复 / 关于）。
+ * 竖屏仍从首页抽屉直接带 type 进入子页，不经过这里，因此原样式零影响。
+ */
+interface ISettingEntry {
+    key: string;
+    icon: IIconName;
+    title: string;
+    onPress: () => void;
+    rightText?: string;
+}
+
+export default function SettingHome() {
+    const navigate = useNavigate();
+    const { t, getSupportedLanguages, getLanguage, setLanguage } = useI18N();
+
+    const goSetting = (type: string) => {
+        navigate(ROUTE_PATH.SETTING, { type });
+    };
+
+    const settingEntries: ISettingEntry[] = [
+        {
+            key: "basic",
+            icon: "cog-8-tooth",
+            title: t("sidebar.basicSettings"),
+            onPress: () => goSetting("basic"),
+        },
+        {
+            key: "plugin",
+            icon: "javascript",
+            title: t("sidebar.pluginManagement"),
+            onPress: () => goSetting("plugin"),
+        },
+        {
+            key: "theme",
+            icon: "t-shirt-outline",
+            title: t("sidebar.themeSettings"),
+            onPress: () => goSetting("theme"),
+        },
+    ];
+
+    const otherEntries: ISettingEntry[] = [
+        {
+            key: "backup",
+            icon: "circle-stack",
+            title: t("sidebar.backupAndResume"),
+            onPress: () => goSetting("backup"),
+        },
+    ];
+
+    if (Platform.OS === "android") {
+        otherEntries.push({
+            key: "permissions",
+            icon: "shield-keyhole-outline",
+            title: t("sidebar.permissionManagement"),
+            onPress: () => navigate(ROUTE_PATH.PERMISSIONS),
+        });
+    }
+
+    otherEntries.push({
+        key: "language",
+        icon: "language",
+        title: t("sidebar.languageSettings"),
+        rightText: getLanguage().name,
+        onPress: () => {
+            showDialog("RadioDialog", {
+                title: t("sidebar.languageSettings"),
+                content: getSupportedLanguages().map(item => ({
+                    label: item.name,
+                    value: item.locale,
+                })),
+                defaultSelected: getLanguage().locale,
+                onOk(value) {
+                    setLanguage(value as string);
+                },
+            });
+        },
+    });
+
+    const aboutEntries: ISettingEntry[] = [
+        {
+            key: "about",
+            icon: "information-circle",
+            title: `${t("common.about")} ${deviceInfoModule.getApplicationName()}`,
+            onPress: () => goSetting("about"),
+        },
+    ];
+
+    const renderEntry = (item: ISettingEntry) => (
+        <ListItem
+            withHorizontalPadding
+            key={item.key}
+            onPress={item.onPress}>
+            <ListItem.ListItemIcon icon={item.icon} width={rpx(48)} />
+            <ListItem.Content title={item.title} />
+            {item.rightText ? (
+                <ListItem.ListItemText position="right" fontSize="subTitle">
+                    {item.rightText}
+                </ListItem.ListItemText>
+            ) : null}
+        </ListItem>
+    );
+
+    return (
+        <SafeAreaView edges={["bottom", "top"]} style={styles.wrapper}>
+            <ConceptBackground ratio={0.26} />
+            <StatusBar backgroundColor="transparent" />
+            <AppBar backgroundColor="transparent">{t("common.setting")}</AppBar>
+            <ListItemHeader>{t("common.setting")}</ListItemHeader>
+            {settingEntries.map(renderEntry)}
+            <ListItemHeader>{t("common.other")}</ListItemHeader>
+            {otherEntries.map(renderEntry)}
+            <ListItemHeader>{t("common.software")}</ListItemHeader>
+            {aboutEntries.map(renderEntry)}
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    wrapper: {
+        width: "100%",
+        flex: 1,
+    },
+});

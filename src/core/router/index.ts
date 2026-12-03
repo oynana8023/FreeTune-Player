@@ -56,7 +56,9 @@ export const ROUTE_PATH = {
     TOP_LIST: "top-list",
     /** 榜单详情页 */
     TOP_LIST_DETAIL: "top-list-detail",
-    /** 设置页 */
+    /** 设置首页（设置分类列表，桌面侧栏入口） */
+    SETTING_HOME: "setting-home",
+    /** 设置页（带 type 的具体设置子页） */
     SETTING: "setting",
     /** 本地音乐 */
     LOCAL: "local",
@@ -111,6 +113,7 @@ interface RouterParams extends RouterParamsBase {
         artistItem: IArtist.IArtistItem;
         pluginHash: string;
     };
+    "setting-home": undefined;
     setting: {
         type: string;
         // anchor?: string | number;
