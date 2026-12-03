@@ -9,10 +9,10 @@
     "桌面式横屏布局：左侧固定导航、播放/歌词页横屏双栏、二级页面排版修复"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.2"
   ],
   "apk": {
-    "arm64": "",
-    "universal": ""
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.2/FreeTune-v1.0.3.2-arm64.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.2/FreeTune-v1.0.3.2-universal.apk"
   }
 }
