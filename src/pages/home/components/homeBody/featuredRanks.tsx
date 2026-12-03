@@ -54,15 +54,33 @@ const FEATURED: FeaturedEntry[] = [
 ];
 
 /**
+ * 关键词与榜单标题的匹配规则（isFeaturedRankTitle 与 matchRank 共用，
+ * 保证「下方展示哪个榜、卡片区就剔除哪个榜」严格一致）。
+ *
+ * - 中文关键词（含中文字符/完整榜名）用子串匹配；
+ * - 纯英文短词（new/hot/trending）用词边界匹配，避免误伤：
+ *   "Newsweek"、"Hot Shot" 不该被当作新歌榜/热歌榜，旧实现 includes("new")
+ *   会把这类合法榜单全部过滤掉，造成卡片区空、看起来像「一直加载中」。
+ */
+function keywordMatches(title: string, keyword: string): boolean {
+    const lower = title.toLowerCase();
+    const kw = keyword.toLowerCase();
+    if (/[\u4e00-\u9fa5]/.test(kw)) {
+        return lower.includes(kw);
+    }
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`).test(lower);
+}
+
+/**
  * 判断某个榜单是否属于已在下方单独展示的三个次级模块之一。
  * 供首页排行榜卡片区调用：这三个榜已在外部单独成块，卡片区不再重复展示，
- * 只在「全部榜单」页里保留入口。匹配规则与 matchRank 完全一致，
- * 保证「外面展示哪个榜、卡片区就剔除哪个榜」。
+ * 只在「全部榜单」页里保留入口。匹配规则与 matchRank 完全一致。
  */
 export function isFeaturedRankTitle(title?: string): boolean {
-    const lower = (title ?? "").toLowerCase();
+    if (!title) return false;
     return FEATURED.some(feature =>
-        feature.keywords.some(k => lower.includes(k.toLowerCase())),
+        feature.keywords.some(k => keywordMatches(title, k)),
     );
 }
 
@@ -83,17 +101,8 @@ function matchRank(
     ranks: RankItem[],
     keywords: string[],
 ): RankItem | undefined {
-    const lower = keywords.map(k => k.toLowerCase());
-    return (
-        ranks.find(entry => {
-            const title = (entry.item?.title ?? "").toLowerCase();
-            return lower.some(k => title.includes(k));
-        }) ??
-        // 兜底：全名精确匹配（keywords 本身可能就是完整榜名）
-        ranks.find(entry => {
-            const title = entry.item?.title ?? "";
-            return keywords.includes(title);
-        })
+    return ranks.find(entry =>
+        keywords.some(k => keywordMatches(entry.item?.title ?? "", k)),
     );
 }
 

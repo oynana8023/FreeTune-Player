@@ -95,6 +95,20 @@ export function prefetchDiscoverData(): void {
  */
 const lastBumpAt = new Map<string, number>();
 const BUMP_THROTTLE = 800;
+
+/**
+ * 静默写入：只落磁盘 + 内存快照，不 bump 数据版本、不通知页面重渲染。
+ *
+ * 用途：榜单封面这类「派生字段」的后台补全。它只是给已展示的卡片补一张图，
+ * 不该触发整个板块（以及订阅 dataVersion 的 Banner/其它板块）重渲染——
+ * 那正是下拉刷新后界面卡顿、以及「改一个封面全页抖一遍」的来源。
+ * 卡片自身的 setItems 已负责局部更新，这里只需让下次冷启动能秒出封面。
+ */
+export function writeDiscoverCacheSilent<T>(key: string, data: T): void {
+    writeCache(key, data);
+    setMemoryCache(key, data);
+}
+
 export function writeDiscoverCache<T>(key: string, data: T): void {
     writeCache(key, data);
     setMemoryCache(key, data);

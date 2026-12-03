@@ -18,6 +18,7 @@ import {
     getDiscoverCacheKey,
     getMemoryCache,
     writeDiscoverCache,
+    writeDiscoverCacheSilent,
     useDiscoverDataVersion,
 } from "@/utils/discoverPrefetch";
 import {
@@ -158,6 +159,9 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             getMemoryCache<SheetsCacheData>(cacheKey)?.hash ??
             readEnvelope<SheetsCacheData>(cacheKey)?.data?.hash,
     );
+    // 是否已经真正发起过一次请求：区分「还没试」与「试过但没数据」，
+    // 避免失败/空结果时永远停在「正在加载…」
+    const [attempted, setAttempted] = useState(false);
     const [noPlugin, setNoPlugin] = useState(false);
     const dataVersion = useDiscoverDataVersion();
 
@@ -185,13 +189,17 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             "getRecommendSheetsByTag",
         );
         if (!plugins.length) {
-            if (alive) setNoPlugin(true);
+            if (alive) {
+                setNoPlugin(true);
+                setAttempted(true);
+            }
             finish();
             return () => {
                 alive = false;
             };
         }
         setNoPlugin(false);
+        setAttempted(true);
 
         const env = readEnvelope<SheetsCacheData>(cacheKey);
 
@@ -274,7 +282,9 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
                     {noPlugin
                         ? "安装音乐源插件后，这里会展示推荐的歌单"
-                        : "正在加载推荐歌单…"}
+                        : !attempted
+                            ? "正在加载推荐歌单…"
+                            : "暂无推荐歌单，下拉刷新重试"}
                 </Text>
             )}
         </View>
@@ -315,6 +325,9 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 [],
         ),
     );
+    // 是否已经真正发起过一次榜单请求：区分「还没试」「试过但失败/空」，
+    // 这是消除「一直处于加载中」的关键——失败必须落到明确终态。
+    const [attempted, setAttempted] = useState(false);
     const [noPlugin, setNoPlugin] = useState(false);
     const dataVersion = useDiscoverDataVersion();
     // 完整榜单列表（不限前 6），供「一路狂飙/今日尝鲜/大家都在听」匹配
@@ -343,13 +356,17 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         const plugins =
             PluginManager.getSortedPluginsWithAbility("getTopLists");
         if (!plugins.length) {
-            if (alive) setNoPlugin(true);
+            if (alive) {
+                setNoPlugin(true);
+                setAttempted(true);
+            }
             finish();
             return () => {
                 alive = false;
             };
         }
         setNoPlugin(false);
+        setAttempted(true);
 
         const env = readEnvelope<TopListEntry[]>(cacheKey);
 
@@ -371,60 +388,32 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
 
         (async () => {
-            // 依次尝试各插件，取到榜单即止（每个请求带超时，封面解析限制并发）
+            // 依次尝试各插件，取到榜单即止（每个请求带前台超时，后台续跑落地）
             let done = false;
             for (const plugin of plugins) {
                 try {
-                    const groups = await withTimeout(
-                        Promise.resolve(plugin.methods?.getTopLists?.()),
+                    // 前台只等 REQ_TIMEOUT；超时立即放行结束转圈，但请求在后台
+                    // 继续跑完并通过 onSettled 落地缓存——下次进入即秒出。
+                    // 这比旧的 withTimeout（超时丢弃结果）少一次白等。
+                    const groups = await withTimeoutKeepFetching(
+                        Promise.resolve(plugin.methods?.getTopLists?.()).catch(
+                            () => null,
+                        ),
                         REQ_TIMEOUT,
                         null,
+                        lateGroups => {
+                            const lateFlat = (lateGroups ?? []).flatMap(
+                                g => g?.data ?? [],
+                            );
+                            if (lateFlat.length) {
+                                commitRanks(lateFlat, plugin);
+                            }
+                        },
                     );
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     if (alive && flat.length) {
                         done = true;
-                        // 完整榜单（可能几十个）都保留：写入缓存 + allRanks，
-                        // 既保证三个次级模块（飙升/新歌/热歌）可匹配，也让它们秒开；
-                        // 卡片区展示时再由 withoutFeatured 过滤掉这三个并取前 6。
-                        const all: TopListEntry[] = flat.map(item => ({
-                            item,
-                            hash: plugin.hash,
-                            cover: item.coverImg ?? item.artwork,
-                        }));
-                        setItems(withoutFeatured(all));
-                        writeDiscoverCache(cacheKey, all);
-                        setAllRanks(all);
-                        // 立即结束本板块转圈；封面解析完全放到后台静默进行。
-                        // 这是防"刷新卡住"的关键：前台只等一次 getTopLists，
-                        // 每个榜单详情/封面请求都可能在真机上耗时数秒，若串行 await
-                        // 会长时间占住刷新流程，表现为整个页面卡住。
-                        finish();
-
-                        // 后台补齐缺失/默认封面，完成后单独落地并通知页面
-                        mapWithConcurrency(
-                            all,
-                            3,
-                            async entry => ({
-                                ...entry,
-                                cover: await withTimeout(
-                                    resolveTopListCover(plugin, entry.item),
-                                    Math.min(REQ_TIMEOUT, 3000),
-                                    entry.cover,
-                                ),
-                            }),
-                        )
-                            .then(resolved => {
-                                if (alive) {
-                                    setItems(withoutFeatured(resolved));
-                                    writeDiscoverCache(cacheKey, resolved);
-                                }
-                            })
-                            .catch(e =>
-                                errorLog(
-                                    "排行榜封面后台解析失败",
-                                    `${plugin.hash} ${String(e)}`,
-                                ),
-                            );
+                        commitRanks(flat, plugin);
                         break;
                     }
                 } catch (e) {
@@ -432,8 +421,71 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     errorLog("插件 getTopLists 失败", `${plugin.hash} ${String(e)}`);
                 }
             }
-            // 成功分支已提前 finish；这里只兜底所有插件都失败的情况
+            // 成功分支已提前 finish；这里只兜底所有插件都失败的情况。
+            // attempted 已在 effect 开头置 true，故失败时不会停在「正在加载」。
             if (!done) finish();
+
+            // 把一次榜单结果落地：UI 秒出 + 写缓存 + 仅对展示用的少量榜单补封面。
+            function commitRanks(
+                flat: IMusic.IMusicSheetItemBase[],
+                plugin: (typeof plugins)[number],
+            ) {
+                // 完整榜单（可能几十个）都保留：allRanks 供三个次级模块匹配；
+                // 卡片区由 withoutFeatured 过滤并取前 6。
+                const all: TopListEntry[] = flat.map(item => ({
+                    item,
+                    hash: plugin.hash,
+                    cover: item.coverImg ?? item.artwork,
+                }));
+                if (alive) {
+                    setItems(withoutFeatured(all));
+                    setAllRanks(all);
+                }
+                writeDiscoverCache(cacheKey, all);
+                // 立即结束本板块转圈；封面解析完全放到后台静默进行。
+                finish();
+
+                // 性能关键：只对卡片区真正展示的前 6 个榜单解析封面。
+                // 旧实现对全部几十个榜单逐个请求详情（3 并发 × 最长 3s），
+                // 长时间占住 JS 线程，是下拉刷新后整体卡顿的主因之一。
+                const display = withoutFeatured(all);
+                mapWithConcurrency(
+                    display,
+                    3,
+                    async entry => ({
+                        ...entry,
+                        cover: await withTimeout(
+                            resolveTopListCover(plugin, entry.item),
+                            Math.min(REQ_TIMEOUT, 3000),
+                            entry.cover,
+                        ),
+                    }),
+                )
+                    .then(resolved => {
+                        if (!alive) return;
+                        // 把解析好的封面合并回完整列表，保持 allRanks 完整，
+                        // 但只更新卡片区展示的条目；静默写缓存，不 bump 版本，
+                        // 避免触发所有订阅板块重渲染。
+                        const coverById = new Map(
+                            resolved.map(r => [`${r.hash}-${r.item.id}`, r.cover]),
+                        );
+                        const merged = all.map(entry => {
+                            const c = coverById.get(
+                                `${entry.hash}-${entry.item.id}`,
+                            );
+                            return c !== undefined ? { ...entry, cover: c } : entry;
+                        });
+                        setItems(withoutFeatured(merged));
+                        setAllRanks(merged);
+                        writeDiscoverCacheSilent(cacheKey, merged);
+                    })
+                    .catch(e =>
+                        errorLog(
+                            "排行榜封面后台解析失败",
+                            `${plugin.hash} ${String(e)}`,
+                        ),
+                    );
+            }
         })();
         return () => {
             alive = false;
@@ -469,7 +521,9 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
                     {noPlugin
                         ? "安装音乐源插件后，这里会展示热门排行榜"
-                        : "正在加载排行榜…"}
+                        : !attempted
+                            ? "正在加载排行榜…"
+                            : "暂无排行榜，下拉刷新重试"}
                 </Text>
             )}
             {/* 三个次级榜单模块：一路狂飙 / 今日尝鲜 / 大家都在听 */}
