@@ -750,7 +750,9 @@ class LyricView(private val reactContext: ReactApplicationContext) {
                 if (action != null) {
                     performAction(action)
                 } else {
-                    onLyricAreaTap()
+                    // 传入坐标：锁定态需要判断是否点在「歌词文字」上，
+                    // 而不是点在 90% 屏宽的整块隐形框上（否则旁边空白也会弹解锁）
+                    onLyricAreaTap(event.rawX, event.rawY)
                 }
                 resetAutoHide()
                 return true
@@ -804,9 +806,16 @@ class LyricView(private val reactContext: ReactApplicationContext) {
      *   不展开控制栏、不弹 Toast，看小说等场景误触也不会被弹窗打扰。
      * - 未锁定：点击收起态歌词展开控制栏。
      */
-    private fun onLyricAreaTap() {
+    private fun onLyricAreaTap(x: Float, y: Float) {
         if (locked) {
-            showUnlockBar()
+            // 锁定态：作用域只在「歌词的字」上。
+            // 悬浮窗宽达 90% 屏宽、歌词 TextView 又是 MATCH_PARENT，
+            // 早期这里点窗口任意位置都会 showUnlockBar，等于文字旁一大片
+            // 隐形区域被歌词框占用（用户点小说/桌面都会被误弹「点此解锁」）。
+            // 现在用 StaticLayout 逐行取文字真实绘制边界，点在字上才响应。
+            if (isTapOnLyricText(x, y)) {
+                showUnlockBar()
+            }
             return
         }
         if (!expanded) {
@@ -814,6 +823,61 @@ class LyricView(private val reactContext: ReactApplicationContext) {
             applyExpandedState()
         }
         resetAutoHide()
+    }
+
+    /**
+     * 点击坐标是否落在「歌词文字」上（原文行 + 双排时的译文/下一句行）。
+     * 只用于锁定态判断解锁提示的命中，避免整块隐形窗口被占用。
+     */
+    private fun isTapOnLyricText(x: Float, y: Float): Boolean {
+        if (isPointOnTextViewText(lyricOriginal, x, y)) return true
+        val second = lyricTranslation
+        if (second != null && second.visibility == View.VISIBLE &&
+            isPointOnTextViewText(second, x, y)
+        ) {
+            return true
+        }
+        return false
+    }
+
+    /**
+     * 判断点是否落在TextView「文字实际绘制的行矩形」内。
+     *
+     * TextView 是 MATCH_PARENT 宽 + gravity CENTER，文字只在中间一小段；
+     * 直接用 view 的 bounds 会把两侧留白也算进去（正是要避免的）。
+     * 这里借 TextView 排版后的 StaticLayout，用 getLineLeft/getLineRight 取
+     * 每行文字相对内容区左右的真实位置（已含居中偏移），加上 view 在屏幕上的
+     * 位置与 padding 换算成屏幕坐标，再与点击坐标比对，并给一点手指容差。
+     *
+     * layout 尚未生成（首帧未绘制）时保守返回 false：宁可点一下没反应，
+     * 也不要在文字旁边误弹解锁提示。
+     */
+    private fun isPointOnTextViewText(tv: TextView?, x: Float, y: Float): Boolean {
+        if (tv == null || tv.visibility != View.VISIBLE) return false
+        val layout = tv.layout ?: return false
+        val lineCount = layout.lineCount
+        if (lineCount <= 0) return false
+
+        val loc = IntArray(2)
+        tv.getLocationOnScreen(loc)
+        // StaticLayout 的坐标相对内容区（去掉 padding），gravity 居中已体现在
+        // getLineLeft/getLineRight 中，无需再按对齐方式手工偏移。
+        val contentLeft = loc[0].toFloat() + tv.paddingLeft
+        val contentTop = loc[1].toFloat() + tv.paddingTop
+
+        val slop = dp(4f).toFloat()
+        for (i in 0 until lineCount) {
+            val lineL = contentLeft + layout.getLineLeft(i)
+            val lineR = contentLeft + layout.getLineRight(i)
+            val lineT = contentTop + layout.getLineTop(i)
+            val lineB = contentTop + layout.getLineBottom(i)
+            if (x >= lineL - slop && x <= lineR + slop &&
+                y >= lineT - slop && y <= lineB + slop
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     /** 短暂显示解锁条，5 秒后自动隐藏 */
