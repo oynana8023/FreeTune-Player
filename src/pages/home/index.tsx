@@ -43,7 +43,9 @@ function Home() {
                     <Mine />
                 )}
             </HorizontalSafeAreaView>
-            <MusicBar />
+            {/* 桌面模式：右侧内容区不再放 MusicBar（左侧侧栏已有当前播放卡片，
+                避免重复且节省竖向空间）；竖屏保留原播放条。 */}
+            {!inDesktop ? <MusicBar /> : null}
             {!inDesktop ? (
                 <ConceptTabBar
                     tab={tab}

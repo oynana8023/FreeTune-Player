@@ -15,11 +15,7 @@ import { ImgAsset } from "@/constants/assetsConst";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { DESKTOP_SIDEBAR_WIDTH } from "@/constants/uiTokens";
 import { currentRouteAtom, navigateTo, ROUTE_PATH } from "@/core/router";
-import TrackPlayer, {
-    useCurrentMusic,
-    useMusicState,
-} from "@/core/trackPlayer";
-import { musicIsPaused } from "@/utils/trackUtils";
+import { useCurrentMusic } from "@/core/trackPlayer";
 import rpx from "@/utils/rpx";
 
 interface INavItem {
@@ -98,6 +94,12 @@ const NAV_GROUPS: INavGroup[] = [
                 icon: "heart-outline",
                 route: ROUTE_PATH.STARRED_SHEETS,
             },
+            {
+                key: ROUTE_PATH.SETTING,
+                label: "设置",
+                icon: "cog-8-tooth",
+                route: ROUTE_PATH.SETTING,
+            },
         ],
     },
 ];
@@ -117,8 +119,6 @@ export default function DesktopSidebar() {
     const palette = useConceptPalette();
     const insets = useSafeAreaInsets();
     const musicItem = useCurrentMusic();
-    const musicState = useMusicState();
-    const paused = musicIsPaused(musicState);
 
     // 侧栏位于 Stack.Navigator 外层，无 navigator context，不能用 useNavigationState。
     // 焦点路由由 NavigationContainer 的 onStateChange 写入 atom，这里读取。
@@ -212,7 +212,8 @@ export default function DesktopSidebar() {
                 {NAV_GROUPS.map(renderGroup)}
             </ScrollView>
 
-            {/* 底部：迷你播放条 + 设置 */}
+            {/* 底部：当前播放歌曲卡片（点击进播放页）。
+                按用户要求删除了原控制按钮板块，仅保留这一块并置于最底部。 */}
             <View style={styles.footer}>
                 <Pressable
                     accessibilityRole="button"
@@ -246,62 +247,12 @@ export default function DesktopSidebar() {
                             {musicItem?.artist ?? "Free Tune"}
                         </Text>
                     </View>
+                    <Icon
+                        name="play"
+                        size={rpx(30)}
+                        color={palette.textTertiary}
+                    />
                 </Pressable>
-
-                <View style={styles.miniControls}>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="上一首"
-                        onPress={() => TrackPlayer.skipToPrevious()}
-                        style={styles.miniCtrlBtn}>
-                        <Icon
-                            name="skip-left"
-                            size={rpx(34)}
-                            color={palette.textSecondary}
-                        />
-                    </Pressable>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={paused ? "播放" : "暂停"}
-                        onPress={() => {
-                            if (paused) {
-                                TrackPlayer.play();
-                            } else {
-                                TrackPlayer.pause();
-                            }
-                        }}
-                        style={[styles.miniCtrlBtn, styles.miniPlayBtn, {
-                            backgroundColor: palette.accent,
-                        }]}>
-                        <Icon
-                            name={paused ? "play" : "pause"}
-                            size={rpx(30)}
-                            color={palette.onAccent}
-                        />
-                    </Pressable>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="下一首"
-                        onPress={() => TrackPlayer.skipToNext()}
-                        style={styles.miniCtrlBtn}>
-                        <Icon
-                            name="skip-right"
-                            size={rpx(34)}
-                            color={palette.textSecondary}
-                        />
-                    </Pressable>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="设置"
-                        onPress={() => navigateTo(ROUTE_PATH.SETTING)}
-                        style={[styles.miniCtrlBtn, styles.settingBtn]}>
-                        <Icon
-                            name="cog-8-tooth"
-                            size={rpx(34)}
-                            color={palette.textSecondary}
-                        />
-                    </Pressable>
-                </View>
             </View>
         </View>
     );
@@ -369,19 +320,19 @@ const styles = StyleSheet.create({
     footer: {
         paddingHorizontal: 12,
         paddingTop: 10,
-        paddingBottom: 8,
+        paddingBottom: 12,
     },
     miniPlayer: {
         flexDirection: "row",
         alignItems: "center",
-        padding: 8,
-        borderRadius: 12,
+        padding: 10,
+        borderRadius: 14,
         borderWidth: StyleSheet.hairlineWidth,
     },
     miniCover: {
-        width: 42,
-        height: 42,
-        borderRadius: 8,
+        width: 44,
+        height: 44,
+        borderRadius: 10,
     },
     miniInfo: {
         flex: 1,
@@ -395,27 +346,5 @@ const styles = StyleSheet.create({
     miniArtist: {
         fontSize: 11,
         marginTop: 3,
-    },
-    miniControls: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginTop: 10,
-        paddingHorizontal: 4,
-    },
-    miniCtrlBtn: {
-        width: 34,
-        height: 34,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 17,
-    },
-    miniPlayBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-    },
-    settingBtn: {
-        marginLeft: 2,
     },
 });

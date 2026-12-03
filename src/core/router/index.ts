@@ -151,12 +151,19 @@ interface RouterParams extends RouterParamsBase {
     "music-timeline": undefined;
 }
 
-/** 路由参数Hook */
+/**
+ * 路由参数Hook
+ *
+ * 【崩溃防护】无参数深链进入、或从桌面侧栏 navigateTo 跳转未带 params 时，
+ * route.params 为 undefined，页面里 `const { type } = useParams()` 会直接抛
+ * `Cannot read property 'type' of undefined`。这里统一兜底为空对象，
+ * 一处修复覆盖所有二级页面的解构，避免逐个页面补 `?? {}`。
+ */
 export function useParams<T extends RoutePaths>(): RouterParams[T] {
     const route = useRoute<any>();
 
-    const routeParams = route?.params as RouterParams[T];
-    return routeParams;
+    const routeParams = route?.params ?? {};
+    return routeParams as RouterParams[T];
 }
 
 /** 导航 */

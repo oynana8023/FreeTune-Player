@@ -3,7 +3,7 @@ import globalStyle from "@/constants/globalStyle";
 import { MAX_DUAL_PANE_WIDTH } from "@/constants/uiTokens";
 import { useFoldableLayout, useWindowSize } from "@/hooks/useOrientation";
 import React, { useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 
@@ -12,26 +12,30 @@ import PlayerHeader from "./components/shell/PlayerHeader";
 import PlayerBottom from "./components/shell/PlayerBottom";
 import RoundCover from "./components/shell/RoundCover";
 import SongInfo from "./components/shell/SongInfo";
-import SideActions from "./components/shell/SideActions";
 import Config from "@/core/appConfig";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import { useCurrentMusic } from "@/core/trackPlayer";
-import { showPanel } from "@/components/panels/usePanel";
-import MusicSheet, { useFavorite } from "@/core/musicSheet";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import usePlayerForeground from "./hooks/usePlayerForeground";
 import Text from "@/components/base/appText";
-// fg 供 WideSongTitle 使用；WidePlayerLayout 仅需 palette
+import Icon from "@/components/base/icon";
+import Lyric from "./components/content/lyric";
+import { useNavigation } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
+import SideActions from "./components/shell/SideActions";
+import { showPanel } from "@/components/panels/usePanel";
+import MusicSheet, { useFavorite } from "@/core/musicSheet";
 
 /**
  * 播放页（暖阳主题）
  *
- * 竖屏：顶栏 + 大封面 + 歌词预览 + 进度/控制（沉浸单栏）。
- * 横屏 / 折叠展开 / 平板（dualPane）：切换为桌面式双栏——
- *   左栏 = 大黑胶封面（约 45% 宽，垂直居中）；
- *   右栏 = 收起按钮 + 歌名/歌手 + 双行大字歌词 + 进度条 + 控制按钮 + 喜欢/更多。
- * 对齐同类音乐软件横屏播放器（封面在左、信息控制在右）的布局语言。
+ * 竖屏：顶栏 + 大封面 + 歌词预览 + 进度/控制（沉浸单栏，保持不变）。
+ *
+ * 横屏 / 折叠展开 / 平板（dualPane）——按用户要求重做为「左功能 / 右纯歌词」：
+ *   - 左上角：返回键（绝对定位，横跨页面左上角）
+ *   - 左右 50/50 平分
+ *   - 左栏：上方转动黑胶封面（点击进歌词页）+ 歌名/歌手 + 下方控制区（进度+按钮）
+ *   - 右栏：只有滚动歌词（点击歌词进歌词页），不放任何其它控件
  */
 export default function MusicDetail() {
     const dualPane = useFoldableLayout() === "dualPane";
@@ -96,68 +100,77 @@ export default function MusicDetail() {
 }
 
 /**
- * 横屏/平板双栏播放器：左封面 + 右信息/歌词/控制。
+ * 横屏/平板双栏播放器：左「封面 + 控制」/ 右「纯歌词」。
  *
- * 与竖屏单栏最大的差别：右栏不再重复塞封面与底部三段，而是把
- * 歌名、双行大字歌词、进度条、控制按钮纵向排列在一列，视觉重心在左侧大封面。
+ * - 返回键绝对定位在整页左上角，不占用左右栏的布局空间。
+ * - 左右各 50%，中间一道极细分割线暗示分区。
+ * - 右栏歌词隐藏底部操作栏（A/循环/搜索/译/更多），只保留歌词滚动。
  */
 function WidePlayerLayout() {
     const navigate = useNavigate();
+    const navigation = useNavigation();
     const palette = useConceptPalette();
     const { width, height } = useWindowSize();
 
-    // 左栏约 45%，封面直径按左栏可用宽高取较小值，留出呼吸空间
-    const leftPaneWidth = Math.min(width, MAX_DUAL_PANE_WIDTH) * 0.45;
+    // 左右各占 50%；左右栏最大宽度用全局上限控制，超大屏居中不无限拉伸
+    const halfWidth = Math.min(width, MAX_DUAL_PANE_WIDTH) * 0.5;
     const discDiameter = Math.max(
-        rpx(200),
-        Math.min(leftPaneWidth * 0.72, height * 0.8),
+        rpx(220),
+        Math.min(halfWidth * 0.78, height * 0.62),
     );
 
     return (
         <View style={styles.wideRow}>
-            {/* 左栏：大黑胶封面，垂直居中 */}
-            <View
-                style={[
-                    styles.wideLeft,
-                    { maxWidth: MAX_DUAL_PANE_WIDTH * 0.5 },
+            {/* 左上角返回键：绝对定位，不挤占左右栏 */}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="返回"
+                onPress={() => navigation.goBack()}
+                style={({ pressed }) => [
+                    styles.wideBackBtn,
+                    {
+                        backgroundColor: palette.surfaceGlass,
+                        opacity: pressed ? 0.6 : 1,
+                    },
                 ]}>
-                <RoundCover
-                    diameter={discDiameter}
-                    onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
-                />
-            </View>
+                <Icon name="arrow-left" size={rpx(40)} color={palette.text} />
+            </Pressable>
 
-            {/* 右栏：收起 + 歌曲信息 + 歌词预览 + 控制 */}
-            <View style={styles.wideRight}>
-                <View style={styles.wideHeader}>
-                    <PlayerHeader
-                        onCoverPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
-                    />
-                </View>
-                <View style={styles.wideSongBlock}>
-                    <WideSongTitle />
-                </View>
-                <View style={styles.wideLyricBlock}>
-                    <SongInfo
+            {/* 左栏：上封面（点击进歌词页）+ 标题 + 下控制区 */}
+            <View style={[styles.wideLeft, { maxWidth: halfWidth }]}>
+                <View style={styles.wideCoverStage}>
+                    <RoundCover
+                        diameter={discDiameter}
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
                 </View>
+                <WideSongTitle />
                 <View style={styles.wideControlBlock}>
                     <PlayerBottom />
                 </View>
-                <View
-                    style={[
-                        styles.wideSideWrap,
-                        { borderTopColor: palette.divider },
-                    ]}>
-                    <CoverSideActions />
-                </View>
+            </View>
+
+            {/* 中间分割线 */}
+            <View
+                style={[
+                    styles.wideDivider,
+                    { backgroundColor: palette.divider },
+                ]}
+            />
+
+            {/* 右栏：只有滚动歌词，点击歌词进歌词页 */}
+            <View style={[styles.wideRight, { maxWidth: halfWidth }]}>
+                <Lyric
+                    hideOperations
+                    wideMaxWidth={halfWidth * 0.9}
+                    onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                />
             </View>
         </View>
     );
 }
 
-/** 横屏右栏歌曲标题：字号比竖屏顶栏更大，作为右栏视觉锚点 */
+/** 横屏左栏歌曲标题 */
 function WideSongTitle() {
     const musicItem = useCurrentMusic();
     const fg = usePlayerForeground();
@@ -177,7 +190,7 @@ function WideSongTitle() {
     );
 }
 
-/** 封面右侧竖排按钮：喜欢 / 更多，均为真实功能（设置入口只在"我的"页） */
+/** 竖屏封面右侧竖排按钮：喜欢 / 更多（横屏不用，控制已并入 PlayerBottom 区） */
 function CoverSideActions() {
     const musicItem = useCurrentMusic();
     const isFavorite = useFavorite(musicItem);
@@ -239,7 +252,7 @@ const style = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-    // 单栏顶部留白收敛
+    // ==== 竖屏单栏 ====
     topSpacer: {
         flex: 0.5,
         minHeight: rpx(16),
@@ -269,54 +282,57 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "stretch",
     },
-    wideLeft: {
-        flex: 4.5,
+    wideBackBtn: {
+        position: "absolute",
+        top: rpx(16),
+        left: rpx(20),
+        zIndex: 10,
+        width: rpx(76),
+        height: rpx(76),
+        borderRadius: rpx(38),
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: rpx(24),
+    },
+    wideLeft: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: rpx(28),
+        paddingTop: rpx(48),
+    },
+    wideCoverStage: {
+        width: "100%",
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: 0,
+    },
+    wideDivider: {
+        width: StyleSheet.hairlineWidth,
+        marginVertical: rpx(32),
     },
     wideRight: {
-        flex: 5.5,
-        flexDirection: "column",
-        justifyContent: "center",
-        paddingHorizontal: rpx(32),
-    },
-    wideHeader: {
+        flex: 1,
         width: "100%",
-    },
-    wideSongBlock: {
-        width: "100%",
-        alignItems: "center",
-        marginTop: rpx(4),
+        paddingHorizontal: rpx(12),
     },
     titleGroup: {
         width: "100%",
         alignItems: "center",
+        marginTop: rpx(8),
+        marginBottom: rpx(4),
     },
     wideTitle: {
-        fontSize: rpx(48),
+        fontSize: rpx(40),
         fontWeight: "800",
         includeFontPadding: false,
     },
     wideArtist: {
-        fontSize: rpx(26),
-        marginTop: rpx(8),
+        fontSize: rpx(24),
+        marginTop: rpx(4),
         includeFontPadding: false,
-    },
-    wideLyricBlock: {
-        flex: 1,
-        width: "100%",
-        justifyContent: "center",
-        minHeight: rpx(160),
     },
     wideControlBlock: {
         width: "100%",
-    },
-    wideSideWrap: {
-        width: "100%",
-        alignItems: "center",
-        borderTopWidth: StyleSheet.hairlineWidth,
-        paddingTop: rpx(8),
-        marginTop: rpx(4),
     },
 });

@@ -1,4 +1,12 @@
 `2026.12.2 v1.0.2 覆盖更新（App 内隐藏歌词 · 解锁条零占位）`
+## 设置页崩溃修复 + 桌面布局二次重构
+
+- 修复设置页 `Cannot read property 'type' of undefined`：根因是从桌面侧栏跳转未带 params，useParams 返回 undefined 被解构。统一在 useParams 层兜底空对象，一处修复覆盖所有二级页面。
+- 主页桌面模式移除右侧底部 MusicBar（左侧侧栏已有当前播放卡片，避免重复占位置）；侧栏删除底部播放控制按钮板块，仅保留当前播放歌曲卡片并置于最底部，点击进播放页；设置入口移入导航分组。
+- 横屏播放页重做：返回键移至左上角，左右 50/50 平分；左栏=上转动封面(点进歌词页)+歌名+下控制区，右栏=纯滚动歌词(点进歌词页)，移除右栏堆叠的控件与巨型字重叠。
+- 歌词页极简化：横竖屏统一为无任何返回键/顶栏/底部控制的纯歌词舞台，点击歌词返回播放页。
+- Lyric 组件新增 hideOperations / wideMaxWidth 参数，支持极简舞台与双栏右栏收拢。
+
 ## 桌面布局崩溃修复（navigation context）
 
 - 修复宽屏/横屏进入首页即崩溃：DesktopShell / DesktopSidebar 位于 Stack.Navigator 外层，错误调用了仅能在 navigator 内部使用的 useNavigationState / useNavigation，真机上 state 为 undefined 导致 `Cannot read property 'routes' of undefined`。

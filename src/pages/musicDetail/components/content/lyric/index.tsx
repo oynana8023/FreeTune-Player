@@ -33,10 +33,14 @@ interface IItemHeights {
 
 interface IProps {
     onTurnPageClick?: () => void;
+    /** 隐藏底部操作栏（A/循环/搜索/译/更多），用于「极简歌词页」：只要歌词滚动 */
+    hideOperations?: boolean;
+    /** 是否限制歌词行宽并居中。歌词页全屏时可放宽，双栏播放页右栏保持收拢 */
+    wideMaxWidth?: number;
 }
 
 export default function Lyric(props: IProps) {
-    const { onTurnPageClick } = props;
+    const { onTurnPageClick, hideOperations, wideMaxWidth } = props;
     const fg = usePlayerForeground();
 
     /*
@@ -317,7 +321,11 @@ export default function Lyric(props: IProps) {
                                 breakpoint !== "compact"
                                     ? [
                                         styles.wideWrapper,
-                                        { maxWidth: MAX_CONTENT_WIDTH / 2 },
+                                        {
+                                            maxWidth:
+                                                wideMaxWidth ??
+                                                MAX_CONTENT_WIDTH / 2,
+                                        },
                                     ]
                                     : null,
                             ]}
@@ -416,9 +424,11 @@ export default function Lyric(props: IProps) {
                     )}
                 </View>
             </GestureDetector>
-            <LyricOperations
-                scrollToCurrentLrcItem={delayedScrollToCurrentLrcItem}
-            />
+            {hideOperations ? null : (
+                <LyricOperations
+                    scrollToCurrentLrcItem={delayedScrollToCurrentLrcItem}
+                />
+            )}
         </>
     );
 }
