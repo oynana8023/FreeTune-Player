@@ -6,6 +6,7 @@ import PersistStatus from "@/utils/persistStatus";
 import PlayStats from "@/core/playStats";
 import MusicSheet from "@/core/musicSheet";
 import desktopLyricBridge from "@/core/desktopLyricBridge";
+import syncNotificationButtons from "@/utils/syncNotificationButtons";
 
 let resumeState: State | null;
 
@@ -113,6 +114,17 @@ module.exports = async function () {
             clearStallTimer();
         }
     });
+    // 切到真实歌曲时刷新通知栏爱心状态（不同歌收藏状态不同）
+    RNTrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, async evt => {
+        const url = evt.track?.url;
+        if (typeof url === "string" && url.indexOf("musicfree://") >= 0) {
+            return; // 占位/假音频，忽略
+        }
+        try {
+            await syncNotificationButtons();
+        } catch (e) { /* 静默 */ }
+    });
+
     RNTrackPlayer.addEventListener(Event.RemotePlay, () => {
         userPaused = false;
         stallRetriedFor = "";
@@ -200,6 +212,8 @@ module.exports = async function () {
             } else {
                 await MusicSheet.addMusic(favoriteId, musicItem);
             }
+            // 刷新通知栏爱心图标（空心/实心），给用户即时状态反馈
+            await syncNotificationButtons();
         } catch (e) {
             // 通知栏喜欢操作失败保持静默，不影响播放
         }
@@ -214,6 +228,8 @@ module.exports = async function () {
             } else {
                 await desktopLyricBridge.enable();
             }
+            // 刷新通知栏歌词图标（开/关两种样式），给用户即时状态反馈
+            await syncNotificationButtons();
         } catch (e) {
             // 无悬浮窗权限时 enable 会返回 false，保持静默
         }

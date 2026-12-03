@@ -7,8 +7,11 @@ export const ImgAsset = {
     // 黄色小猫（透明底，无边框）：侧边栏品牌位 / 通知图标统一使用
     logoCatGold: require("@/assets/imgs/logo-cat-gold.png"),
     // 通知栏自定义按钮图标（白色单色，适配深色/浅色通知底）
+    // 爱心：空心=未收藏，实心=已收藏；歌词：亮+圆点=开启，暗=关闭
     notifHeart: require("@/assets/imgs/notif_heart.png"),
+    notifHeartFilled: require("@/assets/imgs/notif_heart_filled.png"),
     notifLyric: require("@/assets/imgs/notif_lyric.png"),
+    notifLyricOn: require("@/assets/imgs/notif_lyric_on.png"),
     // 音质
     quality: {
         low: require("@/assets/imgs/low-quality.png"),
