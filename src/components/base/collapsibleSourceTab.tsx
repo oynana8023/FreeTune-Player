@@ -1,9 +1,10 @@
-import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import Icon from "@/components/base/icon";
 import Text from "@/components/base/appText";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import { fontWeightConst } from "@/constants/uiConst";
 import rpx from "@/utils/rpx";
 
 interface IRoute {
@@ -21,23 +22,39 @@ interface IProps {
 }
 
 /**
- * 折叠式音源切换器
+ * 可折叠音源切换器
  * =================================
  * 用于榜单 / 推荐歌单 / 搜索结果等「按音源分页」的场景。
  *
- * 设计意图（用户要求）：音源名字太丑、不想默认展示。所以这里
- * - 默认只显示一个紧凑的「音源」按钮，不渲染任何音源名；
- * - 点击按钮才展开下拉列表，列出全部音源名供查看 / 切换；
- * - 选中某个音源即切换并收起，再次点按钮或点浮层外也收起。
+ * 交互（用户要求）：
+ * - 默认只显示一行「音源」头部：左边胶囊图标 + 「音源」，右边一个向下箭头；
+ * - 音源名称（胶囊按钮）默认隐藏，不展示，避免杂乱；
+ * - 点头部整体 / 箭头 → 展开，露出原本好看的胶囊音源列表；
+ * - 点某个胶囊 → 切换音源并自动收起；
+ * - 只有 1 个音源时无需切换，整个控件不渲染。
  *
- * 用绝对定位浮层实现，不占用 TabView 场景高度；所有配色走暖阳概念色板，
- * 明暗主题自适应。仅负责「切换 UI」，数据加载与原来完全一致。
+ * 胶囊样式沿用原来的观感，数据 / 切换逻辑完全不变。
  */
 export default function CollapsibleSourceTab({ routes, index, jumpTo }: IProps) {
     const palette = useConceptPalette();
     const [expanded, setExpanded] = useState(false);
+    const rotation = useRef(new Animated.Value(0)).current;
 
-    if (!routes.length) return null;
+    useEffect(() => {
+        Animated.timing(rotation, {
+            toValue: expanded ? 1 : 0,
+            duration: 180,
+            useNativeDriver: true,
+        }).start();
+    }, [expanded, rotation]);
+
+    // 单音源无需切换，直接不渲染，保持界面干净
+    if (!routes || routes.length <= 1) return null;
+
+    const chevronRotate = rotation.interpolate({
+        inputRange: [0, 1],
+        outputRange: ["45deg", "225deg"],
+    });
 
     const handleSelect = (key: string) => {
         setExpanded(false);
@@ -46,99 +63,78 @@ export default function CollapsibleSourceTab({ routes, index, jumpTo }: IProps) 
 
     return (
         <View style={styles.container}>
-            {/* 折叠态：只有「音源」二字 + 图标 + 当前序号，绝不含音源名 */}
+            {/* 头部：左边「音源」胶囊，右边向下展开箭头，整行可点 */}
             <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="切换音源"
+                accessibilityLabel={expanded ? "收起音源列表" : "展开音源列表"}
                 accessibilityState={{ expanded }}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 6, bottom: 6 }}
                 onPress={() => setExpanded(v => !v)}
                 style={({ pressed }) => [
-                    styles.trigger,
-                    {
-                        backgroundColor: expanded
-                            ? palette.accentSoft
-                            : palette.surfaceGlass,
-                        borderColor: expanded ? palette.accent : palette.divider,
-                        opacity: pressed ? 0.7 : 1,
-                    },
+                    styles.header,
+                    { opacity: pressed ? 0.7 : 1 },
                 ]}>
-                <Icon name="circle-stack" size={rpx(28)} color={palette.accent} />
-                <Text
+                <View
                     style={[
-                        styles.triggerText,
-                        { color: expanded ? palette.accent : palette.text },
+                        styles.sourcePill,
+                        {
+                            backgroundColor: palette.surfaceGlass,
+                            borderColor: palette.divider,
+                        },
                     ]}>
-                    音源
-                </Text>
-                {routes.length > 1 && (
-                    <Text style={[styles.triggerCount, { color: palette.textTertiary }]}>
-                        {index + 1}/{routes.length}
-                    </Text>
-                )}
+                    <Icon name="circle-stack" size={rpx(28)} color={palette.accent} />
+                    <Text style={[styles.sourceLabel, { color: palette.text }]}>音源</Text>
+                </View>
+                <Animated.View
+                    style={[
+                        styles.chevron,
+                        { borderColor: palette.textSecondary, transform: [{ rotate: chevronRotate }] },
+                    ]}
+                />
             </Pressable>
 
+            {/* 展开后露出原本好看的胶囊音源列表 */}
             {expanded && (
-                <>
-                    {/* 点击浮层外的区域收起；从按钮下方开始，不遮挡按钮 */}
-                    <Pressable
-                        accessibilityLabel="收起音源列表"
-                        onPress={() => setExpanded(false)}
-                        style={styles.backdrop}
-                    />
-                    <View
-                        style={[
-                            styles.dropdown,
-                            {
-                                backgroundColor: palette.surface,
-                                borderColor: palette.divider,
-                            },
-                        ]}>
-                        <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                            {routes.map((route, i) => {
-                                const active = i === index;
-                                return (
-                                    <Pressable
-                                        key={route.key}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={route.title ?? "未知音源"}
-                                        onPress={() => handleSelect(route.key)}
-                                        style={({ pressed }) => [
-                                            styles.option,
-                                            {
-                                                backgroundColor: active
-                                                    ? palette.accentSoft
-                                                    : pressed
-                                                        ? palette.surfaceMuted
-                                                        : "transparent",
-                                            },
-                                        ]}>
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.optionText,
-                                                active
-                                                    ? styles.optionTextActive
-                                                    : styles.optionTextInactive,
-                                                { color: active
-                                                    ? palette.accent
-                                                    : palette.textSecondary },
-                                            ]}>
-                                            {route.title ?? "未知音源"}
-                                        </Text>
-                                        {active && (
-                                            <Icon
-                                                name="check"
-                                                size={rpx(26)}
-                                                color={palette.accent}
-                                            />
-                                        )}
-                                    </Pressable>
-                                );
-                            })}
-                        </ScrollView>
-                    </View>
-                </>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.pillsRow}>
+                    {routes.map((route, i) => {
+                        const active = i === index;
+                        return (
+                            <Pressable
+                                key={route.key}
+                                accessibilityRole="button"
+                                accessibilityLabel={route.title ?? "未知音源"}
+                                accessibilityState={{ selected: active }}
+                                onPress={() => handleSelect(route.key)}
+                                style={({ pressed }) => [
+                                    styles.pill,
+                                    {
+                                        backgroundColor: active
+                                            ? palette.accentSoft
+                                            : palette.surfaceGlass,
+                                        borderColor: active ? palette.accent : palette.divider,
+                                        opacity: pressed ? 0.7 : 1,
+                                    },
+                                ]}>
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.pillText,
+                                        active ? styles.pillTextActive : styles.pillTextInactive,
+                                        {
+                                            color: active
+                                                ? palette.accent
+                                                : palette.textSecondary,
+                                        },
+                                    ]}>
+                                    {route.title ?? "未知音源"}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
+                </ScrollView>
             )}
         </View>
     );
@@ -146,71 +142,57 @@ export default function CollapsibleSourceTab({ routes, index, jumpTo }: IProps) 
 
 const styles = StyleSheet.create({
     container: {
-        height: rpx(72),
-        justifyContent: "center",
         paddingHorizontal: rpx(32),
-        zIndex: 10,
+        paddingVertical: rpx(10),
     },
-    trigger: {
-        alignSelf: "flex-start",
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: rpx(18),
-        paddingVertical: rpx(9),
-        borderRadius: rpx(24),
-        borderWidth: StyleSheet.hairlineWidth,
-    },
-    triggerText: {
-        fontSize: rpx(24),
-        fontWeight: "600",
-        marginLeft: rpx(10),
-    },
-    triggerCount: {
-        fontSize: rpx(20),
-        marginLeft: rpx(12),
-    },
-    backdrop: {
-        position: "absolute",
-        top: "100%",
-        left: 0,
-        right: 0,
-        height: 3000,
-    },
-    dropdown: {
-        position: "absolute",
-        top: "100%",
-        left: rpx(32),
-        marginTop: rpx(6),
-        minWidth: rpx(280),
-        maxWidth: rpx(420),
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: rpx(16),
-        zIndex: 20,
-        elevation: 8,
-        shadowColor: "#000",
-        shadowOpacity: 0.12,
-        shadowRadius: rpx(12),
-        shadowOffset: { width: 0, height: rpx(4) },
-    },
-    dropdownScroll: {
-        maxHeight: rpx(560),
-    },
-    option: {
+    header: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        paddingHorizontal: rpx(24),
-        paddingVertical: rpx(20),
-        minHeight: rpx(76),
+        minHeight: rpx(56),
     },
-    optionText: {
+    sourcePill: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: rpx(22),
+        paddingVertical: rpx(10),
+        borderRadius: rpx(28),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    sourceLabel: {
         fontSize: rpx(26),
-        flexShrink: 1,
+        fontWeight: "600",
+        marginLeft: rpx(10),
     },
-    optionTextActive: {
-        fontWeight: "700",
+    chevron: {
+        width: rpx(18),
+        height: rpx(18),
+        borderRightWidth: rpx(3),
+        borderBottomWidth: rpx(3),
+        borderRadius: rpx(2),
+        marginRight: rpx(6),
     },
-    optionTextInactive: {
-        fontWeight: "400",
+    pillsRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingTop: rpx(16),
+        paddingBottom: rpx(4),
+    },
+    pill: {
+        paddingHorizontal: rpx(26),
+        paddingVertical: rpx(12),
+        borderRadius: rpx(30),
+        borderWidth: StyleSheet.hairlineWidth,
+        marginRight: rpx(16),
+    },
+    pillText: {
+        fontSize: rpx(26),
+        maxWidth: rpx(220),
+    },
+    pillTextActive: {
+        fontWeight: fontWeightConst.bolder,
+    },
+    pillTextInactive: {
+        fontWeight: fontWeightConst.medium,
     },
 });
