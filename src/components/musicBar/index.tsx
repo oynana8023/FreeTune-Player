@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "@react-navigation/native";
 import rpx from "@/utils/rpx";
 import { tintAlpha, glassAlpha } from "@/constants/uiTokens";
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { showPanel } from "../panels/usePanel";
 import useColors from "@/hooks/useColors";
 import TrackPlayer, { useCurrentMusic, useMusicState, useProgress } from "@/core/trackPlayer";
-import { musicIsPaused } from "@/utils/trackUtils";
+import { musicIsBuffering, musicIsPaused } from "@/utils/trackUtils";
 import MusicInfo from "./musicInfo";
 import Icon from "@/components/base/icon.tsx";
 import { useInDesktopShell } from "@/components/desktopShell";
@@ -31,8 +31,18 @@ function CircularPlayBtn() {
     }, [musicState]);
 
     const isPaused = optimisticPaused ?? musicIsPaused(musicState);
+    // 取源/缓冲阶段：显示转圈，避免点歌后图标已变“暂停”却迟迟没声音
+    const buffering =
+        optimisticPaused === null && musicIsBuffering(musicState);
 
     const togglePlay = async () => {
+        // 缓冲中按一下先取消，避免“loading 时再点开始”变成重复 play
+        if (buffering) {
+            try {
+                await TrackPlayer.pause();
+            } catch {}
+            return;
+        }
         const nextPaused = !isPaused;
         setOptimisticPaused(nextPaused);
         try {
@@ -70,7 +80,7 @@ function CircularPlayBtn() {
             */}
             <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="播放或暂停歌曲"
+                accessibilityLabel={buffering ? "正在加载歌曲" : "播放或暂停歌曲"}
                 hitSlop={{ top: 10, left: 10, right: 10, bottom: 10 }}
                 onPress={togglePlay}
                 style={({ pressed }) => [
@@ -78,11 +88,18 @@ function CircularPlayBtn() {
                     { opacity: pressed ? 0.7 : 1 },
                 ]}>
                 <View style={playStyle.iconShift}>
-                    <Icon
-                        name={isPaused ? "play" : "pause"}
-                        size={rpx(42)}
-                        color={colors.musicBarText}
-                    />
+                    {buffering ? (
+                        <ActivityIndicator
+                            size="small"
+                            color={colors.musicBarText}
+                        />
+                    ) : (
+                        <Icon
+                            name={isPaused ? "play" : "pause"}
+                            size={rpx(42)}
+                            color={colors.musicBarText}
+                        />
+                    )}
                 </View>
             </Pressable>
         </CircularProgressBase>
@@ -145,23 +162,29 @@ function MusicBar() {
                                 borderColor: palette.divider,
                                 shadowColor: palette.shadow,
                             },
-                        ]}
-                        accessible
-                        accessibilityLabel={`歌曲: ${musicItem.title} 歌手: ${musicItem.artist}`}>
+                        ]}>
                         <MusicInfo musicItem={musicItem} />
                         <View style={style.actionGroup}>
                             <CircularPlayBtn />
-                            <Icon
-                                accessible
+                            {/* 用 Pressable 包一层：Icon 直接透传 onPress 时没有
+                                accessibilityRole，读屏无法识别成按钮 */}
+                            <Pressable
+                                accessibilityRole="button"
                                 accessibilityLabel="播放列表"
-                                name="playlist"
-                                size={rpx(56)}
+                                hitSlop={8}
                                 onPress={() => {
                                     showPanel("PlayList");
                                 }}
-                                color={colors.musicBarText}
-                                style={[style.actionIcon]}
-                            />
+                                style={({ pressed }) => [
+                                    style.actionIcon,
+                                    { opacity: pressed ? 0.6 : 1 },
+                                ]}>
+                                <Icon
+                                    name="playlist"
+                                    size={rpx(56)}
+                                    color={colors.musicBarText}
+                                />
+                            </Pressable>
                         </View>
                     </View>
                 </View>

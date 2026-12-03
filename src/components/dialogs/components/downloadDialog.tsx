@@ -11,6 +11,8 @@ import Icon from "@/components/base/icon";
 import Dialog from "./base";
 import PersistStatus from "@/utils/persistStatus";
 import { useI18N } from "@/core/i18n";
+import { useTheme } from "@react-navigation/native";
+import useColors from "@/hooks/useColors";
 import { errorLog } from "@/utils/log";
 import {
     downloadAndInstallApk,
@@ -44,6 +46,14 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
     const [install, setInstall] = useState<InstallState>({ phase: "idle" });
 
     const { t } = useI18N();
+    const { dark } = useTheme();
+    const colors = useColors();
+
+    // 深色主题下 hero/log 都要跟着变，否则 #5A4738 落在 #322720 上几乎不可读
+    const heroBg = dark ? "#3A2A22" : "#FBE3C6";
+    const heroTitleColor = dark ? "#F6E7D8" : "#3B2E25";
+    const heroSubColor = dark ? "#C7B2A0" : "#98836F";
+    const versionColor = dark ? "#F0A07A" : "#C75F38";
 
     const canInlineInstall = isApkInstallAvailable && candidates.length > 0;
 
@@ -138,17 +148,17 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                 hideDialog();
             }}>
             {/* 顶部醒目头图 */}
-            <View style={style.hero}>
+            <View style={[style.hero, { backgroundColor: heroBg }]}>
                 <View style={style.heroIconWrap}>
                     <Icon name="arrow-down-tray" size={rpx(52)} color="#fff" />
                 </View>
                 <View style={style.heroText}>
-                    <ThemeText style={style.heroTitle}>发现新版本</ThemeText>
+                    <ThemeText style={[style.heroTitle, { color: heroTitleColor }]}>发现新版本</ThemeText>
                     <View style={style.versionBadge}>
-                        <ThemeText style={style.versionText}>v{version}</ThemeText>
+                        <ThemeText style={[style.versionText, { color: versionColor }]}>v{version}</ThemeText>
                     </View>
                 </View>
-                <ThemeText style={style.heroSub}>新体验已就绪，立即更新吧</ThemeText>
+                <ThemeText style={[style.heroSub, { color: heroSubColor }]}>新体验已就绪，立即更新吧</ThemeText>
             </View>
 
             {/* 更新日志：独立滚动区，不与任何按钮共用容器 */}
@@ -156,7 +166,7 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                 {content?.map?.((line, i) => (
                     <View key={`${i}-${line}`} style={style.logRow}>
                         <View style={style.logDot} />
-                        <ThemeText style={style.logText}>{line}</ThemeText>
+                        <ThemeText style={[style.logText, { color: colors.text }]}>{line}</ThemeText>
                     </View>
                 ))}
             </ScrollView>
@@ -184,12 +194,12 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                             </View>
                         )}
                         {install.phase === "needPermission" && (
-                            <ThemeText style={style.hintText}>
+                            <ThemeText style={[style.hintText, { color: colors.textSecondary }]}>
                                 请在系统设置中允许「安装未知应用」，返回后点上方按钮继续
                             </ThemeText>
                         )}
                         {install.phase === "error" && (
-                            <ThemeText style={style.errorText} numberOfLines={2}>
+                            <ThemeText style={[style.errorText, dark ? { color: "#FF8A80" } : null]} numberOfLines={2}>
                                 {install.message}
                             </ThemeText>
                         )}
@@ -201,7 +211,7 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                         style={style.skipGroup}
                         onPress={() => setSkipState(s => !s)}>
                         <Checkbox checked={skipState} />
-                        <ThemeText style={style.checkboxHint}>
+                        <ThemeText style={[style.checkboxHint, { color: colors.textSecondary }]}>
                             {t("dialog.downloadDialog.skipThisVersion")}
                         </ThemeText>
                     </TouchableOpacity>
@@ -211,7 +221,7 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                                 hideDialog();
                                 rememberSkip();
                             }}>
-                            <ThemeText style={style.linkText}>
+                            <ThemeText style={[style.linkText, { color: colors.textSecondary }]}>
                                 {t("common.cancel")}
                             </ThemeText>
                         </TouchableOpacity>
@@ -222,7 +232,7 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                                 openUrl(fromUrl);
                                 Clipboard.setString(fromUrl);
                             }}>
-                            <ThemeText style={style.linkText}>
+                            <ThemeText style={[style.linkText, { color: colors.textSecondary }]}>
                                 {t("dialog.downloadDialog.downloadUsingBrowser")}
                             </ThemeText>
                         </TouchableOpacity>
@@ -234,7 +244,7 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
                                     openUrl(backUrl);
                                     Clipboard.setString(backUrl);
                                 }}>
-                                <ThemeText style={style.linkText}>
+                                <ThemeText style={[style.linkText, { color: colors.textSecondary }]}>
                                     {t("dialog.downloadDialog.backupUrl")}
                                 </ThemeText>
                             </TouchableOpacity>

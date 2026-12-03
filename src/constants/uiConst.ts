@@ -1,19 +1,37 @@
 import { CustomizedColors } from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
 
+/**
+ * 字号常量改为 getter：折叠展开/分屏后，ThemeText 在每次渲染读取时会
+ * 按最新短边重算，避免“间距变了、字号没变”。
+ * 注意：在模块顶层 StyleSheet.create 里读取仍会被固化一次，这类样式
+ * 需要后续用动态 stylesheet 迁移。
+ */
 const fontSizeConst = {
     /** 标签 */
-    tag: rpx(20),
+    get tag() {
+        return rpx(20);
+    },
     /** 描述文本等字体 */
-    description: rpx(22),
+    get description() {
+        return rpx(22);
+    },
     /** 副标题 */
-    subTitle: rpx(26),
+    get subTitle() {
+        return rpx(26);
+    },
     /** 正文字体 */
-    content: rpx(28),
+    get content() {
+        return rpx(28);
+    },
     /** 标题字体 */
-    title: rpx(32),
+    get title() {
+        return rpx(32);
+    },
     /** appbar的字体 */
-    appbar: rpx(36),
+    get appbar() {
+        return rpx(36);
+    },
 };
 
 const fontWeightConst = {
@@ -25,11 +43,21 @@ const fontWeightConst = {
 } as const;
 
 const iconSizeConst = {
-    small: rpx(30),
-    light: rpx(36),
-    normal: rpx(42),
-    big: rpx(60),
-    large: rpx(72),
+    get small() {
+        return rpx(30);
+    },
+    get light() {
+        return rpx(36);
+    },
+    get normal() {
+        return rpx(42);
+    },
+    get big() {
+        return rpx(60);
+    },
+    get large() {
+        return rpx(72);
+    },
 };
 
 type ColorKey = "normal" | "secondary" | "highlight" | "primary";

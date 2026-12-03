@@ -15,16 +15,17 @@ import Divider from "@/components/base/divider";
 import PanelHeader from "../base/panelHeader";
 import { useI18N } from "@/core/i18n";
 import { useMusicQuality } from "@/core/trackPlayer";
+import Toast from "@/utils/toast";
 
 interface IMusicQualityProps {
     type?: "play" | "download";
     /** 歌曲信息 */
     musicItem: IMusic.IMusicItem;
-    /** 点击回调 */
+    /** 点击回调；返回 false 表示切换失败，面板会给出提示 */
     onQualityPress: (
         quality: IMusic.IQualityKey,
         musicItem: IMusic.IMusicItem,
-    ) => void;
+    ) => boolean | void | Promise<boolean | void>;
 }
 
 export default function MusicQuality(props: IMusicQualityProps) {
@@ -66,10 +67,23 @@ export default function MusicQuality(props: IMusicQualityProps) {
                                 <Fragment key={`frag-${key}`}>
                                     <Pressable
                                         key={`btn-${key}`}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: isCurrent }}
                                         style={style.item}
-                                        onPress={() => {
-                                            onQualityPress(key, musicItem);
+                                        onPress={async () => {
                                             hidePanel();
+                                            const result =
+                                                await onQualityPress(
+                                                    key,
+                                                    musicItem,
+                                                );
+                                            if (result === false) {
+                                                Toast.warn(
+                                                    i18n.t(
+                                                        "toast.currentQualityNotAvailableForCurrentMusic",
+                                                    ),
+                                                );
+                                            }
                                         }}>
                                         <ThemeText
                                             color={

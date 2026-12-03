@@ -455,6 +455,24 @@ class Downloader extends EventEmitter<IEvents> implements IInjectable {
         }
         return false;
     }
+
+    /**
+     * 重试失败任务：先移除旧任务（清掉 Error 标记与队列），再重新入队。
+     * 下载队列里的任务默认不会被替换，所以必须复用 remove + download 两步。
+     */
+    retry(musicItem: IMusic.IMusicItem) {
+        const key = getMediaUniqueKey(musicItem);
+        const task = downloadTasks.get(key);
+        if (!task || task.status !== DownloadStatus.Error) {
+            return false;
+        }
+        const quality = task.quality;
+        if (!this.remove(musicItem)) {
+            return false;
+        }
+        this.download(musicItem, quality);
+        return true;
+    }
 }
 
 

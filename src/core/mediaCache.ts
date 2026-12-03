@@ -29,19 +29,35 @@ const setMediaCache = (mediaItem: ICommon.IMediaBase) => {
     if (mediaItem.platform && mediaItem.id) {
         const allKeys = mediaCacheStore.getAllKeys();
         if (allKeys.length >= maxCacheCount) {
-            // TODO: 随机删一半
+            // 按写入时间淘汰最旧的一半（近似 LRU），避免随机删除刚用过的缓存
+            const entries = allKeys.map(key => {
+                const raw = mediaCacheStore.getString(key);
+                const parsed = raw
+                    ? safeParse<ICommon.IMediaBase & { __cachedAt?: number }>(
+                          raw,
+                      )
+                    : null;
+                return { key, cachedAt: parsed?.__cachedAt ?? 0 };
+            });
+            entries.sort((a, b) => a.cachedAt - b.cachedAt);
             for (let i = 0; i < maxCacheCount / 2; ++i) {
-                const rawCacheMedia = mediaCacheStore.getString(allKeys[i]);
+                const { key } = entries[i] ?? {};
+                if (!key) {
+                    break;
+                }
+                const rawCacheMedia = mediaCacheStore.getString(key);
                 const cacheData = rawCacheMedia
                     ? safeParse(rawCacheMedia)
                     : null;
                 clearLocalCaches(cacheData);
-
-                mediaCacheStore.delete(allKeys[i]);
+                mediaCacheStore.delete(key);
             }
         }
 
-        mediaCacheStore.set(getMediaUniqueKey(mediaItem), JSON.stringify(mediaItem));
+        mediaCacheStore.set(
+            getMediaUniqueKey(mediaItem),
+            JSON.stringify({ ...mediaItem, __cachedAt: Date.now() }),
+        );
         return true;
     }
 

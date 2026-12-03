@@ -161,10 +161,10 @@ export function computePersona(stats: IPlayStatsData): IPersona {
             emoji: "🧘",
         };
     }
-    if (entries.length >= 40) {
+    if (stats.uniqueTrackCount >= 40) {
         return {
             title: "品味收藏家",
-            desc: `听过 ${entries.length} 首不同的歌，你的歌单是一座小小的音乐博物馆。`,
+            desc: `听过 ${stats.uniqueTrackCount} 首不同的歌，你的歌单是一座小小的音乐博物馆。`,
             emoji: "🎚️",
         };
     }
@@ -179,7 +179,7 @@ export function computePersona(stats: IPlayStatsData): IPersona {
 export function computeBadges(stats: IPlayStatsData): IBadge[] {
     const minutes = minutesOf(stats.totalListenMs);
     const streak = computeStreak(stats.dailyStats);
-    const uniqueSongs = stats.entries.length;
+    const uniqueSongs = stats.uniqueTrackCount;
     const topPlay = stats.entries.length
         ? Math.max(...stats.entries.map(e => e.playCount))
         : 0;

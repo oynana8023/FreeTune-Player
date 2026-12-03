@@ -232,7 +232,7 @@ export default function MusicTimeline() {
                         </View>
                         <View style={styles.statBlock}>
                             <CountUp
-                                value={stats.entries.length}
+                                value={stats.uniqueTrackCount}
                                 color={palette.text}
                                 style={styles.statValue}
                             />

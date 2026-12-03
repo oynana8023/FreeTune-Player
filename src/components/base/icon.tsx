@@ -239,7 +239,7 @@ export default function Icon(props: IProps) {
     const newProps = {
         ...props,
         width: props.width ?? size,
-        height: props.width ?? size,
+        height: props.height ?? props.width ?? size,
     } as SvgProps;
 
     const Component = iconMap[name];

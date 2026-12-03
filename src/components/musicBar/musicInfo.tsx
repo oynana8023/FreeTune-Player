@@ -206,6 +206,11 @@ export default function MusicInfo(props: IMusicInfoProps) {
         <GestureDetector gesture={gesture}>
             <View
                 style={musicInfoStyles.infoContainer}
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={`当前播放：${musicItem?.title ?? ""}，${
+                    musicItem?.artist ?? ""
+                }。左右滑动可切换歌曲`}
                 onLayout={e => {
                     musicItemWidthValue.value = e.nativeEvent.layout.width;
                 }}>

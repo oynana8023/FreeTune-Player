@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { InteractionManager, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, InteractionManager, Pressable, StyleSheet, View } from "react-native";
 import { useBreakpoint } from "@/hooks/useOrientation";
 
 import Icon from "@/components/base/icon";
@@ -9,7 +9,7 @@ import PluginManager from "@/core/pluginManager";
 import TrackPlayer, { useMusicState, useRepeatMode } from "@/core/trackPlayer";
 import repeatModeConst from "@/constants/repeatModeConst";
 import delay from "@/utils/delay";
-import { musicIsPaused } from "@/utils/trackUtils";
+import { musicIsBuffering, musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
 import SeekBar from "../bottom/seekBar";
 import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
@@ -81,6 +81,8 @@ export default function PlayerBottom({ compact = false }: IProps) {
     };
 
     const paused = musicIsPaused(musicState);
+    // 取源/缓冲中：主按钮显示转圈，避免“点了没反应”
+    const buffering = musicIsBuffering(musicState);
 
     return (
         <View
@@ -111,9 +113,11 @@ export default function PlayerBottom({ compact = false }: IProps) {
 
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={paused ? "播放" : "暂停"}
+                    accessibilityLabel={buffering ? "正在加载歌曲" : paused ? "播放" : "暂停"}
                     onPress={() => {
-                        if (paused) {
+                        if (buffering) {
+                            TrackPlayer.pause();
+                        } else if (paused) {
                             TrackPlayer.play();
                         } else {
                             TrackPlayer.pause();
@@ -127,11 +131,18 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             opacity: pressed ? 0.7 : 1,
                         },
                     ]}>
-                    <Icon
-                        name={paused ? "play" : "pause"}
-                        size={compact ? rpx(44) : rpx(72)}
-                        color={fg.primary}
-                    />
+                    {buffering ? (
+                        <ActivityIndicator
+                            size="small"
+                            color={fg.primary}
+                        />
+                    ) : (
+                        <Icon
+                            name={paused ? "play" : "pause"}
+                            size={compact ? rpx(44) : rpx(72)}
+                            color={fg.primary}
+                        />
+                    )}
                 </Pressable>
 
                 <Pressable

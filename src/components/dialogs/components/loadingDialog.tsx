@@ -6,22 +6,37 @@ import { hideDialog } from "../useDialog";
 import Dialog from "./base";
 import { useI18N } from "@/core/i18n";
 import { useOnMounted } from "@/hooks/useMounted";
+import { atom, useAtomValue, type Atom } from "jotai";
+
+/** 没有进度源时的空 atom，保证 hook 调用次数稳定 */
+const EMPTY_PROGRESS_ATOM = atom<string | null>(null);
 
 interface ILoadingDialogProps<T extends any = any> {
     promise?: Promise<T>;
     task?: () => Promise<T>;
     title: string;
     loadingText?: string;
+    /** 可选进度文案 atom：由任务侧实时写入，如「读取标签 25/500」 */
+    progressAtom?: Atom<string | null>;
     onResolve?: (data: T, hideDialog: () => void) => void;
     onReject?: (reason: any, hideDialog: () => void) => void;
     onCancel?: (hideDialog: () => void) => void;
 }
 export default function LoadingDialog(props: ILoadingDialogProps) {
-    const { title, loadingText, onResolve, onReject, promise, task, onCancel } =
-        props;
-    
+    const {
+        title,
+        loadingText,
+        onResolve,
+        onReject,
+        promise,
+        task,
+        onCancel,
+        progressAtom,
+    } = props;
+
     const { t } = useI18N();
     const { onMounted } = useOnMounted();
+    const progressText = useAtomValue(progressAtom ?? EMPTY_PROGRESS_ATOM);
 
     // 任务只在弹窗挂载时发起一次；回调通过 onMounted 守卫避免卸载后执行
     useEffect(() => {
@@ -46,7 +61,11 @@ export default function LoadingDialog(props: ILoadingDialogProps) {
         <Dialog onDismiss={hideDialog}>
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Content style={style.content}>
-                <Loading text={loadingText || t("common.loading")} />
+                <Loading
+                    text={
+                        progressText || loadingText || t("common.loading")
+                    }
+                />
             </Dialog.Content>
             <Dialog.Actions
                 actions={[

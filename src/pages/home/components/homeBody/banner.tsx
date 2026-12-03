@@ -11,6 +11,7 @@ import {
 import { useDiscoverDataVersion } from "@/utils/discoverPrefetch";
 import { errorLog } from "@/utils/log";
 import rpx from "@/utils/rpx";
+import { useTheme } from "@react-navigation/native";
 import Text from "@/components/base/appText";
 
 /**
@@ -149,6 +150,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
         sceneKeyForHour(new Date().getHours()),
     );
     const scene = SCENES[sceneKey];
+    const { dark } = useTheme();
 
     // 每 60 秒重新判定时段：App 常开也会随时间推移自动切换天空
     useEffect(() => {
@@ -273,6 +275,10 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
                     style={[styles.hill, styles.hillFront, { backgroundColor: scene.hillFront }]}
                 />
 
+                {/* 深色主题下压暗天空，避免首页顶部整块高亮刺眼；
+                    只罩背景层，文案保持原色 */}
+                {dark ? <View pointerEvents="none" style={styles.darkScrim} /> : null}
+
                 <View style={styles.copyRow}>
                     <View style={styles.copy}>
                         {/* 主标题 + 高亮短语，去掉旧的小标签，排版更简洁年轻 */}
@@ -374,6 +380,10 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: rpx(200),
         borderTopRightRadius: rpx(140),
         transform: [{ rotate: "3deg" }],
+    },
+    darkScrim: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: "rgba(20, 14, 12, 0.34)",
     },
     copyRow: {
         flex: 1,

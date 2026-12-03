@@ -258,7 +258,7 @@ export default function Mine() {
                                 styles.heroStatValue,
                                 { color: palette.text },
                             ]}>
-                            {`${stats.entries.length} 首`}
+                            {`${stats.uniqueTrackCount} 首`}
                         </Text>
                         <Text
                             style={[

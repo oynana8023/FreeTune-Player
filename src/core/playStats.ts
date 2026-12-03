@@ -42,6 +42,10 @@ export interface IPlayStatsData {
     totalListenMs: number;
     /** 累计播放次数 */
     totalPlayCount: number;
+    /** 听过的不同歌曲数（不受 entries 只保留 Top200 的影响） */
+    uniqueTrackCount: number;
+    /** 听过的歌曲 key 集合，用于精确判重（entries 会被裁剪，不能只看 entries） */
+    playedTrackKeys: string[];
     /** 按播放次数倒序 */
     entries: IPlayStatEntry[];
     /** 24 小时各时段播放次数（索引 0-23），用于「音乐时光机」时段分析 */
@@ -74,6 +78,8 @@ function cloneEmpty(): IPlayStatsData {
     return {
         totalListenMs: 0,
         totalPlayCount: 0,
+        uniqueTrackCount: 0,
+        playedTrackKeys: [],
         entries: [],
         hourCounts: new Array(24).fill(0),
         dailyStats: {},
@@ -157,6 +163,16 @@ function load(): IPlayStatsData {
             totalListenMs: Math.max(0, Number(parsed.totalListenMs) || 0),
             totalPlayCount: Math.max(0, Number(parsed.totalPlayCount) || 0),
             entries,
+            // 旧数据没有 playedTrackKeys：至少用当前 entries 的 key 兜底
+            uniqueTrackCount: Math.max(
+                Number(parsed.uniqueTrackCount) || 0,
+                Array.isArray(parsed.playedTrackKeys)
+                    ? parsed.playedTrackKeys.length
+                    : entries.length,
+            ),
+            playedTrackKeys: Array.isArray(parsed.playedTrackKeys)
+                ? parsed.playedTrackKeys.filter((k): k is string => !!k)
+                : entries.map(e => e.key),
             hourCounts: normalizeHourCounts(
                 parsed.hourCounts,
                 parsed.totalPlayCount || 0,
@@ -182,7 +198,11 @@ function flush() {
     }
     statsStore.set("stats", safeStringify(cache));
     // 只在刷盘时推给 UI，避免每秒重渲染
-    getDefaultStore().set(playStatsAtom, { ...cache, entries: [...cache.entries] });
+    getDefaultStore().set(playStatsAtom, {
+        ...cache,
+        entries: [...cache.entries],
+        playedTrackKeys: [...cache.playedTrackKeys],
+    });
 }
 
 function scheduleFlush() {
@@ -249,6 +269,11 @@ const PlayStats = {
             cache.firstPlayedAt = now;
         }
         cache.totalPlayCount += 1;
+        // 去重计数：entries 只保留 Top200，不能用 entries.length 表示“听过多少首”
+        if (!cache.playedTrackKeys.includes(key)) {
+            cache.playedTrackKeys.push(key);
+            cache.uniqueTrackCount += 1;
+        }
         // 时段统计：按本地时间的小时累加
         cache.hourCounts[new Date().getHours()] += 1;
         // 每日聚合

@@ -15,6 +15,7 @@ export interface ILanguageData {
     "common.download": string; // 下载
     "common.play": string; // 播放
     "common.delete": string; // 删除
+    "common.retry": string; // 重试
     "common.unknownName": string; // 未知名称
     "common.default": string; // 默认
     "common.search": string; // 搜索

@@ -13,6 +13,7 @@
     "common.play": "Play",
     "common.download": "Download",
     "common.delete": "Delete",
+    "common.retry": "Retry",
     "common.unknownName": "Unnamed",
     "common.default": "Default",
     "common.search": "Search",

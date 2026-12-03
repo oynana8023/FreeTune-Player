@@ -1,5 +1,5 @@
 import React from "react";
-import LocalMusicSheet from "@/core/localMusicSheet";
+import LocalMusicSheet, { importProgressAtom } from "@/core/localMusicSheet";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import LocalMusicList from "./localMusicList";
 import MusicBar from "@/components/musicBar";
@@ -40,6 +40,7 @@ export default function MainPage() {
                                     return new Promise(resolve => {
                                         showDialog("LoadingDialog", {
                                             title: t("localMusic.scanLocalMusic"),
+                                            progressAtom: importProgressAtom,
                                             promise:
                                                 LocalMusicSheet.importLocal(
                                                     selectedFiles.map(

@@ -12,11 +12,20 @@ import {
 import StateMapper from "@/utils/stateMapper";
 import { getStorage, setStorage } from "@/utils/storage";
 import CryptoJs from "crypto-js";
+import { atom, getDefaultStore } from "jotai";
+import i18n from "@/core/i18n";
 import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import { ReadDirItem, exists, readDir, unlink } from "react-native-fs";
 
 let localSheet: IMusic.IMusicItem[] = [];
+
+/** 本地音乐导入进度（供 LoadingDialog 实时展示，null 表示未在导入） */
+export const importProgressAtom = atom<string | null>(null);
+
+function setImportProgress(text: string | null) {
+    getDefaultStore().set(importProgressAtom, text);
+}
 const localSheetStateMapper = new StateMapper(() => localSheet);
 
 export async function setup() {
@@ -146,6 +155,8 @@ async function getMusicStats(folderPaths: string[]) {
     const musicList: string[] = [];
     let peek: string | undefined;
     let dirFiles: ReadDirItem[] = [];
+    const scanText = () =>
+        `${i18n.t("localMusic.scanLocalMusic")} ${musicList.length}`;
     while (folderPaths.length !== 0) {
         if (importToken !== _importToken) {
             throw new Error("Import Broken");
@@ -164,6 +175,7 @@ async function getMusicStats(folderPaths: string[]) {
                 musicList.push(item.path);
             }
         });
+        setImportProgress(scanText());
     }
 
     return { musicList, token: _importToken };
@@ -171,11 +183,13 @@ async function getMusicStats(folderPaths: string[]) {
 
 function cancelImportLocal() {
     importToken = null;
+    setImportProgress(null);
 }
 
 // 导入本地音乐
 const groupNum = 25;
 async function importLocal(_folderPaths: string[]) {
+    setImportProgress(i18n.t("localMusic.scanLocalMusic"));
     const folderPaths = [..._folderPaths.map(it => addFileScheme(it))];
     const { musicList, token } = await getMusicStats(folderPaths);
     if (token !== importToken) {
@@ -189,6 +203,13 @@ async function importLocal(_folderPaths: string[]) {
             await mp3Util.getMediaMeta(
                 musicList.slice(i * groupNum, (i + 1) * groupNum),
             ),
+        );
+        // 进度条：已读取标签数量 / 总数
+        setImportProgress(
+            `${i18n.t("toast.importing")} ${Math.min(
+                (i + 1) * groupNum,
+                musicList.length,
+            )}/${musicList.length}`,
         );
     }
     if (token !== importToken) {
@@ -221,6 +242,7 @@ async function importLocal(_folderPaths: string[]) {
         throw new Error("Import Broken");
     }
     addMusic(musicItems);
+    setImportProgress(null);
 }
 
 /** 是否为本地音乐 */

@@ -61,7 +61,7 @@ export default function PlayerHeader(props: IProps) {
             musicItem,
             type: "play",
             async onQualityPress(nextQuality: IMusic.IQualityKey) {
-                await TrackPlayer.changeQuality(nextQuality);
+                return TrackPlayer.changeQuality(nextQuality);
             },
         });
     }, [musicItem]);

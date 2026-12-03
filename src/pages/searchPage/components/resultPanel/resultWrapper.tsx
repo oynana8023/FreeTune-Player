@@ -65,7 +65,13 @@ function ResultWrapper(props: IResultWrapperProps) {
                 search(query, 1, tab, pluginHash);
             }} />}
             ListFooterComponent={data?.length ? <ListFooter state={searchState} onRetry={() => {
-                search(query, undefined, tab, pluginHash);
+                // 重试失败的“下一页”，而不是从头搜索：否则已加载的结果会被清空
+                search(
+                    query,
+                    Math.max(1, searchResult?.page ?? 1),
+                    tab,
+                    pluginHash,
+                );
             }} /> : null}
             data={data}
             refreshing={false}

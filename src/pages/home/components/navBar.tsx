@@ -8,13 +8,15 @@ import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
 import Icon from "@/components/base/icon";
+import { ROUTE_PATH, useNavigate } from "@/core/router";
 import { homeRefreshAtom } from "../refreshAtom";
 
 /**
  * 首页顶栏（概念版）
  *
- * 只保留「问候语 + 大标题」。搜索入口已由左侧常驻导航的独立搜索页承担，
- * 首页不再放通栏搜索框（避免重复、节省竖向空间）。
+ * 只保留「问候语 + 大标题」。宽屏下搜索入口由左侧常驻导航承担；
+ * 手机端（compact）左侧没有侧栏，因此这里补一个搜索图标，
+ * 否则用户必须先切到「我的」页才能搜索。
  * 顶栏不放设置入口：设置在左侧导航分组与「我的」页。
  */
 export default function NavBar() {
@@ -23,6 +25,7 @@ export default function NavBar() {
     const isWide = breakpoint !== "compact";
     const bumpRefresh = useSetAtom(homeRefreshAtom);
     const spin = useRef(new Animated.Value(0)).current;
+    const navigate = useNavigate();
 
     // 刷新按钮点击反馈：图标旋转一圈，让用户明确知道已触发
     const onRefreshPress = () => {
@@ -64,6 +67,26 @@ export default function NavBar() {
                         发现音乐
                     </Text>
                 </View>
+                {!isWide && (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="搜索"
+                        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                        onPress={() => navigate(ROUTE_PATH.SEARCH_PAGE)}
+                        style={({ pressed }) => [
+                            styles.searchBtn,
+                            {
+                                backgroundColor: palette.surfaceGlass,
+                                opacity: pressed ? 0.6 : 1,
+                            },
+                        ]}>
+                        <Icon
+                            name="magnifying-glass"
+                            size={rpx(40)}
+                            color={palette.textSecondary}
+                        />
+                    </Pressable>
+                )}
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="刷新首页"
@@ -130,6 +153,14 @@ const styles = StyleSheet.create({
     titleGroup: {
         flex: 1,
         marginHorizontal: rpx(20),
+    },
+    searchBtn: {
+        width: rpx(72),
+        height: rpx(72),
+        borderRadius: rpx(36),
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: rpx(16),
     },
     refreshBtn: {
         width: rpx(72),

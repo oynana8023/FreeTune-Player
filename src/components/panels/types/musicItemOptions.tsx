@@ -207,7 +207,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                 showPanel("MusicQuality", {
                     musicItem,
                     async onQualityPress(quality: any) {
-                        await TrackPlayer.changeQuality(quality);
+                        return TrackPlayer.changeQuality(quality);
                     },
                 });
             },

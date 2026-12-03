@@ -1,12 +1,17 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import rpx from "@/utils/rpx";
 import ListItem from "@/components/base/listItem";
+import ThemeText from "@/components/base/themeText";
 import { sizeFormatter } from "@/utils/fileUtils";
-import { DownloadFailReason, DownloadStatus, useDownloadQueue, useDownloadTask } from "@/core/downloader";
+import Downloader, {
+    DownloadFailReason,
+    DownloadStatus,
+    useDownloadQueue,
+    useDownloadTask,
+} from "@/core/downloader";
 import { FlashList } from "@shopify/flash-list";
 import { useI18N } from "@/core/i18n";
-
 
 interface DownloadingListItemProps {
     musicItem: IMusic.IMusicItem;
@@ -16,7 +21,8 @@ function DownloadingListItem(props: DownloadingListItemProps) {
     const taskInfo = useDownloadTask(musicItem);
     const { t } = useI18N();
 
-    const status = taskInfo?.status ?? DownloadStatus.Error;
+    // 队列里的任务正常都带 taskInfo；缺失时按“等待中”处理，不要误报失败
+    const status = taskInfo?.status ?? DownloadStatus.Pending;
 
     let description = "";
 
@@ -33,8 +39,12 @@ function DownloadingListItem(props: DownloadingListItemProps) {
     } else if (status === DownloadStatus.Completed) {
         description = t("downloading.downloadStatus.completed");
     } else if (status === DownloadStatus.Downloading) {
-        const progress = taskInfo?.downloadedSize ? sizeFormatter(taskInfo.downloadedSize) : "-";
-        const totalSize = taskInfo?.fileSize ? sizeFormatter(taskInfo.fileSize) : "-";
+        const progress = taskInfo?.downloadedSize
+            ? sizeFormatter(taskInfo.downloadedSize)
+            : "-";
+        const totalSize = taskInfo?.fileSize
+            ? sizeFormatter(taskInfo.fileSize)
+            : "-";
 
         description = t("downloading.downloadStatus.downloadProgress", {
             progress,
@@ -46,18 +56,60 @@ function DownloadingListItem(props: DownloadingListItemProps) {
         description = t("downloading.downloadStatus.preparing");
     }
 
-    return <ListItem withHorizontalPadding>
-        <ListItem.Content
-            title={musicItem.title}
-            description={description}
-        />
-    </ListItem>;
+    const canRetry = status === DownloadStatus.Error;
+    const canRemove =
+        status === DownloadStatus.Error || status === DownloadStatus.Pending;
 
+    return (
+        <ListItem withHorizontalPadding>
+            <ListItem.Content
+                title={musicItem.title}
+                description={description}
+            />
+            {(canRetry || canRemove) && (
+                <View style={styles.actions}>
+                    {canRetry && (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t("common.retry")}
+                            hitSlop={8}
+                            onPress={() => Downloader.retry(musicItem)}
+                            style={({ pressed }) => [
+                                styles.actionBtn,
+                                { opacity: pressed ? 0.6 : 1 },
+                            ]}>
+                            <ThemeText
+                                fontSize="description"
+                                fontColor="primary">
+                                {t("common.retry")}
+                            </ThemeText>
+                        </Pressable>
+                    )}
+                    {canRemove && (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t("common.delete")}
+                            hitSlop={8}
+                            onPress={() => Downloader.remove(musicItem)}
+                            style={({ pressed }) => [
+                                styles.actionBtn,
+                                { opacity: pressed ? 0.6 : 1 },
+                            ]}>
+                            <ThemeText
+                                fontSize="description"
+                                fontColor="textSecondary">
+                                {t("common.delete")}
+                            </ThemeText>
+                        </Pressable>
+                    )}
+                </View>
+            )}
+        </ListItem>
+    );
 }
 
 export default function DownloadingList() {
     const downloadQueue = useDownloadQueue();
-
 
     return (
         <View style={style.wrapper}>
@@ -72,6 +124,19 @@ export default function DownloadingList() {
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    actions: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexShrink: 0,
+    },
+    actionBtn: {
+        paddingHorizontal: rpx(12),
+        paddingVertical: rpx(8),
+        marginLeft: rpx(4),
+    },
+});
 
 const style = StyleSheet.create({
     wrapper: {

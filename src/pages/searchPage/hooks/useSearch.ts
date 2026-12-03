@@ -6,12 +6,35 @@ import { useCallback, useRef } from "react";
 import { PageStatus, pageStatusAtom, searchResultsAtom } from "../store/atoms";
 import PluginManager, { Plugin } from "@/core/pluginManager";
 
+/** 单个插件的搜索超时：插件接口挂起时不能让整个 tab 永远停在 PENDING */
+const SEARCH_PLUGIN_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => {
+            reject(new Error("搜索超时"));
+        }, ms);
+        promise.then(
+            value => {
+                clearTimeout(timer);
+                resolve(value);
+            },
+            error => {
+                clearTimeout(timer);
+                reject(error);
+            },
+        );
+    });
+}
+
 export default function useSearch() {
     const setPageStatus = useSetAtom(pageStatusAtom);
     const [searchResults, setSearchResults] = useAtom(searchResultsAtom);
 
     // 当前正在搜索
     const currentQueryRef = useRef<string>("");
+    // 新一轮搜索的代际：旧一轮的异步结果回来时直接丢弃，避免覆盖新结果
+    const searchSeqRef = useRef<Record<string, number>>({});
 
     /**
      * query: 搜索词
@@ -64,21 +87,32 @@ export default function useSearch() {
                     return;
                 }
 
-                // 是否是一次新的搜索
+                // 是否是一次新的搜索：
+                // 只有「页码为 1 / 首次搜索 / 关键词发生变化」才清空旧结果。
+                // 不能把「传了 query」一律当成新搜索，否则列表底部重试
+                // （search(query, 当前页)）会把已加载的前几页全部清掉。
                 const newSearch =
-                    query ||
+                    queryPage === 1 ||
                     prevPluginResult?.page === undefined ||
-                    queryPage === 1;
+                    (query !== undefined && query !== prevPluginResult?.query);
 
                 // 本次搜索关键词
                 currentQueryRef.current = query =
                     query ?? prevPluginResult?.query ?? "";
 
-                /** 搜索的页码 */
+                /** 搜索的页码（注意括号：?? 的优先级高于三元） */
                 const page =
-                    queryPage ?? newSearch
-                        ? 1
-                        : (prevPluginResult?.page ?? 0) + 1;
+                    queryPage ??
+                    (newSearch ? 1 : (prevPluginResult?.page ?? 0) + 1);
+
+                // 每个「tab + 插件」独立代际：本 tab 重搜时只作废自己的旧请求，
+                // 不会误伤其它 tab 仍在加载的第一页。
+                const seqKey = `${searchType}:${_hash}`;
+                if (newSearch) {
+                    searchSeqRef.current[seqKey] =
+                        (searchSeqRef.current[seqKey] ?? 0) + 1;
+                }
+                const seq = searchSeqRef.current[seqKey] ?? 0;
 
                 trace("开始搜索", {
                     _platform,
@@ -105,13 +139,21 @@ export default function useSearch() {
                         }),
                     );
                     // !! jscore的promise有问题，改成hermes就好了，可能和JIT有关，不知道。
-                    const result = await plugin?.methods?.search?.(
-                        query,
-                        page,
-                        searchType,
+                    const result = await withTimeout(
+                        Promise.resolve(
+                            plugin?.methods?.search?.(
+                                query,
+                                page,
+                                searchType,
+                            ),
+                        ),
+                        SEARCH_PLUGIN_TIMEOUT_MS,
                     );
-                    /** 如果搜索结果不是本次结果 */
-                    if (currentQueryRef.current !== query) {
+                    /** 如果搜索结果不是本次结果（换词/刷新） */
+                    if (
+                        currentQueryRef.current !== query ||
+                        seq !== (searchSeqRef.current[seqKey] ?? 0)
+                    ) {
                         return;
                     }
                     /** 切换到结果页 */
@@ -151,6 +193,13 @@ export default function useSearch() {
                         }),
                     );
                 } catch (e: any) {
+                    // 旧一轮请求的失败不要污染新一轮结果
+                    if (
+                        currentQueryRef.current !== query ||
+                        seq !== (searchSeqRef.current[seqKey] ?? 0)
+                    ) {
+                        return;
+                    }
                     errorLog("搜索失败", e?.message);
                     devLog(
                         "error",
