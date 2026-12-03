@@ -85,12 +85,23 @@ export default function CollapsibleSourceTab({ routes, index, jumpTo }: IProps) 
                     <Icon name="circle-stack" size={rpx(28)} color={palette.accent} />
                     <Text style={[styles.sourceLabel, { color: palette.text }]}>音源</Text>
                 </View>
+                {/* 醒目的橙色圆形展开按钮，折叠/展开常驻显示，绝不再"看不见" */}
                 <Animated.View
+                    accessibilityElementsHidden
                     style={[
-                        styles.chevron,
-                        { borderColor: palette.textSecondary, transform: [{ rotate: chevronRotate }] },
-                    ]}
-                />
+                        styles.chevronWrap,
+                        {
+                            backgroundColor: palette.accentSoft,
+                            borderColor: palette.accent,
+                        },
+                    ]}>
+                    <Animated.View
+                        style={[
+                            styles.chevron,
+                            { borderColor: palette.accent, transform: [{ rotate: chevronRotate }] },
+                        ]}
+                    />
+                </Animated.View>
             </Pressable>
 
             {/* 展开后露出原本好看的胶囊音源列表 */}
@@ -164,13 +175,22 @@ const styles = StyleSheet.create({
         fontWeight: "600",
         marginLeft: rpx(10),
     },
+    chevronWrap: {
+        width: rpx(56),
+        height: rpx(56),
+        borderRadius: rpx(28),
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: rpx(12),
+    },
     chevron: {
-        width: rpx(18),
-        height: rpx(18),
-        borderRightWidth: rpx(3),
-        borderBottomWidth: rpx(3),
+        width: rpx(22),
+        height: rpx(22),
+        borderRightWidth: rpx(4),
+        borderBottomWidth: rpx(4),
         borderRadius: rpx(2),
-        marginRight: rpx(6),
+        marginTop: -rpx(8),
     },
     pillsRow: {
         flexDirection: "row",
