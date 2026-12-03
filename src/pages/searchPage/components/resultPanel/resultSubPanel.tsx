@@ -1,18 +1,15 @@
 import Empty from "@/components/base/empty";
-import { fontWeightConst } from "@/constants/uiConst";
-import { useI18N } from "@/core/i18n";
 import PluginManager from "@/core/pluginManager";
-import useColors from "@/hooks/useColors";
-import rpx, { vw } from "@/utils/rpx";
+import { vw } from "@/utils/rpx";
 import { useAtomValue } from "jotai";
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 
-import { SceneMap, TabBar, TabView } from "react-native-tab-view";
+import { SceneMap, TabView } from "react-native-tab-view";
 import { searchResultsAtom } from "../../store/atoms";
 import { renderMap } from "./results";
 import DefaultResults from "./results/defaultResults";
 import ResultWrapper from "./resultWrapper";
-import Text from "@/components/base/appText";
+import CollapsibleSourceTab from "@/components/base/collapsibleSourceTab";
 
 interface IResultSubPanelProps {
     tab: ICommon.SupportMediaType;
@@ -65,8 +62,6 @@ function getSubRouterScene(
 
 function ResultSubPanel(props: IResultSubPanelProps) {
     const [index, setIndex] = useState(0);
-    const colors = useColors();
-    const { t } = useI18N();
 
     const routes = PluginManager.getSortedSearchablePlugins(props.tab).map(
         _ => ({
@@ -90,36 +85,11 @@ function ResultSubPanel(props: IResultSubPanelProps) {
                 index,
                 routes,
             }}
-            renderTabBar={_ => (
-                <TabBar
-                    {..._}
-                    scrollEnabled
-                    style={{
-                        backgroundColor: "transparent",
-                        shadowColor: "transparent",
-                        borderColor: "transparent",
-                    }}
-                    inactiveColor={colors.text}
-                    activeColor={colors.primary}
-                    tabStyle={{
-                        width: "auto",
-                    }}
-                    renderIndicator={() => null}
-                    pressColor="transparent"
-                    renderLabel={({ route, focused, color }) => (
-                        <Text
-                            numberOfLines={1}
-                            style={{
-                                width: rpx(140),
-                                fontWeight: focused
-                                    ? fontWeightConst.bolder
-                                    : fontWeightConst.medium,
-                                color,
-                                textAlign: "center",
-                            }}>
-                            {route.title ?? `(${t("common.unknownName")})`}
-                        </Text>
-                    )}
+            renderTabBar={tabProps => (
+                <CollapsibleSourceTab
+                    routes={tabProps.navigationState.routes}
+                    index={tabProps.navigationState.index}
+                    jumpTo={tabProps.jumpTo}
                 />
             )}
             renderScene={renderScene}

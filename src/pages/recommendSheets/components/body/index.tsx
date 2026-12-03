@@ -1,18 +1,15 @@
 import NoPlugin from "@/components/base/noPlugin";
-import { fontWeightConst } from "@/constants/uiConst";
 import { useI18N } from "@/core/i18n";
 import PluginManager from "@/core/pluginManager";
-import useColors from "@/hooks/useColors";
-import rpx, { vw } from "@/utils/rpx";
+import { vw } from "@/utils/rpx";
 import React, { useState } from "react";
 
-import { TabBar, TabView } from "react-native-tab-view";
+import { TabView } from "react-native-tab-view";
 import SheetBody from "./sheetBody";
-import Text from "@/components/base/appText";
+import CollapsibleSourceTab from "@/components/base/collapsibleSourceTab";
 
 export default function Body() {
     const [index, setIndex] = useState(0);
-    const colors = useColors();
     const routes = PluginManager.getSortedPluginsWithAbility("getRecommendSheetsByTag").map(
         _ => ({
             key: _.hash,
@@ -21,39 +18,11 @@ export default function Body() {
     );
     const { t } = useI18N();
 
-    const renderTabBar = (_: any) => (
-        <TabBar
-            {..._}
-            scrollEnabled
-            style={{
-                backgroundColor: "transparent",
-                shadowColor: "transparent",
-                borderColor: "transparent",
-            }}
-            tabStyle={{
-                width: "auto",
-            }}
-            pressColor="transparent"
-            inactiveColor={colors.text}
-            activeColor={colors.primary}
-            renderLabel={({ route, focused, color }) => (
-                <Text
-                    numberOfLines={1}
-                    style={{
-                        width: rpx(160),
-                        fontWeight: focused
-                            ? fontWeightConst.bolder
-                            : fontWeightConst.medium,
-                        color,
-                        textAlign: "center",
-                    }}>
-                    {route.title ?? `(${t("common.unknownName")})`}
-                </Text>
-            )}
-            indicatorStyle={{
-                backgroundColor: colors.primary,
-                height: rpx(4),
-            }}
+    const renderTabBar = (props: any) => (
+        <CollapsibleSourceTab
+            routes={props.navigationState.routes}
+            index={props.navigationState.index}
+            jumpTo={props.jumpTo}
         />
     );
 
