@@ -25,6 +25,8 @@ interface IDownloadDialogProps {
     backUrl?: string;
     /** 应用内直链下载 APK（Android 支持时显示「立即下载并安装」） */
     apkUrl?: string;
+    /** APK 候选下载源（官方 + 加速镜像，按顺序自动回退） */
+    apkUrls?: string[];
 }
 
 type InstallState =
@@ -35,13 +37,15 @@ type InstallState =
     | { phase: "error"; message: string };
 
 export default function DownloadDialog(props: IDownloadDialogProps) {
-    const { content, fromUrl, backUrl, version, apkUrl } = props;
+    const { content, fromUrl, backUrl, version, apkUrl, apkUrls } = props;
+    // 候选源：优先用完整列表，退化到单 url
+    const candidates = apkUrls?.length ? apkUrls : apkUrl ? [apkUrl] : [];
     const [skipState, setSkipState] = useState(false);
     const [install, setInstall] = useState<InstallState>({ phase: "idle" });
 
     const { t } = useI18N();
 
-    const canInlineInstall = isApkInstallAvailable && !!apkUrl;
+    const canInlineInstall = isApkInstallAvailable && candidates.length > 0;
 
     const rememberSkip = () => {
         if (skipState) {
@@ -50,11 +54,12 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
     };
 
     const startDownload = async () => {
-        if (!apkUrl || install.phase === "downloading") return;
+        if (!candidates.length || install.phase === "downloading") return;
         setInstall({ phase: "downloading", percent: 0 });
         try {
             const result = await downloadAndInstallApk({
-                url: apkUrl,
+                url: candidates[0],
+                apkUrls: candidates,
                 onProgress: p =>
                     setInstall({ phase: "downloading", percent: p.percent }),
             });
@@ -82,8 +87,8 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
     const retryInstall = async (filePath: string) => {
         setInstall({ phase: "installing" });
         try {
-            // 传入 url，安装前会用元数据 + ZIP 结构再校验一次，残缺包直接拦下
-            const result = await installPreparedApk(filePath, apkUrl);
+            // 传入候选源，安装前会用元数据 + ZIP 结构再校验一次，残缺包直接拦下
+            const result = await installPreparedApk(filePath, candidates);
             if (result.needInstallPermission) {
                 setInstall({ phase: "needPermission", filePath });
             } else {

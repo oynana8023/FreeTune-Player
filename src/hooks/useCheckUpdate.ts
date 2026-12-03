@@ -1,6 +1,6 @@
 import { showDialog } from "@/components/dialogs/useDialog";
 import PersistStatus from "@/utils/persistStatus";
-import checkUpdate, { IUpdateApk } from "@/utils/checkUpdate";
+import checkUpdate, { expandApkSources, IUpdateApk } from "@/utils/checkUpdate";
 import Toast from "@/utils/toast";
 import { compare } from "compare-versions";
 import { useEffect, useRef } from "react";
@@ -10,8 +10,8 @@ import DeviceInfo from "react-native-device-info";
 import { isApkInstallAvailable } from "@/native/apkInstaller";
 import { errorLog } from "@/utils/log";
 
-/** 根据设备 ABI 选择最合适的 APK 直链（arm64 优先，逐级回退到 universal） */
-function pickApkUrl(apk?: IUpdateApk): string | undefined {
+/** 根据设备 ABI 选出匹配字段的原始值（arm64 优先，逐级回退到 universal） */
+function pickApkSource(apk?: IUpdateApk) {
     if (!apk) return undefined;
     let abi = "";
     try {
@@ -25,6 +25,17 @@ function pickApkUrl(apk?: IUpdateApk): string | undefined {
     if (abi.includes("x86_64")) return apk.x64 ?? apk.universal;
     if (abi.includes("x86")) return apk.x86 ?? apk.universal;
     return apk.universal;
+}
+
+/** 选出匹配 ABI 的 APK 候选源列表（自动补充加速镜像，按顺序回退） */
+function pickApkUrls(apk?: IUpdateApk): string[] {
+    // 若主 ABI 未配置，补一次 universal，避免某些 ABI 字段缺失导致无源可用
+    const primary = pickApkSource(apk);
+    const sources = expandApkSources(primary);
+    if (sources.length === 0 && apk?.universal) {
+        return expandApkSources(apk.universal);
+    }
+    return sources;
 }
 
 export const checkUpdateAndShowResult = (
@@ -51,14 +62,15 @@ export const checkUpdateAndShowResult = (
                         errorLog("跳过版本号比较失败", String(e));
                     }
                 }
+                const apkUrls = isApkInstallAvailable ? pickApkUrls(data.apk) : [];
                 showDialog("DownloadDialog", {
                     version: data.version,
                     content: data.changeLog,
                     fromUrl: data.download[0],
                     backUrl: data.download[1],
-                    apkUrl: isApkInstallAvailable
-                        ? pickApkUrl(data.apk)
-                        : undefined,
+                    // apkUrl 保留为兼容字段（浏览器兜底逻辑/旧判断用），取首选源
+                    apkUrl: apkUrls[0],
+                    apkUrls,
                 });
             } else if (showToast) {
                 Toast.success(i18n.t("checkUpdate.error.latestVersion"));

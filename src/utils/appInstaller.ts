@@ -17,6 +17,7 @@ import {
     readFile,
     read,
     downloadFile,
+    stopDownload,
 } from "react-native-fs";
 import { Platform } from "react-native";
 
@@ -30,8 +31,15 @@ export interface DownloadProgress {
 }
 
 export interface DownloadApkOptions {
-    /** APK 直链 */
+    /** APK 直链（单个，兼容旧调用；同时作为多源回退列表的第一个） */
     url: string;
+    /**
+     * APK 候选下载源（按优先级排列）。
+     * 国内直连 github.com 常超时，这里内置「官方直链 + 多个加速镜像」，
+     * 逐个尝试，任一源下载并校验通过即采用；全部失败才抛错。
+     * 不传时退化为只用 url 单源下载。
+     */
+    apkUrls?: string[];
     /** 保存文件名 */
     fileName?: string;
     /** 下载进度回调 */
@@ -182,34 +190,68 @@ export async function hasUsableApk(filePath: string, url?: string): Promise<bool
     return isCompleteApk(filePath, url);
 }
 
-/**
- * 确保本地存在可安装的 APK：完整包则复用，否则清理所有残留后重新下载。
- * 下载先写临时文件，校验通过后原子改名为正式文件并写元数据；
- * 任何失败都会清理临时/残缺文件，杜绝下次误复用。
- */
-async function prepareApk(
-    options: DownloadApkOptions,
-): Promise<{ filePath: string; reused: boolean }> {
-    await ensureDir();
-    const filePath = getApkPath(options.url, options.fileName);
-    const partPath = filePath + PART_SUFFIX;
+/** 单个下载源的连接超时（毫秒）：这段时间内没有任何响应头/进度就换下一个源 */
+const CONNECT_TIMEOUT_MS = 12000;
+/** 单个下载源的整体超时（毫秒）：防止挂在半途不出错 */
+const DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000;
 
-    // 已有完整包 → 直接复用
-    if (await isCompleteApk(filePath, options.url)) {
-        options.onProgress?.({ percent: 100, received: 1, total: 1 });
-        return { filePath, reused: true };
+/** 数组去重且保序 */
+function uniqueUrls(urls: (string | undefined)[]): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const u of urls) {
+        if (u && !seen.has(u)) {
+            seen.add(u);
+            result.push(u);
+        }
     }
+    return result;
+}
 
-    // 无论残缺还是旧版本，全部清干净再下（含临时文件和元数据）
-    await cleanupApk(filePath);
-
+/**
+ * 用单个 url 尝试下载到临时文件并严格校验，成功返回文件大小。
+ * 失败/超时会清理临时文件并抛错，由上层决定是否换下一个源。
+ * activeUrl：本次实际写入元数据的 url（可能与 options.url 不同）。
+ */
+async function tryDownloadFromUrl(
+    url: string,
+    partPath: string,
+    options: DownloadApkOptions,
+): Promise<number> {
     let expectedSize = 0;
+    let jobId: number | undefined;
+    let connectTimer: ReturnType<typeof setTimeout> | undefined;
+    let totalTimer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+
+    const clearTimers = () => {
+        if (connectTimer) clearTimeout(connectTimer);
+        if (totalTimer) clearTimeout(totalTimer);
+        connectTimer = undefined;
+        totalTimer = undefined;
+    };
+
+    const abort = () => {
+        if (jobId !== undefined) {
+            try {
+                stopDownload(jobId);
+            } catch {
+                // ignore
+            }
+        }
+    };
+
     try {
-        const { promise } = downloadFile({
-            fromUrl: options.url,
+        const { promise, jobId: id } = downloadFile({
+            fromUrl: url,
             toFile: partPath,
             background: true,
             begin: res => {
+                // 收到响应头即视为连上了，取消连接超时计时
+                if (connectTimer) {
+                    clearTimeout(connectTimer);
+                    connectTimer = undefined;
+                }
                 expectedSize = res.contentLength ?? 0;
                 options.onProgress?.({
                     percent: 0,
@@ -218,6 +260,11 @@ async function prepareApk(
                 });
             },
             progress: res => {
+                // 有进度也刷新连接计时（防止 begin 后长时间无数据）
+                if (connectTimer) {
+                    clearTimeout(connectTimer);
+                    connectTimer = undefined;
+                }
                 const total = res.contentLength ?? expectedSize ?? 0;
                 const percent =
                     total > 0
@@ -230,8 +277,31 @@ async function prepareApk(
                 });
             },
         });
+        jobId = id;
 
-        const result = await promise;
+        // 连接超时：一直没有任何响应就取消，换源
+        const connectPromise = new Promise<never>((_, reject) => {
+            connectTimer = setTimeout(() => {
+                if (!settled) {
+                    abort();
+                    reject(new Error("连接超时"));
+                }
+            }, CONNECT_TIMEOUT_MS);
+        });
+        // 整体超时：下载太久也取消
+        const totalPromise = new Promise<never>((_, reject) => {
+            totalTimer = setTimeout(() => {
+                if (!settled) {
+                    abort();
+                    reject(new Error("下载超时"));
+                }
+            }, DOWNLOAD_TIMEOUT_MS);
+        });
+
+        const result = await Promise.race([promise, connectPromise, totalPromise]);
+        settled = true;
+        clearTimers();
+
         if (result.statusCode < 200 || result.statusCode >= 300) {
             throw new Error(`下载失败（HTTP ${result.statusCode}）`);
         }
@@ -242,7 +312,7 @@ async function prepareApk(
             partInfo.size <= MIN_VALID_APK_SIZE ||
             (expectedSize > 0 && Math.abs(partInfo.size - expectedSize) > 1)
         ) {
-            throw new Error("下载文件不完整，请重试");
+            throw new Error("下载文件不完整");
         }
         const partBytes = decodeBase64(
             await read(
@@ -253,25 +323,15 @@ async function prepareApk(
             ),
         );
         if (!hasZipEocd(partBytes)) {
-            throw new Error("安装包校验失败，请重试");
+            throw new Error("安装包校验失败");
         }
 
-        // 校验通过：原子改名为正式文件，并写元数据
-        await moveFile(partPath, filePath);
-        await writeFile(
-            filePath + META_SUFFIX,
-            JSON.stringify({
-                url: options.url,
-                size: partInfo.size,
-                completedAt: Date.now(),
-            } as ApkMeta),
-            "utf8",
-        );
-
-        options.onProgress?.({ percent: 100, received: 1, total: 1 });
-        return { filePath, reused: false };
+        return partInfo.size;
     } catch (e) {
-        // 任何失败：清理残缺临时文件，保证下次一定重新下载
+        settled = true;
+        clearTimers();
+        abort();
+        // 清理本次残缺临时文件，保证换源时从一个干净文件开始
         try {
             if (await exists(partPath)) await unlink(partPath);
         } catch {
@@ -281,15 +341,81 @@ async function prepareApk(
     }
 }
 
+/**
+ * 确保本地存在可安装的 APK：完整包则复用，否则清理所有残留后重新下载。
+ * 下载先写临时文件，校验通过后原子改名为正式文件并写元数据；
+ * 多个候选源按顺序自动回退，任一成功即用，全部失败才抛错。
+ */
+async function prepareApk(
+    options: DownloadApkOptions,
+): Promise<{ filePath: string; reused: boolean }> {
+    await ensureDir();
+    const filePath = getApkPath(options.url, options.fileName);
+    const partPath = filePath + PART_SUFFIX;
+
+    // 已有完整包 → 直接复用（用任一候选 url 匹配元数据都算同一个包）
+    const candidateUrls = uniqueUrls([...(options.apkUrls ?? []), options.url]);
+    for (const u of candidateUrls) {
+        if (await isCompleteApk(filePath, u)) {
+            options.onProgress?.({ percent: 100, received: 1, total: 1 });
+            return { filePath, reused: true };
+        }
+    }
+
+    // 无论残缺还是旧版本，全部清干净再下（含临时文件和元数据）
+    await cleanupApk(filePath);
+
+    let lastError: unknown = new Error("没有可用的下载地址");
+    for (const url of candidateUrls) {
+        try {
+            const size = await tryDownloadFromUrl(url, partPath, options);
+            // 校验通过：原子改名为正式文件，并写元数据（记录实际成功的源）
+            await moveFile(partPath, filePath);
+            await writeFile(
+                filePath + META_SUFFIX,
+                JSON.stringify({
+                    url,
+                    size,
+                    completedAt: Date.now(),
+                } as ApkMeta),
+                "utf8",
+            );
+            options.onProgress?.({ percent: 100, received: 1, total: 1 });
+            return { filePath, reused: false };
+        } catch (e) {
+            lastError = e;
+            errorLog("APK 下载源失败，尝试下一个", `${url} | ${String(e)}`);
+            // 该源残留清理（tryDownloadFromUrl 内已清，这里兜底）
+            try {
+                if (await exists(partPath)) await unlink(partPath);
+            } catch {
+                // ignore
+            }
+        }
+    }
+    throw lastError;
+}
+
 /** 检查安装权限并调起系统安装界面；安装前再校验一次，防止残缺包被安装 */
 export async function installPreparedApk(
     filePath: string,
-    url?: string,
+    url?: string | string[],
 ): Promise<{ installLaunched: boolean; needInstallPermission: boolean }> {
-    // 双保险：调起安装前再校验一次完整性，残缺包直接拒绝安装
-    if (url && !(await isCompleteApk(filePath, url))) {
-        await cleanupApk(filePath);
-        throw new Error("安装包不完整或已损坏，请重新下载");
+    // 双保险：调起安装前再校验一次完整性，残缺包直接拒绝安装。
+    // 传入候选 url 列表时，元数据 url 命中任一即可（下载可能来自某个镜像源）。
+    const urls = url ? (Array.isArray(url) ? url : [url]) : [];
+    if (urls.length > 0) {
+        let complete = false;
+        for (const u of urls) {
+            if (await isCompleteApk(filePath, u)) {
+                complete = true;
+                break;
+            }
+        }
+        if (!complete) {
+            await cleanupApk(filePath);
+            throw new Error("安装包不完整或已损坏，请重新下载");
+        }
     }
     const allowed = await canInstallUnknownApps();
     if (!allowed) {
@@ -316,9 +442,10 @@ export async function downloadAndInstallApk(
         throw new Error("当前平台不支持应用内安装");
     }
     const { filePath, reused } = await prepareApk(options);
+    const verifyUrls = uniqueUrls([...(options.apkUrls ?? []), options.url]);
     const { installLaunched, needInstallPermission } = await installPreparedApk(
         filePath,
-        options.url,
+        verifyUrls,
     );
     return { filePath, installLaunched, needInstallPermission, reused };
 }

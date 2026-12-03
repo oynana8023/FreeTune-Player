@@ -30,13 +30,71 @@ const updateSources: IUpdateSource[] = [
     },
 ];
 
-/** release/version.json 中 APK 直链配置：按 ABI 精确匹配 + universal 兜底 */
+/**
+ * release/version.json 中 APK 直链配置：按 ABI 精确匹配 + universal 兜底。
+ * 每个值既可以是单个字符串（旧格式/单源），也可以是字符串数组（多镜像回退）。
+ */
+export type ApkSource = string | string[];
 export interface IUpdateApk {
-    arm64?: string;
-    arm32?: string;
-    x64?: string;
-    x86?: string;
-    universal?: string;
+    arm64?: ApkSource;
+    arm32?: ApkSource;
+    x64?: ApkSource;
+    x86?: ApkSource;
+    universal?: ApkSource;
+}
+
+/**
+ * GitHub Releases 下载加速镜像模板。
+ * 国内直连 github.com 下载大文件经常超时（用户实测 5s 连接失败），
+ * 这里按优先级内置多个第三方镜像；镜像可能随时失效，所以客户端会逐个回退。
+ * {url} 会被替换为官方 releases/download 直链。
+ */
+const APK_MIRROR_HOSTS = ["ghfast.top", "gh-proxy.com", "gh-proxy.net", "ghproxy.net"];
+const APK_MIRROR_TEMPLATES = [
+    (url: string) => url, // 官方直链（海外/网络良好时最快）
+    (url: string) => `https://ghfast.top/${url}`, // 实测国内稳定可用
+    (url: string) => `https://gh-proxy.com/${url}`,
+];
+
+/** 若传入的是镜像 URL，剥离镜像前缀还原出官方 github 直链 */
+function toOfficialUrl(url: string): string | undefined {
+    // 官方直链本身
+    if (/^https?:\/\/github\.com\/.+\/releases\/download\//.test(url)) return url;
+    // 形如 https://ghfast.top/https://github.com/... 的镜像
+    for (const host of APK_MIRROR_HOSTS) {
+        const prefix = new RegExp(`^https?://${host.replace(/\./g, "\\.")}/(https?://.+)$`);
+        const m = url.match(prefix);
+        if (m) return m[1];
+    }
+    return undefined;
+}
+
+/**
+ * 把单个或多个源展开为「官方 + 镜像」候选列表（去重、保序）。
+ * 既能吃官方直链，也能吃镜像直链；无论 version.json 配哪种，
+ * 新客户端都能还原出完整回退链。
+ */
+export function expandApkSources(source?: ApkSource): string[] {
+    if (!source) return [];
+    const originals = Array.isArray(source) ? source : [source];
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const push = (u?: string) => {
+        if (u && !seen.has(u)) {
+            seen.add(u);
+            result.push(u);
+        }
+    };
+    // 先加入配置里显式给出的所有源（保持原顺序：配了镜像就优先镜像）
+    originals.forEach(push);
+    // 为每个源还原出官方直链，再补齐全套镜像候选
+    for (const url of originals) {
+        const official = toOfficialUrl(url);
+        if (official) {
+            APK_MIRROR_TEMPLATES.forEach(t => push(t(official)));
+        }
+    }
+    return result;
 }
 
 export interface IUpdateInfo {
