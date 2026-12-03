@@ -597,11 +597,20 @@ class TrackPlayer extends EventEmitter<{
                 } catch { }
                 if (info && this.isCurrentMusic(musicItem)) {
                     const mergedTrack = this.mergeTrackSource(track, info);
+                    // 再确认一次：避免“检查后瞬间切歌”时把上一首的元数据写到新歌
+                    if (!this.isCurrentMusic(musicItem)) {
+                        return;
+                    }
                     getDefaultStore().set(currentMusicAtom, mergedTrack as IMusic.IMusicItem);
-                    await ReactNativeTrackPlayer.updateMetadataForTrack(
-                        0,
-                        mergedTrack as TrackMetadataBase,
-                    );
+                    try {
+                        await ReactNativeTrackPlayer.updateMetadataForTrack(
+                            0,
+                            mergedTrack as TrackMetadataBase,
+                        );
+                    } catch (e) {
+                        // 元数据更新失败不影响播放，不能产生未捕获的 Promise rejection
+                        trace("更新歌曲元数据失败", e);
+                    }
                 }
             })();
         } catch (e: any) {
@@ -682,6 +691,8 @@ class TrackPlayer extends EventEmitter<{
         try {
             const progress = await ReactNativeTrackPlayer.getProgress();
             const plugin = this.pluginManagerService.getByMedia(musicItem);
+            // 先删旧缓存：即使新音质解析失败，也不能让下一次播放命中旧音质
+            this.invalidateSourceCache(musicItem);
             const newSource = await plugin?.methods?.getMediaSource(
                 musicItem,
                 newQuality,
@@ -700,6 +711,9 @@ class TrackPlayer extends EventEmitter<{
 
                 await this.seekTo(progress.position ?? 0);
                 this.setQuality(newQuality);
+                // 关键：换音质后同步刷新音源缓存。
+                // 否则 5 分钟内再次播放会命中旧音质的缓存，音质被静默改回去。
+                this.putSourceCache(musicItem, newSource, newQuality);
             }
             return true;
         } catch {
@@ -801,6 +815,30 @@ class TrackPlayer extends EventEmitter<{
         return `${musicItem.platform ?? ""}|${musicItem.id ?? ""}|${musicItem.title ?? ""}`;
     }
 
+    /** 写入音源缓存并做容量裁剪（超出上限时按插入顺序淘汰最旧一条） */
+    private putSourceCache(
+        musicItem: IMusic.IMusicItem,
+        source: IPlugin.IMediaSourceResult,
+        quality: IMusic.IQualityKey,
+    ) {
+        const key = this.sourceCacheKey(musicItem);
+        // 先删后写，保证 Map 的插入顺序反映“最近使用”，避免旧条目占位
+        this.sourceCache.delete(key);
+        this.sourceCache.set(key, { source, quality, ts: Date.now() });
+        if (this.sourceCache.size > TrackPlayer.sourceCacheMax) {
+            const oldest = this.sourceCache.keys().next().value;
+            if (oldest !== undefined) this.sourceCache.delete(oldest);
+        }
+    }
+
+    /** 主动失效某首歌的音源缓存（换音质、下载完成、移除本地文件后调用） */
+    private invalidateSourceCache(musicItem?: IMusic.IMusicItem | null) {
+        if (!musicItem) {
+            return;
+        }
+        this.sourceCache.delete(this.sourceCacheKey(musicItem));
+    }
+
     /**
      * 解析音源（缓存优先 + 并发去重）。
      * 命中 5 分钟内的缓存直接返回，省掉一次网络往返 —— 这是「点播放要等一下」
@@ -814,9 +852,16 @@ class TrackPlayer extends EventEmitter<{
         const key = this.sourceCacheKey(musicItem);
         const cached = this.sourceCache.get(key);
         if (cached && Date.now() - cached.ts < TrackPlayer.sourceCacheTTL) {
-            // 仍是我们正在/刚刚播放的歌，直接复用（同步音质显示）
-            this.setQuality(cached.quality);
-            return { source: cached.source, quality: cached.quality };
+            // 本地文件优先：歌曲可能在缓存有效期内被下载/导入，
+            // 此时必须绕过远程缓存，让 getMediaSource 走本地文件分支，
+            // 否则会出现「明明已下载，断网却播放失败」。
+            if (getLocalPath(musicItem)) {
+                this.sourceCache.delete(key);
+            } else {
+                // 仍是我们正在/刚刚播放的歌，直接复用（同步音质显示）
+                this.setQuality(cached.quality);
+                return { source: cached.source, quality: cached.quality };
+            }
         }
 
         const inflight = this.sourceInflight.get(key);
@@ -833,12 +878,7 @@ class TrackPlayer extends EventEmitter<{
                     (await plugin?.methods?.getMediaSource(musicItem, quality)) ?? null;
                 if (source) {
                     this.setQuality(quality);
-                    // 写缓存并做容量裁剪
-                    this.sourceCache.set(key, { source, quality, ts: Date.now() });
-                    if (this.sourceCache.size > TrackPlayer.sourceCacheMax) {
-                        const oldest = this.sourceCache.keys().next().value;
-                        if (oldest !== undefined) this.sourceCache.delete(oldest);
-                    }
+                    this.putSourceCache(musicItem, source, quality);
                     return source;
                 }
             }
