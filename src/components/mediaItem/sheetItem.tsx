@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import rpx from "@/utils/rpx";
+import { GRID_GUTTER } from "@/constants/uiTokens";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import ImageBtn from "../base/imageBtn";
 
@@ -9,7 +9,8 @@ interface ISheetItemProps {
     sheetInfo: IMusic.IMusicSheetItemBase;
 }
 
-const marginBottom = rpx(16);
+// 固定 12dp：rpx 在横屏按短边缩放，间距会被压到几乎看不见
+const marginBottom = GRID_GUTTER;
 
 export default function SheetItem(props: ISheetItemProps) {
     const { sheetInfo, pluginHash } = props ?? {};
@@ -38,5 +39,8 @@ const style = StyleSheet.create({
         width: "100%",
         justifyContent: "center",
         alignItems: "center",
+        // 列宽 = 100%/列数，靠卡片自身内边距制造 gutter：
+        // 相邻卡片间距 = GRID_GUTTER，边缘卡片内缩半个 gutter
+        paddingHorizontal: GRID_GUTTER / 2,
     },
 });

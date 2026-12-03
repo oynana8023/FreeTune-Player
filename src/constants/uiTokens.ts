@@ -112,6 +112,15 @@ export const DESKTOP_SIDEBAR_WIDTH = 232;
 /** 启用桌面式布局的最小窗口宽度（dp）：横屏手机 / 折叠内屏 / 平板 / 电脑 */
 export const DESKTOP_SHELL_MIN_WIDTH = 720;
 
+/**
+ * 网格卡片间距（固定 dp，不随 rpx 短边基准缩小）。
+ *
+ * 推荐歌单 / 榜单 / 搜索歌单结果都是「列宽 = 100% / 列数」的网格，
+ * 若卡片自身不带 gutter，横屏下 rpx(16) 只有约 11dp，视觉上几乎贴在一起。
+ * 统一用固定 12dp：卡片左右各占 6dp，相邻卡片间距 12dp，竖屏横屏一致。
+ */
+export const GRID_GUTTER = 12;
+
 export default {
     radius,
     spacing,
@@ -124,4 +133,5 @@ export default {
     MAX_DUAL_PANE_WIDTH,
     DESKTOP_SIDEBAR_WIDTH,
     DESKTOP_SHELL_MIN_WIDTH,
+    GRID_GUTTER,
 };

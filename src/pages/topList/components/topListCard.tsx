@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import rpx from "@/utils/rpx";
+import { GRID_GUTTER } from "@/constants/uiTokens";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 import ImageBtn from "@/components/base/imageBtn";
 import PluginManager from "@/core/pluginManager";
@@ -45,7 +45,11 @@ export default function TopListCard(props: ITopListCardProps) {
     return (
         <ImageBtn
             fluid
-            style={{ marginBottom: rpx(16) }}
+            style={{
+                marginBottom: GRID_GUTTER,
+                // 与推荐歌单同款 gutter：列宽内缩，卡片之间留出固定 12dp
+                paddingHorizontal: GRID_GUTTER / 2,
+            }}
             uri={cover}
             title={item.title}
             onPress={() =>
