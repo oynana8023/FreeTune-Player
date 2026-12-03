@@ -39,7 +39,7 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
             const result = await launchImageLibrary({
                 mediaType: "photo",
             });
-            const uri = result.assets?.[0].uri;
+            const uri = result.assets?.[0]?.uri;
             if (!uri) {
                 return;
             }

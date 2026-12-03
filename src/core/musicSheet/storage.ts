@@ -66,7 +66,9 @@ async function setMusicList(sheetId: string, musicList: IMusic.IMusicItem[]) {
  * @returns 歌曲列表
  */
 function getMusicList(sheetId: string): IMusic.IMusicItem[] {
-    return getStorageData(sheetId);
+    // 歌单首次创建/数据损坏时 getStorageData 可能返回 null，兜底为空数组，
+    // 避免调用方 musicList.length 解引用抛错导致整个歌单初始化失败。
+    return getStorageData(sheetId) ?? [];
 }
 
 /**

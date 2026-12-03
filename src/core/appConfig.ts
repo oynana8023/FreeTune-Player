@@ -4,7 +4,7 @@ import { getStorage, removeStorage } from "@/utils/storage";
 import getOrCreateMMKV from "@/utils/getOrCreateMMKV.ts";
 
 import type { AppConfigPropertyKey, IAppConfig, IAppConfigProperties } from "@/types/core/config";
-import { safeStringify } from "@/utils/jsonUtil";
+import { safeParse, safeStringify } from "@/utils/jsonUtil";
 
 const configStore = getOrCreateMMKV("App.config");
 
@@ -185,7 +185,15 @@ class AppConfig implements IAppConfig {
         if (value === undefined) {
             return undefined;
         }
-        return JSON.parse(value);
+        // 写入侧用 safeStringify，序列化失败会得到空串；旧版本残留/备份恢复
+        // 也可能写入非法 JSON。此处必须容错，getConfig 在全 App 被大量调用，
+        // 裸 JSON.parse 抛错会直接导致启动/渲染崩溃。
+        const parsed = safeParse<IAppConfigProperties[K]>(value);
+        if (parsed === null) {
+            configStore.delete(key);
+            return undefined;
+        }
+        return parsed;
     }
 }
 

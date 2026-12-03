@@ -103,7 +103,10 @@ export default function MusicItemLyricOptions(
                     if (result.canceled) {
                         return;
                     }
-                    const pickedDoc = result.assets[0].uri;
+                    const pickedDoc = result.assets?.[0]?.uri;
+                    if (!pickedDoc) {
+                        return;
+                    }
                     const lyricContent = await readAsStringAsync(pickedDoc, {
                         encoding: "utf8",
                     });                    await lyricManager.uploadLocalLyric(musicItem, lyricContent);
@@ -128,7 +131,10 @@ export default function MusicItemLyricOptions(
                     if (result.canceled) {
                         return;
                     }
-                    const pickedDoc = result.assets[0].uri;
+                    const pickedDoc = result.assets?.[0]?.uri;
+                    if (!pickedDoc) {
+                        return;
+                    }
                     const lyricContent = await readAsStringAsync(pickedDoc, {
                         encoding: "utf8",
                     });                    await lyricManager.uploadLocalLyric(musicItem, lyricContent, "translation");

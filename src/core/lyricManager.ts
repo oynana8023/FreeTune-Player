@@ -311,7 +311,18 @@ class LyricManager implements IInjectable {
                 meta: this.lyricParser.getMeta(),
             });
 
-            const currentLyric = ignoreProgress ? (this.lyricParser.getLyricItems()?.[0] ?? null) : this.lyricParser.getPosition((await this.trackPlayer.getProgress()).position);
+            let currentLyric: IParsedLrcItem | null;
+            if (ignoreProgress) {
+                currentLyric = this.lyricParser.getLyricItems()?.[0] ?? null;
+            } else {
+                const progress = await this.trackPlayer.getProgress();
+                // getProgress 是异步的，等待期间可能已切歌；此时丢弃旧歌的
+                // 歌词行，避免它短暂写到新歌上。
+                if (!this.trackPlayer.isCurrentMusic(currentMusicItem)) {
+                    return;
+                }
+                currentLyric = this.lyricParser.getPosition(progress.position);
+            }
             getDefaultStore().set(currentLyricItemAtom, currentLyric || null);
 
             if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {

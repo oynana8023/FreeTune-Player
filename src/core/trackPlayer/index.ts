@@ -80,11 +80,14 @@ class TrackPlayer extends EventEmitter<{
         quality: IMusic.IQualityKey;
         ts: number;
     }>();
-    private sourceInflight = new Map<string, Promise<IPlugin.IMediaSourceResult | null>>();
-    /** 下一轮 play 强制绕过音源缓存（播放失败重试时使用） */
-    private forceFreshSourceKey: string | null = null;
-    /** 同一首歌的自动重试时间，避免 PlaybackError 反复触发导致死循环 */
-    private sourceRetryAt = new Map<string, number>();
+    private sourceInflight = new Map<string, Promise<{ source: IPlugin.IMediaSourceResult; quality: IMusic.IQualityKey } | null>>();
+    /**
+     * 播放失败自动切歌的熔断状态。坏源/无源场景会让 PlaybackError 与 play() 的
+     * catch 反复触发，若每次都切下一首就会「一两秒换一首」直到切完整张列表。
+     */
+    private playFailSkipAt = 0;
+    private consecutiveFailSkips = 0;
+    private handlingPlayFail = false;
     /**
      * 缓存只保留 30s：部分音源是带时效签名的直链，5 分钟缓存会让
      * “刚听完再点一次”命中过期 URL；30s 足够覆盖重复点击，又不易过期。
@@ -252,25 +255,20 @@ class TrackPlayer extends EventEmitter<{
                     }
 
                     if (
-                        currentTrack?.url !== TrackPlayer.fakeAudioUrl && currentTrack?.url !== TrackPlayer.proposedAudioUrl &&
+                        currentTrack?.url !== TrackPlayer.fakeAudioUrl &&
+                        currentTrack?.url !== TrackPlayer.proposedAudioUrl &&
                         (await ReactNativeTrackPlayer.getActiveTrackIndex()) === 0 &&
-                        e.message
+                        e.message &&
+                        e.message !== "android-io-file-not-found"
                     ) {
                         trace("播放出错", {
                             message: e.message,
                             code: e.code,
                         });
 
-                        // 先绕过缓存、重新解析一次音源：直链过期/插件瞬时失败
-                        // 是“点播放没反应”的常见原因，重试成功就继续播放。
-                        const retryItem = this.currentMusic;
-                        if (
-                            retryItem &&
-                            isSameMediaItem(retryItem, currentTrack) &&
-                            (await this.retryFreshSource(retryItem))
-                        ) {
-                            return;
-                        }
+                        // 不要在这里重试或递归调用 play()：底层播放器在坏源上
+                        // 会连续抛出 PlaybackError，重试只会不断重设队列、放大
+                        // 成连锁切歌。统一交给带熔断的 handlePlayFail 处理。
                         await this.handlePlayFail();
                     }
                 },
@@ -453,13 +451,8 @@ class TrackPlayer extends EventEmitter<{
                 throw new Error(PlayFailReason.FORBID_CELLUAR_NETWORK_PLAY);
             }
 
-            // 2. 如果是当前正在播放的音频（强制刷新音源时跳过复用，直接重新解析）
-            const forceFreshSource =
-                this.forceFreshSourceKey === this.sourceCacheKey(musicItem);
-            if (forceFreshSource) {
-                this.forceFreshSourceKey = null;
-            }
-            if (this.isCurrentMusic(musicItem) && !forceFreshSource) {
+            // 2. 如果是当前正在播放的音频
+            if (this.isCurrentMusic(musicItem)) {
                 // 获取底层播放器中的track
                 const currentTrack = await ReactNativeTrackPlayer.getTrack(0);
                 // 2.1 如果当前有源
@@ -560,6 +553,11 @@ class TrackPlayer extends EventEmitter<{
                                             similarMusic,
                                             quality,
                                         )) ?? null;
+                                    // await 期间可能已切歌，重新确认，避免把旧歌
+                                    // 的换源结果写回当前队列/音质
+                                    if (!this.isCurrentMusic(musicItem)) {
+                                        return;
+                                    }
                                     // 5.4.1 获取到真实源
                                     if (source) {
                                         this.setQuality(quality);
@@ -602,6 +600,7 @@ class TrackPlayer extends EventEmitter<{
             trace("获取音源成功", track);
             // 9. 设置音源
             await this.setTrackSource(track as Track);
+            this.markPlaySuccess();
 
             // 10/11. 补充信息（歌词/封面等）：放到后台执行，不阻塞 play() 返回。
             // 声音已在第 9 步 setTrackSource 内开始播放，这里再慢也不影响起播速度。
@@ -653,18 +652,13 @@ class TrackPlayer extends EventEmitter<{
                 }
             } else if (message === PlayFailReason.INVALID_SOURCE) {
                 trace("音源为空，播放失败");
-                const item = this.currentMusic;
-                if (item && (await this.retryFreshSource(item))) {
-                    return;
-                }
                 await this.handlePlayFail();
             } else if (message === PlayFailReason.PLAY_LIST_IS_EMPTY) {
                 // 队列是空的，不应该出现这种情况
             } else {
-                // 之前的实现只处理三种已知错误，其他异常（setQueue 失败、
-                // 插件抛错等）会静默吞掉，表现就是“点了播放没反应”
+                // 未知异常只记录日志，不自动切歌。这里大多是并发切歌/队列替换
+                // 过程中的瞬时错误，切歌会与正常的新 play() 竞争，造成乱跳。
                 errorLog("播放失败", e);
-                await this.handlePlayFail();
             }
         }
     }
@@ -735,6 +729,10 @@ class TrackPlayer extends EventEmitter<{
                 const playingState = (
                     await ReactNativeTrackPlayer.getPlaybackState()
                 ).state;
+                // 等待播放状态期间可能已切歌，重新确认后再写回队列/进度
+                if (!this.isCurrentMusic(musicItem)) {
+                    return false;
+                }
                 await this.setTrackSource(
                     this.mergeTrackSource(musicItem, newSource) as unknown as Track,
                     !musicIsPaused(playingState),
@@ -897,9 +895,8 @@ class TrackPlayer extends EventEmitter<{
 
         const inflight = this.sourceInflight.get(key);
         if (inflight) {
-            const source = await inflight;
-            const c = this.sourceCache.get(key);
-            return source ? { source, quality: c?.quality ?? qualityOrder[0] } : null;
+            // in-flight 现在承载与函数签名一致的 { source, quality }
+            return await inflight;
         }
 
         const task = (async () => {
@@ -917,12 +914,21 @@ class TrackPlayer extends EventEmitter<{
                     errorLog("音源解析失败", { quality, error: e });
                 }
                 if (source) {
+                    // await 期间用户可能已切歌：此时不再改写全局音质/缓存，
+                    // 直接返回 null，避免旧歌解析结果污染当前播放状态。
+                    if (!this.isCurrentMusic(musicItem)) {
+                        return null;
+                    }
                     this.setQuality(quality);
                     // 本地文件不需要缓存（路径本身就是稳定音源，且下载/删除后状态会变）
                     if (!getLocalPath(musicItem)) {
                         this.putSourceCache(musicItem, source, quality);
                     }
-                    return source;
+                    // 必须与函数签名一致返回 { source, quality }：调用方读取
+                    // resolved?.source。若返回裸 source，resolved.source 为 undefined，
+                    // 会被误判成「无效音源」而播放失败。缓存缩短到 30s 后此路径
+                    // 成为常态，正是「疯狂切歌/偶尔才播一首」的根因。
+                    return { source, quality };
                 }
             }
             return null;
@@ -932,32 +938,6 @@ class TrackPlayer extends EventEmitter<{
             return await task;
         } finally {
             this.sourceInflight.delete(key);
-        }
-    }
-
-    /**
-     * 播放失败后自动重试：绕过缓存重新解析音源。
-     * 同一首歌 15s 内只重试一次，防止坏源导致无限循环。
-     */
-    private async retryFreshSource(musicItem: IMusic.IMusicItem): Promise<boolean> {
-        const key = this.sourceCacheKey(musicItem);
-        const now = Date.now();
-        if (now - (this.sourceRetryAt.get(key) ?? 0) < 15_000) {
-            return false;
-        }
-        this.sourceRetryAt.set(key, now);
-        this.invalidateSourceCache(musicItem);
-        this.forceFreshSourceKey = key;
-        try {
-            await this.play(musicItem, true);
-            return true;
-        } catch {
-            return false;
-        } finally {
-            // play() 正常会消费掉标记；异常路径也要清掉，避免污染下一次播放
-            if (this.forceFreshSourceKey === key) {
-                this.forceFreshSourceKey = null;
-            }
         }
     }
 
@@ -1074,16 +1054,49 @@ class TrackPlayer extends EventEmitter<{
 
 
     private async handlePlayFail() {
-        // 播放失败时：配置为自动暂停则显式 pause（避免一直停在 Loading），
-        // 否则跳过当前曲目。
-        if (this.configService.getConfig("basic.autoStopWhenError")) {
-            try {
-                await ReactNativeTrackPlayer.pause();
-            } catch { }
-        } else {
+        // 并发保护：坏源时 PlaybackError 可能连续触发，同时进来多个失败处理。
+        // 只允许一个流程执行，其余直接丢弃，避免排队式地一首首往下切。
+        if (this.handlingPlayFail) {
+            return;
+        }
+        this.handlingPlayFail = true;
+        try {
+            // 配置为「失败自动暂停」时显式暂停，避免停在 Loading 或连锁切歌。
+            if (this.configService.getConfig("basic.autoStopWhenError")) {
+                try {
+                    await ReactNativeTrackPlayer.pause();
+                } catch { }
+                return;
+            }
+
+            const now = Date.now();
+            // 节流：3 秒内的重复失败不再切歌。正常单曲失败只切一次；
+            // 坏源密集触发时被这里挡住，不会「一两秒换一首」。
+            if (now - this.playFailSkipAt < 3000) {
+                return;
+            }
+            // 连续失败上限：整张列表都是坏源时，最多自动切 2 首就停下，
+            // 之后交由用户手动选择，避免把列表一次性切完。
+            if (this.consecutiveFailSkips >= 2) {
+                this.consecutiveFailSkips = 0;
+                try {
+                    await ReactNativeTrackPlayer.pause();
+                } catch { }
+                return;
+            }
+
+            this.playFailSkipAt = now;
+            this.consecutiveFailSkips += 1;
             await delay(500);
             await this.skipToNext();
+        } finally {
+            this.handlingPlayFail = false;
         }
+    }
+
+    /** 正常起播成功时重置连续失败计数（由 play 成功路径调用） */
+    private markPlaySuccess() {
+        this.consecutiveFailSkips = 0;
     }
 
     /**
