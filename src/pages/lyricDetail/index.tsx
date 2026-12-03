@@ -9,14 +9,14 @@ import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
 import { useFoldableLayout } from "@/hooks/useOrientation";
 import Background from "@/pages/musicDetail/components/background";
 import PlayerHeader from "@/pages/musicDetail/components/shell/PlayerHeader";
-import PlayerBottom from "@/pages/musicDetail/components/shell/PlayerBottom";
 import Lyric from "@/pages/musicDetail/components/content/lyric";
 
 /**
  * 独立歌词页 —— 竖屏 / 横屏两套完全独立的 UI，互不复用布局。
  *
- * 竖屏（compact）：恢复原始完整设计——顶栏（返回 + 歌名 + 右上封面）+
- *   逐行高亮歌词 + 底部控制条，与横屏极简版无关。
+ * 竖屏（compact）：顶栏（返回 + 歌名 + 右上封面）+ 逐行高亮歌词。
+ *   歌词页不显示进度条、播放控制与底部功能行，这些属于播放页；
+ *   歌词下方的操作行（收藏/字号/偏移/搜索/翻译/更多）由 Lyric 自身提供。
  *
  * 横屏 / 平板（dualPane）：极简舞台——只有中间滚动歌词，无顶栏 / 底栏 /
  *   操作栏 / 封面，点击歌词返回播放页。仅歌词行宽适度收拢居中。
@@ -28,7 +28,7 @@ export default function LyricDetail() {
     return fold === "compact" ? <PortraitLyricPage /> : <WideLyricPage />;
 }
 
-/** 竖屏歌词页：顶栏 + 歌词 + 底栏（原始设计） */
+/** 竖屏歌词页：顶栏 + 歌词（无进度条 / 播放控制 / 底部功能行） */
 function PortraitLyricPage() {
     const navigation = useNavigation();
     return (
@@ -40,7 +40,6 @@ function PortraitLyricPage() {
                 <View style={styles.stage}>
                     <Lyric onTurnPageClick={() => navigation.goBack()} />
                 </View>
-                <PlayerBottom />
             </SafeAreaView>
         </>
     );

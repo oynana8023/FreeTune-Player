@@ -75,15 +75,12 @@ export default function NavBar() {
                         onPress={() => navigate(ROUTE_PATH.SEARCH_PAGE)}
                         style={({ pressed }) => [
                             styles.searchBtn,
-                            {
-                                backgroundColor: palette.surfaceGlass,
-                                opacity: pressed ? 0.6 : 1,
-                            },
+                            { opacity: pressed ? 0.5 : 1 },
                         ]}>
                         <Icon
                             name="magnifying-glass"
-                            size={rpx(40)}
-                            color={palette.textSecondary}
+                            size={rpx(38)}
+                            color={palette.text}
                         />
                     </Pressable>
                 )}
@@ -94,13 +91,13 @@ export default function NavBar() {
                     onPress={onRefreshPress}
                     style={({ pressed }) => [
                         styles.refreshBtn,
-                        { backgroundColor: palette.surfaceGlass, opacity: pressed ? 0.6 : 1 },
+                        { opacity: pressed ? 0.5 : 1 },
                     ]}>
                     <Animated.View style={{ transform: [{ rotate }] }}>
                         <Icon
                             name="arrow-path"
-                            size={rpx(40)}
-                            color={palette.textSecondary}
+                            size={rpx(38)}
+                            color={palette.text}
                         />
                     </Animated.View>
                 </Pressable>
@@ -155,17 +152,15 @@ const styles = StyleSheet.create({
         marginHorizontal: rpx(20),
     },
     searchBtn: {
-        width: rpx(72),
-        height: rpx(72),
-        borderRadius: rpx(36),
+        width: rpx(64),
+        height: rpx(64),
         alignItems: "center",
         justifyContent: "center",
-        marginRight: rpx(16),
+        marginRight: rpx(8),
     },
     refreshBtn: {
-        width: rpx(72),
-        height: rpx(72),
-        borderRadius: rpx(36),
+        width: rpx(64),
+        height: rpx(64),
         alignItems: "center",
         justifyContent: "center",
     },
