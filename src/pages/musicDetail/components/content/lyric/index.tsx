@@ -37,10 +37,12 @@ interface IProps {
     hideOperations?: boolean;
     /** 是否限制歌词行宽并居中。歌词页全屏时可放宽，双栏播放页右栏保持收拢 */
     wideMaxWidth?: number;
+    /** 首尾留白占容器宽度比例：默认 0.7（全屏歌词页），双栏右栏用 0.3 防止当前行滚出可视区 */
+    blankRatio?: number;
 }
 
 export default function Lyric(props: IProps) {
-    const { onTurnPageClick, hideOperations, wideMaxWidth } = props;
+    const { onTurnPageClick, hideOperations, wideMaxWidth, blankRatio = 0.7 } = props;
     const fg = usePlayerForeground();
 
     /*
@@ -94,14 +96,14 @@ export default function Lyric(props: IProps) {
     const blankComponent = useMemo(() => {
         return (
             <View
-                style={styles.empty}
+                style={[styles.empty, { paddingTop: `${blankRatio * 100}%` }]}
                 onLayout={evt => {
                     itemHeightsRef.current.blankHeight =
                         evt.nativeEvent.layout.height;
                 }}
             />
         );
-    }, []);
+    }, [blankRatio]);
 
     const handleLyricItemLayout = useCallback(
         (index: number, height: number) => {

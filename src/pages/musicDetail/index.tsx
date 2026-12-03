@@ -2,7 +2,7 @@ import StatusBar from "@/components/base/statusBar";
 import globalStyle from "@/constants/globalStyle";
 import { MAX_DUAL_PANE_WIDTH } from "@/constants/uiTokens";
 import { useFoldableLayout, useWindowSize } from "@/hooks/useOrientation";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -112,18 +112,52 @@ function WidePlayerLayout() {
     const palette = useConceptPalette();
     const { width, height } = useWindowSize();
 
-    // 【崩溃/溢出修复】横屏旋转瞬间 useWindowDimensions 的 height 可能仍是竖屏大值，
-    // 直接用 height 算会把封面撑到超大、挤出右栏（表现为封面溢出+右栏空白）。
-    // 只取 min(width,height) 短边（横竖切换都稳定），并给固定 dp 下限与保守系数。
-    const shortSide = Math.min(width, height);
-    const halfWidth = width * 0.5;
+    /*
+     * 【布局根因修复】旧版用 maxWidth: halfWidth + width:"100%" 约束两栏，
+     * 再用 shortSide*0.46 算封面固定直径。旋转瞬间 useWindowDimensions 可能
+     * 仍是上一帧的竖屏值，halfWidth 变小会把两栏同时压窄；同时封面直径
+     * + 控制区固定高度会超过实际可用高度，flex 居中溢出后内容被挤到左侧，
+     * 表现为「封面溢出 + 控件堆在左边 + 右栏空白」。
+     *
+     * 现在以 onLayout 实测尺寸为唯一布局依据（useWindowDimensions 只做初值
+     * 和变化兜底），两栏只用 flex:1 + minWidth:0 平分，不再设 maxWidth；
+     * 封面直径由左栏实测宽高倒推，并在高度上预留标题/控制区，保证不溢出。
+     */
+    const [stage, setStage] = useState({ width, height });
+    const [left, setLeft] = useState({ width: width / 2, height });
+
+    useEffect(() => {
+        setStage(prev =>
+            prev.width === width && prev.height === height
+                ? prev
+                : { width, height },
+        );
+    }, [width, height]);
+
+    // 固定 dp 预留：标题约 60 + 紧凑控制区约 136（进度 28 + 按钮 76 + 底栏 32）
+    // 再留约 29dp 呼吸位，保证封面+标题+控制在横屏短边（约 540dp）下完整居中不贴底
+    const reservedHeight = 225;
+    const leftPadding = 12;
+    const coverSpace = Math.max(96, left.height - reservedHeight);
+    const coverWidth = Math.max(96, left.width - leftPadding * 2);
     const discDiameter = Math.max(
-        120,
-        Math.min(shortSide * 0.46, halfWidth * 0.76),
+        96,
+        Math.min(coverWidth * 0.86, coverSpace, 340),
     );
 
     return (
-        <View style={styles.wideRow}>
+        <View
+            style={styles.wideRow}
+            onLayout={e => {
+                const { width: w, height: h } = e.nativeEvent.layout;
+                if (w > 0 && h > 0) {
+                    setStage(prev =>
+                        prev.width === w && prev.height === h
+                            ? prev
+                            : { width: w, height: h },
+                    );
+                }
+            }}>
             {/* 左上角返回键：绝对定位，不挤占左右栏 */}
             <Pressable
                 accessibilityRole="button"
@@ -140,8 +174,19 @@ function WidePlayerLayout() {
             </Pressable>
 
             {/* 左栏：上封面（点击进歌词页）+ 标题 + 下控制区 */}
-            <View style={[styles.wideLeft, { maxWidth: halfWidth }]}>
-                {/* 封面容器给明确高度（=直径），杜绝 flex:1 嵌套测量异常导致的溢出 */}
+            <View
+                style={styles.wideLeft}
+                onLayout={e => {
+                    const { width: w, height: h } = e.nativeEvent.layout;
+                    if (w > 0 && h > 0) {
+                        setLeft(prev =>
+                            prev.width === w && prev.height === h
+                                ? prev
+                                : { width: w, height: h },
+                        );
+                    }
+                }}>
+                {/* 封面容器高度 = 直径，杜绝 flex:1 嵌套测量异常导致的溢出 */}
                 <View style={[styles.wideCoverStage, { height: discDiameter }]}>
                     <RoundCover
                         diameter={discDiameter}
@@ -150,7 +195,7 @@ function WidePlayerLayout() {
                 </View>
                 <WideSongTitle />
                 <View style={styles.wideControlBlock}>
-                    <PlayerBottom />
+                    <PlayerBottom compact />
                 </View>
             </View>
 
@@ -163,10 +208,11 @@ function WidePlayerLayout() {
             />
 
             {/* 右栏：只有滚动歌词，点击歌词进歌词页 */}
-            <View style={[styles.wideRight, { maxWidth: halfWidth }]}>
+            <View style={styles.wideRight}>
                 <Lyric
                     hideOperations
-                    wideMaxWidth={halfWidth * 0.9}
+                    blankRatio={0.3}
+                    wideMaxWidth={Math.min(stage.width * 0.44, 560)}
                     onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                 />
             </View>
@@ -299,10 +345,12 @@ const styles = StyleSheet.create({
     },
     wideLeft: {
         flex: 1,
+        // 关键：禁止内容固有宽度把这一栏撑开，保证两栏严格 50/50
+        minWidth: 0,
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: rpx(28),
-        paddingTop: rpx(48),
+        paddingHorizontal: 12,
+        paddingTop: 8,
     },
     wideCoverStage: {
         width: "100%",
@@ -316,8 +364,9 @@ const styles = StyleSheet.create({
     },
     wideRight: {
         flex: 1,
-        width: "100%",
-        paddingHorizontal: rpx(12),
+        // 与左栏对称：去掉 width:"100%" 与 flex 的冲突，靠 minWidth 守边界
+        minWidth: 0,
+        paddingHorizontal: 8,
     },
     titleGroup: {
         width: "100%",

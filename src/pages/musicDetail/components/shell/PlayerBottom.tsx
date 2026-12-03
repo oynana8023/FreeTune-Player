@@ -16,13 +16,18 @@ import usePlayerForeground from "@/pages/musicDetail/hooks/usePlayerForeground";
 import { useCurrentMusic } from "@/core/trackPlayer";
 import Text from "@/components/base/appText";
 
+interface IProps {
+    /** 横屏双栏左栏使用：固定 dp 的紧凑尺寸，避免 rpx 短边基准下控件过高挤出容器 */
+    compact?: boolean;
+}
+
 /**
  * 播放器共享底部（新布局）
  *
  * 进度条 → 三圆按钮（上一首 / 播放 / 下一首）→ 底栏（循环 / 评论 / 播放列表）。
  * 播放按钮做成大号玻璃圆盘，是效果图的视觉重心。
  */
-export default function PlayerBottom() {
+export default function PlayerBottom({ compact = false }: IProps) {
     const fg = usePlayerForeground();
     const repeatMode = useRepeatMode();
     const musicState = useMusicState();
@@ -56,20 +61,30 @@ export default function PlayerBottom() {
     const paused = musicIsPaused(musicState);
 
     return (
-        <View style={[styles.wrapper, isWide && styles.wrapperWide]}>
-            <SeekBar />
+        <View
+            style={[
+                styles.wrapper,
+                isWide && styles.wrapperWide,
+                compact && styles.wrapperCompact,
+            ]}>
+            <SeekBar compact={compact} />
 
             {/* 主播放区：上一首 / 播放 / 下一首 三圆按钮 */}
-            <View style={styles.controls}>
+            <View style={[styles.controls, compact && styles.controlsCompact]}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="上一首"
                     onPress={() => TrackPlayer.skipToPrevious()}
                     style={({ pressed }) => [
                         styles.sideBtn,
+                        compact && styles.sideBtnCompact,
                         { opacity: pressed ? 0.6 : 1 },
                     ]}>
-                    <Icon name="skip-left" size={rpx(52)} color={fg.primary} />
+                    <Icon
+                        name="skip-left"
+                        size={compact ? rpx(36) : rpx(52)}
+                        color={fg.primary}
+                    />
                 </Pressable>
 
                 <Pressable
@@ -84,6 +99,7 @@ export default function PlayerBottom() {
                     }}
                     style={({ pressed }) => [
                         styles.mainBtn,
+                        compact && styles.mainBtnCompact,
                         {
                             backgroundColor: fg.glassBg,
                             opacity: pressed ? 0.7 : 1,
@@ -91,7 +107,7 @@ export default function PlayerBottom() {
                     ]}>
                     <Icon
                         name={paused ? "play" : "pause"}
-                        size={rpx(72)}
+                        size={compact ? rpx(52) : rpx(72)}
                         color={fg.primary}
                     />
                 </Pressable>
@@ -102,14 +118,19 @@ export default function PlayerBottom() {
                     onPress={() => TrackPlayer.skipToNext()}
                     style={({ pressed }) => [
                         styles.sideBtn,
+                        compact && styles.sideBtnCompact,
                         { opacity: pressed ? 0.6 : 1 },
                     ]}>
-                    <Icon name="skip-right" size={rpx(52)} color={fg.primary} />
+                    <Icon
+                        name="skip-right"
+                        size={compact ? rpx(36) : rpx(52)}
+                        color={fg.primary}
+                    />
                 </Pressable>
             </View>
 
             {/* 底栏：循环 / 评论 / 播放列表 */}
-            <View style={styles.bottomRow}>
+            <View style={[styles.bottomRow, compact && styles.bottomRowCompact]}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="循环模式"
@@ -198,5 +219,28 @@ const styles = StyleSheet.create({
     },
     commentPlaceholder: {
         width: rpx(48),
+    },
+    // ==== 横屏双栏紧凑模式：固定 dp，不受 rpx 短边基准二次缩放 ====
+    wrapperCompact: {
+        paddingBottom: 2,
+    },
+    controlsCompact: {
+        height: 76,
+        paddingHorizontal: 20,
+    },
+    sideBtnCompact: {
+        width: 52,
+        height: 52,
+    },
+    mainBtnCompact: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        marginHorizontal: 16,
+    },
+    bottomRowCompact: {
+        height: 32,
+        paddingHorizontal: 12,
+        marginTop: 0,
     },
 });

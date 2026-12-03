@@ -31,3 +31,14 @@ buildscript {
     }
 }
 apply plugin: "com.facebook.react.rootproject"
+
+// 统一全项目 JVM 目标为 17。
+// 本环境只有 JDK 20，AGP 的 Java 编译目标为 17；而 react-native-image-colors
+// 等三方库在 AGP >= 8 分支没有设置 jvmTarget，Kotlin 会跟随 JDK 20，
+// 触发 "Inconsistent JVM-target compatibility (17 vs 20)" 构建失败。
+// 这里集中覆盖，避免逐个修改 node_modules 里的库文件。
+allprojects {
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions.jvmTarget = "17"
+    }
+}

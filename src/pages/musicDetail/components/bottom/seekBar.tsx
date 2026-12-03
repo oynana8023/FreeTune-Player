@@ -21,17 +21,17 @@ function TimeLabel(props: ITimeLabelProps) {
     );
 }
 
-export default function SeekBar() {
+export default function SeekBar({ compact = false }: { compact?: boolean }) {
     const progress = useProgress(1000);
     const fg = usePlayerForeground();
     const [tmpProgress, setTmpProgress] = useState<number | null>(null);
     const slidingRef = useRef(false);
 
     return (
-        <View style={style.wrapper}>
+        <View style={[style.wrapper, compact && style.wrapperCompact]}>
             <TimeLabel time={tmpProgress ?? progress.position} color={fg.secondary} />
             <Slider
-                style={style.slider}
+                style={[style.slider, compact && style.sliderCompact]}
                 minimumTrackTintColor={fg.accent}
                 maximumTrackTintColor={fg.dim}
                 thumbTintColor={fg.primary}
@@ -78,5 +78,11 @@ const style = StyleSheet.create({
     text: {
         fontSize: fontSizeConst.description,
         includeFontPadding: false,
+    },
+    wrapperCompact: {
+        height: 28,
+    },
+    sliderCompact: {
+        height: 28,
     },
 });
