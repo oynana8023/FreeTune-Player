@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import {
     Pressable,
     ScrollView,
@@ -115,15 +115,41 @@ const NAV_GROUPS: INavGroup[] = [
  * 固定在左侧，宽 DESKTOP_SIDEBAR_WIDTH（232dp）。仅在 useDesktopShell() 为 true
  * 时由 DesktopShell 挂载；竖屏不渲染，零影响。
  */
-export default function DesktopSidebar() {
+/**
+ * 单个导航项：高亮状态在这里局部订阅 currentRouteAtom。
+ * 这样路由切换时只重渲染「高亮发生变化的那一两个条目」，
+ * 侧栏容器（品牌头 / 分组标题 / 滚动区 / 底部播放卡）保持挂载且不重渲染，
+ * 视觉上左侧菜单完全静止，不会随页面切换跳动。
+ */
+const NavItem = memo(function NavItem({ item }: { item: INavItem }) {
+    const palette = useConceptPalette();
+    const currentRoute = useAtomValue(currentRouteAtom);
+    const active = currentRoute === item.key;
+    const color = active ? palette.accent : palette.textSecondary;
+
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: active }}
+            onPress={() => navigateTo(item.route as any)}
+            style={({ pressed }) => [
+                styles.navItem,
+                active && { backgroundColor: palette.accentSoft },
+                { opacity: pressed ? 0.6 : 1 },
+            ]}>
+            <Icon name={item.icon} size={rpx(36)} color={color} />
+            <Text numberOfLines={1} style={[styles.navLabel, { color }]}>
+                {item.label}
+            </Text>
+        </Pressable>
+    );
+});
+
+function DesktopSidebar() {
     const palette = useConceptPalette();
     const insets = useSafeAreaInsets();
     const musicItem = useCurrentMusic();
-
-    // 侧栏位于 Stack.Navigator 外层，无 navigator context，不能用 useNavigationState。
-    // 焦点路由由 NavigationContainer 的 onStateChange 写入 atom，这里读取。
-    // 导航同样改用全局 navigationRef（navigateTo），不依赖 useNavigation。
-    const currentRoute = useAtomValue(currentRouteAtom);
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
@@ -133,32 +159,9 @@ export default function DesktopSidebar() {
             <Text style={[styles.groupTitle, { color: palette.textTertiary }]}>
                 {group.title}
             </Text>
-            {group.items.map(item => {
-                const active = currentRoute === item.key;
-                const color = active ? palette.accent : palette.textSecondary;
-                return (
-                    <Pressable
-                        key={item.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={item.label}
-                        accessibilityState={{ selected: active }}
-                        onPress={() => navigateTo(item.route as any)}
-                        style={({ pressed }) => [
-                            styles.navItem,
-                            active && {
-                                backgroundColor: palette.accentSoft,
-                            },
-                            { opacity: pressed ? 0.6 : 1 },
-                        ]}>
-                        <Icon name={item.icon} size={rpx(36)} color={color} />
-                        <Text
-                            numberOfLines={1}
-                            style={[styles.navLabel, { color }]}>
-                            {item.label}
-                        </Text>
-                    </Pressable>
-                );
-            })}
+            {group.items.map(item => (
+                <NavItem key={item.key} item={item} />
+            ))}
         </View>
     );
 
@@ -257,6 +260,10 @@ export default function DesktopSidebar() {
         </View>
     );
 }
+
+// 侧栏容器只在主题 / 当前歌曲 / 安全区变化时重渲染；
+// 路由切换由内部 NavItem 各自订阅，容器本身稳定不动。
+export default memo(DesktopSidebar);
 
 const styles = StyleSheet.create({
     container: {

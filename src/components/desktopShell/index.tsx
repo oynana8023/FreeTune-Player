@@ -1,6 +1,6 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, memo, useContext } from "react";
 import { StyleSheet, View } from "react-native";
-import { useAtomValue } from "jotai";
+import { atom, useAtomValue } from "jotai";
 
 import DesktopSidebar from "./DesktopSidebar";
 import { useDesktopShell } from "@/hooks/useOrientation";
@@ -24,6 +24,20 @@ const IMMERSIVE_ROUTES = new Set<string>([
     ROUTE_PATH.LYRIC_DETAIL,
 ]);
 
+/**
+ * 「侧栏是否可见」派生 atom。
+ *
+ * 关键：DesktopShell 不能直接订阅 currentRouteAtom（路由名 atom）。
+ * 否则每点一次侧栏菜单，路由名变化都会让 DesktopShell 重渲染，
+ * 进而让作为 children 的 Stack.Navigator 整棵子树参与协调，视觉上像刷新/跳动。
+ * 这里派生为 boolean：普通页面之间切换时值恒为 true（Object.is 相等），
+ * Jotai 不会通知订阅者，DesktopShell 与 Navigator 完全不重渲染；
+ * 只有真正进出播放页/歌词页（沉浸页）时值才翻转。
+ */
+const sidebarVisibleAtom = atom(get =>
+    !IMMERSIVE_ROUTES.has(get(currentRouteAtom)),
+);
+
 interface IProps {
     /** Stack.Navigator 等主内容 */
     children: React.ReactNode;
@@ -45,12 +59,11 @@ interface IProps {
  * useNavigation（会拿到 undefined state 并崩溃）。当前焦点路由改由
  * NavigationContainer 的 onStateChange 写入 currentRouteAtom，这里读取 atom。
  */
-export default function DesktopShell({ children }: IProps) {
+function DesktopShell({ children }: IProps) {
     const desktop = useDesktopShell();
-    const currentRoute = useAtomValue(currentRouteAtom);
+    const sidebarVisible = useAtomValue(sidebarVisibleAtom);
 
-    const immersive = IMMERSIVE_ROUTES.has(currentRoute);
-    const showSidebar = desktop && !immersive;
+    const showSidebar = desktop && sidebarVisible;
 
     return (
         <DesktopShellContext.Provider value={showSidebar}>
@@ -61,6 +74,9 @@ export default function DesktopShell({ children }: IProps) {
         </DesktopShellContext.Provider>
     );
 }
+
+// 稳定引用：父级重渲染时不重复渲染整个外壳（children 由 NavigationContainer 提供）
+export default memo(DesktopShell);
 
 const styles = StyleSheet.create({
     root: {

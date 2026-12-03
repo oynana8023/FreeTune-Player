@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { NavigationContainer, NavigationState } from "@react-navigation/native";
 import { useSetAtom } from "jotai";
 import {
@@ -23,6 +23,7 @@ import { ReduceMotion, ReducedMotionConfig } from "react-native-reanimated";
 import { routes } from "@/core/router/routes.tsx";
 import ErrorBoundary from "@/components/errorBoundary";
 import DesktopShell from "@/components/desktopShell";
+import { useDesktopShell } from "@/hooks/useOrientation";
 
 /**
  * 字体颜色
@@ -34,22 +35,35 @@ StatusBar.setTranslucent(true);
 bootstrap();
 const Stack = createNativeStackNavigator<any>();
 
-/** 从根导航 state 里取出当前焦点路由名（兼容嵌套 navigator） */
+/**
+ * 从根导航 state 里取出当前焦点路由名。
+ *
+ * 只取栈顶层：本项目所有页面（含侧栏目标页、播放页、歌词页）都直接注册在
+ * 同一个 NativeStack 里，没有嵌套 navigator。旧实现向下钻取子 navigator，
+ * 在转场中间态可能读到瞬时叶子路由，导致 currentRouteAtom 抖动，进而
+ * 让 DesktopShell 误判沉浸态、整棵外壳重渲染（用户感知为「整页跳一下」）。
+ */
 function getFocusedRouteName(state: NavigationState | undefined): string {
     if (!state) return "home";
-    let route: NavigationState["routes"][number] | undefined =
-        state.routes[state.index];
-    // 焦点可能落在嵌套 navigator 内，向下钻取 until 找到叶子路由
-    while (route && route.state && "routes" in route.state) {
-        const nested = route.state as NavigationState;
-        route = nested.routes[nested.index];
-    }
-    return route?.name ?? "home";
+    return state.routes[state.index]?.name ?? "home";
 }
 
 export default function Pages() {
     const theme = Theme.useTheme();
     const setCurrentRoute = useSetAtom(currentRouteAtom);
+    const desktop = useDesktopShell();
+
+    // 桌面/宽屏：左侧常驻导航下切页面应当是「瞬时替换」，没有任何整页滑动。
+    // 竖屏手机才保留 slide_from_right 的原生转场手感。
+    // 注意：这里只切动画配置，不重建 Navigator，导航栈与页面状态保持稳定。
+    const screenOptions = useMemo(
+        () => ({
+            headerShown: false,
+            animation: desktop ? ("none" as const) : ("slide_from_right" as const),
+            animationDuration: desktop ? 0 : 100,
+        }),
+        [desktop],
+    );
 
     return (
         <ErrorBoundary>
@@ -69,11 +83,7 @@ export default function Pages() {
                         <DesktopShell>
                             <Stack.Navigator
                                 initialRouteName={routes[0].path}
-                                screenOptions={{
-                                    headerShown: false,
-                                    animation: "slide_from_right",
-                                    animationDuration: 100,
-                                }}>
+                                screenOptions={screenOptions}>
                                 {routes.map(route => (
                                     <Stack.Screen
                                         key={route.path}
