@@ -39,7 +39,6 @@ import MusicSheet, { useFavorite } from "@/core/musicSheet";
  */
 export default function MusicDetail() {
     const dualPane = useFoldableLayout() === "dualPane";
-    const navigate = useNavigate();
 
     useEffect(() => {
         const needAwake = Config.getConfig("basic.musicDetailAwake");
@@ -66,36 +65,51 @@ export default function MusicDetail() {
                     {dualPane ? (
                         <WidePlayerLayout />
                     ) : (
-                        <View style={globalStyle.flex1}>
-                            <PlayerHeader
-                                onCoverPress={() =>
-                                    navigate(ROUTE_PATH.LYRIC_DETAIL)
-                                }
-                            />
-                            <View style={styles.topSpacer} />
-                            <View style={styles.stage}>
-                                <RoundCover
-                                    onPress={() =>
-                                        navigate(ROUTE_PATH.LYRIC_DETAIL)
-                                    }
-                                />
-                            </View>
-                            <View style={styles.lyricArea}>
-                                <SongInfo
-                                    onPress={() =>
-                                        navigate(ROUTE_PATH.LYRIC_DETAIL)
-                                    }
-                                />
-                            </View>
-                            <View style={styles.sideWrap}>
-                                <CoverSideActions />
-                            </View>
-                            <PlayerBottom />
-                        </View>
+                        <PortraitPlayerLayout />
                     )}
                 </View>
             </SafeAreaView>
         </>
+    );
+}
+
+/**
+ * 竖屏单栏播放器：独立组件，不复用任何横屏样式。
+ *
+ * 布局顺序与竖屏原始设计一致：顶栏 → 封面 → 歌词预览 → 侧按钮 → 控制区。
+ * 【重叠修复】旧版 stage 里 RoundCover 的 container 是 flex:1（无固定高度），
+ * 矮屏下 flex 收缩会把 lyricArea 压没，SongInfo 的 5 行歌词溢出压到封面上。
+ * 现在用实测尺寸给封面一个确定高度，歌词区拿剩余空间且 minHeight 兜底，
+ * 各块互不侵占。
+ */
+function PortraitPlayerLayout() {
+    const navigate = useNavigate();
+    const { width, height } = useWindowSize();
+
+    // 封面直径：竖屏按屏宽取 0.58，但不超过可用高度的 40%，避免挤占歌词区
+    const discSize = Math.max(150, Math.min(width * 0.58, height * 0.4));
+
+    return (
+        <View style={globalStyle.flex1}>
+            <PlayerHeader
+                onCoverPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+            />
+            {/* 封面：明确高度 = 直径，杜绝 flex 测量异常 */}
+            <View style={[styles.stage, { height: discSize }]}>
+                <RoundCover
+                    diameter={discSize}
+                    onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                />
+            </View>
+            {/* 歌词预览：拿剩余空间，minHeight 保证 5 行歌词不被压没 */}
+            <View style={styles.lyricArea}>
+                <SongInfo onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)} />
+            </View>
+            <View style={styles.sideWrap}>
+                <CoverSideActions />
+            </View>
+            <PlayerBottom />
+        </View>
     );
 }
 
@@ -302,20 +316,17 @@ const style = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-    // ==== 竖屏单栏 ====
-    topSpacer: {
-        flex: 0.5,
-        minHeight: rpx(16),
-    },
+    // ==== 竖屏单栏（独立，与横屏样式不共用） ====
     stage: {
-        flexDirection: "row",
-        alignItems: "flex-start",
         width: "100%",
-        paddingTop: rpx(4),
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
         paddingHorizontal: rpx(16),
     },
     lyricArea: {
         flex: 1,
+        minHeight: rpx(240),
         width: "100%",
         justifyContent: "center",
     },
@@ -324,6 +335,7 @@ const styles = StyleSheet.create({
         alignItems: "flex-end",
         paddingRight: rpx(52),
         marginTop: rpx(8),
+        flexShrink: 0,
     },
     // ==== 横屏双栏 ====
     wideRow: {
