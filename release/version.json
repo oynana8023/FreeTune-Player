@@ -1,18 +1,18 @@
 {
-  "version": "1.0.3.2",
+  "version": "1.0.3.3",
   "changeLog": [
-    "v1.0.3.2：音源切换器改版——还原胶囊样式、默认折叠隐藏，标题栏右侧橙色箭头点击展开查看/切换音源",
-    "修复单音源时点击展开箭头无反应——现在单音源也会展开显示「当前音源」胶囊；箭头改为极简样式（缩小、去圆形背景和边框，只留箭头）",
-    "榜单/推荐歌单标题栏右侧展开箭头，点击后才显示可换源的音源胶囊列表；搜索页默认也隐藏音源名",
-    "竖屏播放页细节：歌词行距加大更舒展、封面与歌词留白、喜欢/更多按钮横排消除下方空白带",
-    "封面边缘由生硬白边改为径向渐变羽化，自然融入氛围背景",
-    "桌面式横屏布局：左侧固定导航、播放/歌词页横屏双栏、二级页面排版修复"
+    "v1.0.3.3：修复更新检查——新增 4 个更新源（raw/jsdelivr/fastly/GitHub API）多源冗余，解决国内网络取不到版本清单导致收不到更新提示的问题",
+    "修复网络失败时误报「已是最新版本」的问题，改为明确提示「无法连接更新服务器」",
+    "App 回到前台时补检更新，覆盖「启动时网络不通、稍后恢复」的场景",
+    "音源切换器：标题栏右侧箭头点击展开查看/切换音源，默认隐藏音源名，单音源也有明确反馈",
+    "竖屏播放页：歌词行距加大、封面与歌词留白、封面边缘羽化过渡",
+    "桌面式横屏布局：左侧固定导航、播放/歌词页横屏双栏"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.2"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.3"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.2/FreeTune-v1.0.3.2-arm64.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.2/FreeTune-v1.0.3.2-universal.apk"
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.3/FreeTune-v1.0.3.3-arm64.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.3/FreeTune-v1.0.3.3-universal.apk"
   }
 }

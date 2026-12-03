@@ -4,6 +4,7 @@ import checkUpdate, { IUpdateApk } from "@/utils/checkUpdate";
 import Toast from "@/utils/toast";
 import { compare } from "compare-versions";
 import { useEffect, useRef } from "react";
+import { AppState, AppStateStatus } from "react-native";
 import i18n from "@/core/i18n";
 import DeviceInfo from "react-native-device-info";
 import { isApkInstallAvailable } from "@/native/apkInstaller";
@@ -32,7 +33,14 @@ export const checkUpdateAndShowResult = (
 ) => {
     checkUpdate()
         .then(updateInfo => {
-            if (updateInfo?.needUpdate) {
+            // 全部更新源都连不上：手动检查时明确提示网络问题，自动检查静默不打扰
+            if (!updateInfo || !updateInfo.reachable) {
+                if (showToast) {
+                    Toast.warn(i18n.t("checkUpdate.error.networkFailed"));
+                }
+                return;
+            }
+            if (updateInfo.needUpdate) {
                 const { data } = updateInfo;
                 const skipVersion = PersistStatus.get("app.skipVersion");
                 // 跳过版本可能被脏数据污染，比较失败不应中断更新提示
@@ -62,10 +70,31 @@ export const checkUpdateAndShowResult = (
 export default function (callOnMount = true) {
     // 用 ref 固定首帧值，既保持「只在挂载时检查一次」语义，又消除依赖告警
     const callOnMountRef = useRef(callOnMount);
+    const checkRef = useRef(checkUpdateAndShowResult);
+    checkRef.current = checkUpdateAndShowResult;
+    const lastCheckRef = useRef(0);
+
     useEffect(() => {
+        const runIfAllowed = () => {
+            const now = Date.now();
+            // 30 秒内不重复检查，避免启动时与回前台叠加请求
+            if (now - lastCheckRef.current < 30_000) return;
+            lastCheckRef.current = now;
+            checkRef.current(false, true);
+        };
+
         if (callOnMountRef.current) {
-            checkUpdateAndShowResult(false, true);
+            runIfAllowed();
         }
+
+        // 回到前台时补检一次：覆盖「启动时网络不通、稍后恢复」的场景
+        const onAppStateChange = (nextState: AppStateStatus) => {
+            if (nextState === "active") {
+                runIfAllowed();
+            }
+        };
+        const subscription = AppState.addEventListener("change", onAppStateChange);
+        return () => subscription?.remove();
     }, []);
 
     return checkUpdateAndShowResult;
