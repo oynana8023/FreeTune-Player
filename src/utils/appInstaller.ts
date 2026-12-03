@@ -7,7 +7,17 @@ import {
 } from "@/native/apkInstaller";
 import { errorLog } from "@/utils/log";
 import { getFileName } from "@/utils/fileUtils";
-import { mkdir, exists, unlink, stat, downloadFile } from "react-native-fs";
+import {
+    mkdir,
+    exists,
+    unlink,
+    stat,
+    moveFile,
+    writeFile,
+    readFile,
+    read,
+    downloadFile,
+} from "react-native-fs";
 import { Platform } from "react-native";
 
 export interface DownloadProgress {
@@ -40,8 +50,18 @@ export interface DownloadApkResult {
 }
 
 const APK_DIR = `${pathConst.basePath}/update`;
-/** APK 体积下限：小于此值视为残缺/损坏文件，需重新下载（正常 APK 至少数 MB） */
+/** APK 体积下限：小于此值视为残缺/损坏文件（正常 APK 至少数 MB） */
 const MIN_VALID_APK_SIZE = 1024 * 1024;
+/** 下载临时文件后缀：正式文件永远由临时文件校验通过后原子改名而来 */
+const PART_SUFFIX = ".part";
+/** 校验元数据后缀：记录下载来源与期望大小，只有校验通过才写 */
+const META_SUFFIX = ".meta.json";
+
+interface ApkMeta {
+    url: string;
+    size: number;
+    completedAt: number;
+}
 
 /** 确保 APK 下载目录存在 */
 async function ensureDir() {
@@ -67,84 +87,210 @@ export function getApkPath(url: string, fileName?: string): string {
 }
 
 /**
- * 判断本地是否已有可复用的 APK：文件存在且体积大于下限。
- * 用于避免「下载完→未授权→开启权限返回→又重新下载一次」。
+ * APK 完整性校验（三重）：
+ * 1. 文件存在且体积 > 下限；
+ * 2. 有校验元数据，且来源 url 与期望大小吻合（证明是本次校验通过的完整包）；
+ * 3. 文件尾部含 ZIP EOCD 签名「PK\x05\x06」——截断包/半截包一律没有。
+ *
+ * 三者缺一不可，杜绝「下载一半的残缺包被当成完整包直接安装」。
  */
-export async function hasUsableApk(filePath: string): Promise<boolean> {
+export async function isCompleteApk(
+    filePath: string,
+    url: string,
+): Promise<boolean> {
     try {
         if (!(await exists(filePath))) return false;
         const info = await stat(filePath);
-        return info.isFile() && info.size > MIN_VALID_APK_SIZE;
-    } catch {
+        if (!info.isFile() || info.size <= MIN_VALID_APK_SIZE) return false;
+
+        const metaPath = filePath + META_SUFFIX;
+        if (!(await exists(metaPath))) return false;
+        let meta: ApkMeta;
+        try {
+            meta = JSON.parse(await readFile(metaPath, "utf8"));
+        } catch {
+            return false;
+        }
+        if (
+            !meta ||
+            meta.url !== url ||
+            typeof meta.size !== "number" ||
+            meta.size !== info.size
+        ) {
+            return false;
+        }
+
+        // 读取文件尾部 64KB，从后向前找 ZIP EOCD 签名
+        const tailLen = Math.min(65557, info.size);
+        const tailBytes = decodeBase64(
+            await read(
+                filePath,
+                tailLen,
+                Math.max(0, info.size - tailLen),
+                "base64",
+            ),
+        );
+        if (!hasZipEocd(tailBytes)) return false;
+
+        return true;
+    } catch (e) {
+        errorLog("APK 完整性校验失败", e);
         return false;
     }
 }
 
+/** base64 → Uint8Array（Hermes 无 Buffer，用 atob） */
+function decodeBase64(b64: string): Uint8Array {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
+/** 在尾部字节中查找 ZIP End-Of-Central-Directory 签名 0x50 0x4B 0x05 0x06 */
+function hasZipEocd(bytes: Uint8Array): boolean {
+    for (let i = bytes.length - 4; i >= 0; i--) {
+        if (
+            bytes[i] === 0x50 &&
+            bytes[i + 1] === 0x4b &&
+            bytes[i + 2] === 0x05 &&
+            bytes[i + 3] === 0x06
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** 清理某个 APK 的所有残留（正式文件、元数据、临时文件） */
+async function cleanupApk(filePath: string) {
+    for (const p of [filePath, filePath + META_SUFFIX, filePath + PART_SUFFIX]) {
+        try {
+            if (await exists(p)) await unlink(p);
+        } catch {
+            // ignore
+        }
+    }
+}
+
 /**
- * 确保本地存在可安装的 APK：已有有效文件则直接复用（不删不重下），
- * 否则清理残缺文件后重新下载。文件名带版本号，天然区分版本，不会安装到旧包。
+ * 判断本地是否已有可复用的完整 APK。
+ * 保留此导出以兼容既有调用；必须使用严格校验，不再只看文件大小。
+ */
+export async function hasUsableApk(filePath: string, url?: string): Promise<boolean> {
+    if (!url) return false;
+    return isCompleteApk(filePath, url);
+}
+
+/**
+ * 确保本地存在可安装的 APK：完整包则复用，否则清理所有残留后重新下载。
+ * 下载先写临时文件，校验通过后原子改名为正式文件并写元数据；
+ * 任何失败都会清理临时/残缺文件，杜绝下次误复用。
  */
 async function prepareApk(
     options: DownloadApkOptions,
 ): Promise<{ filePath: string; reused: boolean }> {
     await ensureDir();
     const filePath = getApkPath(options.url, options.fileName);
+    const partPath = filePath + PART_SUFFIX;
 
-    // 已有完整安装包 → 直接复用，跳过下载
-    if (await hasUsableApk(filePath)) {
+    // 已有完整包 → 直接复用
+    if (await isCompleteApk(filePath, options.url)) {
         options.onProgress?.({ percent: 100, received: 1, total: 1 });
         return { filePath, reused: true };
     }
 
-    // 存在但残缺 → 删除后重下
-    if (await exists(filePath)) {
+    // 无论残缺还是旧版本，全部清干净再下（含临时文件和元数据）
+    await cleanupApk(filePath);
+
+    let expectedSize = 0;
+    try {
+        const { promise } = downloadFile({
+            fromUrl: options.url,
+            toFile: partPath,
+            background: true,
+            begin: res => {
+                expectedSize = res.contentLength ?? 0;
+                options.onProgress?.({
+                    percent: 0,
+                    received: 0,
+                    total: expectedSize,
+                });
+            },
+            progress: res => {
+                const total = res.contentLength ?? expectedSize ?? 0;
+                const percent =
+                    total > 0
+                        ? Math.min(100, Math.round((res.bytesWritten / total) * 100))
+                        : 0;
+                options.onProgress?.({
+                    percent,
+                    received: res.bytesWritten,
+                    total,
+                });
+            },
+        });
+
+        const result = await promise;
+        if (result.statusCode < 200 || result.statusCode >= 300) {
+            throw new Error(`下载失败（HTTP ${result.statusCode}）`);
+        }
+
+        // 临时文件落盘后做严格校验：体积 + 服务端期望大小 + ZIP 结构
+        const partInfo = await stat(partPath);
+        if (
+            partInfo.size <= MIN_VALID_APK_SIZE ||
+            (expectedSize > 0 && Math.abs(partInfo.size - expectedSize) > 1)
+        ) {
+            throw new Error("下载文件不完整，请重试");
+        }
+        const partBytes = decodeBase64(
+            await read(
+                partPath,
+                Math.min(65557, partInfo.size),
+                Math.max(0, partInfo.size - Math.min(65557, partInfo.size)),
+                "base64",
+            ),
+        );
+        if (!hasZipEocd(partBytes)) {
+            throw new Error("安装包校验失败，请重试");
+        }
+
+        // 校验通过：原子改名为正式文件，并写元数据
+        await moveFile(partPath, filePath);
+        await writeFile(
+            filePath + META_SUFFIX,
+            JSON.stringify({
+                url: options.url,
+                size: partInfo.size,
+                completedAt: Date.now(),
+            } as ApkMeta),
+            "utf8",
+        );
+
+        options.onProgress?.({ percent: 100, received: 1, total: 1 });
+        return { filePath, reused: false };
+    } catch (e) {
+        // 任何失败：清理残缺临时文件，保证下次一定重新下载
         try {
-            await unlink(filePath);
+            if (await exists(partPath)) await unlink(partPath);
         } catch {
             // ignore
         }
+        throw e;
     }
-
-    const { promise } = downloadFile({
-        fromUrl: options.url,
-        toFile: filePath,
-        background: true,
-        begin: res => {
-            options.onProgress?.({
-                percent: 0,
-                received: 0,
-                total: res.contentLength ?? 0,
-            });
-        },
-        progress: res => {
-            const total = res.contentLength ?? 0;
-            const percent = total > 0
-                ? Math.min(100, Math.round((res.bytesWritten / total) * 100))
-                : 0;
-            options.onProgress?.({
-                percent,
-                received: res.bytesWritten,
-                total,
-            });
-        },
-    });
-
-    const result = await promise;
-    if (result.statusCode < 200 || result.statusCode >= 300) {
-        throw new Error(`下载失败（HTTP ${result.statusCode}）`);
-    }
-    if (!(await hasUsableApk(filePath))) {
-        throw new Error("下载完成但文件无效，请重试");
-    }
-
-    options.onProgress?.({ percent: 100, received: 1, total: 1 });
-    return { filePath, reused: false };
 }
 
-/** 检查安装权限并调起系统安装界面；无权限时打开系统设置页 */
+/** 检查安装权限并调起系统安装界面；安装前再校验一次，防止残缺包被安装 */
 export async function installPreparedApk(
     filePath: string,
+    url?: string,
 ): Promise<{ installLaunched: boolean; needInstallPermission: boolean }> {
+    // 双保险：调起安装前再校验一次完整性，残缺包直接拒绝安装
+    if (url && !(await isCompleteApk(filePath, url))) {
+        await cleanupApk(filePath);
+        throw new Error("安装包不完整或已损坏，请重新下载");
+    }
     const allowed = await canInstallUnknownApps();
     if (!allowed) {
         await openInstallSettings();
@@ -170,8 +316,10 @@ export async function downloadAndInstallApk(
         throw new Error("当前平台不支持应用内安装");
     }
     const { filePath, reused } = await prepareApk(options);
-    const { installLaunched, needInstallPermission } =
-        await installPreparedApk(filePath);
+    const { installLaunched, needInstallPermission } = await installPreparedApk(
+        filePath,
+        options.url,
+    );
     return { filePath, installLaunched, needInstallPermission, reused };
 }
 

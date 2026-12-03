@@ -1,18 +1,18 @@
 {
-  "version": "1.0.3.3",
+  "version": "1.0.3.4",
   "changeLog": [
-    "v1.0.3.3：修复更新检查——新增 4 个更新源（raw/jsdelivr/fastly/GitHub API）多源冗余，解决国内网络取不到版本清单导致收不到更新提示的问题",
-    "修复网络失败时误报「已是最新版本」的问题，改为明确提示「无法连接更新服务器」",
-    "App 回到前台时补检更新，覆盖「启动时网络不通、稍后恢复」的场景",
-    "音源切换器：标题栏右侧箭头点击展开查看/切换音源，默认隐藏音源名，单音源也有明确反馈",
-    "竖屏播放页：歌词行距加大、封面与歌词留白、封面边缘羽化过渡",
-    "桌面式横屏布局：左侧固定导航、播放/歌词页横屏双栏"
+    "v1.0.3.4：修复更新下载——下载先写临时文件，校验通过才改名为正式包，彻底杜绝残缺包被当成完整包安装",
+    "安装包三重完整性校验：文件大小 + 服务端期望大小 + ZIP 结束记录(E O C D)签名，截断到 99% 的残缺包也能识别并拒绝",
+    "下载失败/校验失败自动清理临时文件，重试时强制重新下载，不再误复用损坏文件",
+    "安装前二次校验并写入元数据标记，缺权限返回后继续安装同样安全",
+    "更新检查 4 源冗余 + 回前台补检，网络失败明确提示，解决收不到更新提示的问题",
+    "音源切换器标题栏右侧箭头展开/换源，默认隐藏音源名；竖屏播放页排版与封面羽化优化"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.3"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.4"
   ],
   "apk": {
-    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.3/FreeTune-v1.0.3.3-arm64.apk",
-    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.3/FreeTune-v1.0.3.3-universal.apk"
+    "arm64": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.4/FreeTune-v1.0.3.4-arm64.apk",
+    "universal": "https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.4/FreeTune-v1.0.3.4-universal.apk"
   }
 }

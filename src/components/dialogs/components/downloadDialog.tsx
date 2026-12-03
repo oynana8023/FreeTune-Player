@@ -82,7 +82,8 @@ export default function DownloadDialog(props: IDownloadDialogProps) {
     const retryInstall = async (filePath: string) => {
         setInstall({ phase: "installing" });
         try {
-            const result = await installPreparedApk(filePath);
+            // 传入 url，安装前会用元数据 + ZIP 结构再校验一次，残缺包直接拦下
+            const result = await installPreparedApk(filePath, apkUrl);
             if (result.needInstallPermission) {
                 setInstall({ phase: "needPermission", filePath });
             } else {
