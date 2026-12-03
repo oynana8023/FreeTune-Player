@@ -8,8 +8,9 @@ import { safeParse, safeStringify } from "@/utils/jsonUtil";
  *
  * 记账口径：
  * - 播放次数：每次真正开始播放（trackPlayer 取流成功）记 1 次
- * - 收听时长：由 usePlayTimeTracker 基于真实时钟上报（只在 playing 状态累加），
- *   本模块只负责累加、聚合与持久化，不关心计时细节。
+ * - 收听时长：由播放服务（src/service/index.ts）基于真实时钟上报，
+ *   只在 State.Playing 时累加，锁屏/后台也能持续计时；
+ *   本模块只负责累加、按天拆分、聚合与持久化。
  * - 每日聚合：按本地日期(YYYY-MM-DD)累计时长/次数，支持连续天数、周趋势等
  *
  * 存储用 MMKV 同步写；为避免每秒落盘，内存累加 + 防抖刷盘，
@@ -294,13 +295,22 @@ const PlayStats = {
             return;
         }
         load();
-        cache.totalListenMs += ms;
         const now = Date.now();
+        cache.totalListenMs += ms;
         cache.lastPlayedAt = now;
         if (!cache.firstPlayedAt) {
             cache.firstPlayedAt = now;
         }
-        ensureDay(localDateKey(now)).listenMs += ms;
+        // 跨零点拆分：一段收听可能跨天，不能全部记到结算时刻所在的那一天
+        const start = now - ms;
+        const todayStart = new Date(now).setHours(0, 0, 0, 0);
+        if (start < todayStart) {
+            const yesterdayMs = Math.min(ms, todayStart - start);
+            ensureDay(localDateKey(start)).listenMs += yesterdayMs;
+            ensureDay(localDateKey(now)).listenMs += ms - yesterdayMs;
+        } else {
+            ensureDay(localDateKey(now)).listenMs += ms;
+        }
         if (item) {
             const entry = cache.entries.find(it => it.key === entryKey(item));
             if (entry) {

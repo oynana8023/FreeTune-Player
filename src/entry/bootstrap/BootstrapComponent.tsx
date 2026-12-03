@@ -2,7 +2,6 @@ import { useAppConfig } from "@/core/appConfig";
 import Theme from "@/core/theme";
 import useCheckUpdate from "@/hooks/useCheckUpdate";
 import { useListenOrientationChange } from "@/hooks/useOrientation";
-import usePlayTimeTracker from "@/hooks/usePlayTimeTracker";
 import PlayStats from "@/core/playStats";
 import { getDefaultStore, useAtomValue } from "jotai";
 import { useEffect } from "react";
@@ -16,9 +15,8 @@ export function BootstrapComponent() {
     const bootstrapState = useAtomValue(bootstrapAtom);
 
     useListenOrientationChange();
-    // 收听时长采集：挂在常驻根组件，保证在播放页/歌词页/二级页听歌都计入，
-    // 不再依赖 Home 页是否挂载（此前挂 Home 导致离开首页后时长漏记）。
-    usePlayTimeTracker();
+    // 收听时长采集已移到 src/service/index.ts：播放服务在锁屏/后台仍能收到
+    // 播放状态与进度事件，避免 React 定时器被冻结导致时长漏记。
     useCheckUpdate();
 
     const followSystem = useAppConfig("theme.followSystem");

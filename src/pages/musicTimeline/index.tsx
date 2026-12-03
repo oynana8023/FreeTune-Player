@@ -24,6 +24,21 @@ import Toast from "@/utils/toast";
 import Clipboard from "@react-native-clipboard/clipboard";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
+import type { IIconName } from "@/components/base/icon";
+
+/** 徽章统一使用项目线性图标，避免彩色 emoji 与暖色极简风格冲突 */
+const BADGE_ICONS: Record<string, IIconName> = {
+    first: "musical-note",
+    hour: "clock-outline",
+    tenhour: "heart",
+    collector: "folder-music-outline",
+    loop: "repeat-song",
+    streak7: "fire",
+    nightowl: "alarm-outline",
+    earlybird: "clock-outline",
+    taste: "strategy",
+    hundred: "trophy",
+};
 
 /**
  * 音乐时光机 · 听歌统计
@@ -281,44 +296,42 @@ export default function MusicTimeline() {
                                 <Pressable
                                     key={badge.id}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`${badge.name}徽章`}
+                                    accessibilityLabel={`${badge.name}徽章，${
+                                        badge.unlocked ? "已点亮" : "未点亮"
+                                    }`}
                                     onPress={() => setBadgeDetail(badge)}
                                     style={({ pressed }) => [
                                         styles.badgeItem,
-                                        { opacity: pressed ? 0.7 : 1 },
+                                        {
+                                            backgroundColor: badge.unlocked
+                                                ? palette.accentSoft
+                                                : palette.surfaceMuted,
+                                            borderColor: badge.unlocked
+                                                ? palette.divider
+                                                : "transparent",
+                                            opacity: pressed ? 0.72 : 1,
+                                        },
                                     ]}>
                                     <View
                                         style={[
-                                            styles.badgeCircle,
+                                            styles.badgeIconWrap,
                                             {
                                                 backgroundColor: badge.unlocked
-                                                    ? palette.accentSoft
-                                                    : palette.surfaceMuted,
-                                                borderColor: badge.unlocked
                                                     ? palette.accent
-                                                    : palette.divider,
+                                                    : "transparent",
                                             },
                                         ]}>
-                                        <Text
-                                            style={[
-                                                styles.badgeEmoji,
-                                                // 徽章锁定态置灰，动态二值透明度
-                                                // eslint-disable-next-line react-native/no-inline-styles
-                                                { opacity: badge.unlocked ? 1 : 0.35 },
-                                            ]}>
-                                            {badge.emoji}
-                                        </Text>
-                                        {!badge.unlocked && badge.progress > 0 ? (
-                                            <View
-                                                style={[
-                                                    styles.badgeProgress,
-                                                    {
-                                                        width: `${badge.progress * 100}%`,
-                                                        backgroundColor: palette.accent,
-                                                    },
-                                                ]}
-                                            />
-                                        ) : null}
+                                        <Icon
+                                            name={
+                                                BADGE_ICONS[badge.id] ?? "trophy"
+                                            }
+                                            size={rpx(30)}
+                                            color={
+                                                badge.unlocked
+                                                    ? palette.onAccent
+                                                    : palette.textTertiary
+                                            }
+                                        />
                                     </View>
                                     <Text
                                         numberOfLines={1}
@@ -332,6 +345,24 @@ export default function MusicTimeline() {
                                         ]}>
                                         {badge.name}
                                     </Text>
+                                    {badge.unlocked ? (
+                                        <Icon
+                                            name="check-circle"
+                                            size={rpx(24)}
+                                            color={palette.accent}
+                                        />
+                                    ) : null}
+                                    {!badge.unlocked && badge.progress > 0 ? (
+                                        <View
+                                            style={[
+                                                styles.badgeProgress,
+                                                {
+                                                    width: `${badge.progress * 100}%`,
+                                                    backgroundColor: palette.accent,
+                                                },
+                                            ]}
+                                        />
+                                    ) : null}
                                 </Pressable>
                             ))}
                         </View>
@@ -844,35 +875,38 @@ const styles = StyleSheet.create({
     badgeGrid: {
         flexDirection: "row",
         flexWrap: "wrap",
+        justifyContent: "space-between",
     },
     badgeItem: {
-        width: "20%",
+        width: "48.5%",
+        flexDirection: "row",
         alignItems: "center",
-        marginBottom: rpx(20),
-    },
-    badgeCircle: {
-        width: rpx(92),
-        height: rpx(92),
-        borderRadius: rpx(46),
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(12),
+        borderRadius: rpx(18),
         borderWidth: StyleSheet.hairlineWidth,
-        alignItems: "center",
-        justifyContent: "center",
+        marginBottom: rpx(12),
         overflow: "hidden",
     },
-    badgeEmoji: {
-        fontSize: rpx(46),
+    badgeIconWrap: {
+        width: rpx(40),
+        height: rpx(40),
+        borderRadius: rpx(12),
+        alignItems: "center",
+        justifyContent: "center",
     },
     badgeProgress: {
         position: "absolute",
         bottom: 0,
         left: 0,
-        height: rpx(6),
-        opacity: 0.7,
+        height: rpx(4),
+        opacity: 0.75,
     },
     badgeName: {
-        fontSize: rpx(20),
-        marginTop: rpx(10),
-        textAlign: "center",
+        flex: 1,
+        fontSize: rpx(22),
+        marginLeft: rpx(10),
+        marginRight: rpx(6),
     },
     badgeDetailWrap: {
         marginTop: rpx(8),
