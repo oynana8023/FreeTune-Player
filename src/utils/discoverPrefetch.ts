@@ -33,7 +33,9 @@ export function getDiscoverCacheKey(type: DiscoverCacheType): string {
     } catch {
         // 插件系统未就绪时退化为无后缀 key，与数据源侧保持一致
     }
-    return `discover.${type}.${hashes}`;
+    // genreBlindBox v2：结构升级为「曲风×平台 + 别名聚合」，换 key 让老用户升级后强制重拉一次
+    const version = type === "genreBlindBox" ? ".v2" : "";
+    return `discover.${type}.${hashes}${version}`;
 }
 
 /** 内存快照：key -> data（只存 data，新鲜度判断仍在各数据源侧） */

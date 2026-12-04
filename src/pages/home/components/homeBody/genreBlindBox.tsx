@@ -22,17 +22,18 @@ interface IProps {
     onRefreshDone?: () => void;
 }
 
-/** 自动轮换间隔（ms）：12 秒换一个曲风，加快节奏、避免单调 */
-const AUTO_ROTATE_MS = 12000;
+/** 自动轮换间隔（ms）：5 分钟换一次曲风 */
+const AUTO_ROTATE_MS = 5 * 60 * 1000;
 
 /**
  * 曲风盲盒 · 随机心动（暖阳主题）
  *
  * 全音源通用：曲风与曲目来自 genreBlindBox 运行时适配层，
  * 不写死任何音源。冷启动读缓存秒出，后台静默刷新。
- * - 点整张卡/播放键：一键播放整个盲盒曲目
- * - 点「换一曲风」按钮或封面：换一个曲风盲盒（中文曲风优先）
- * - 每 12 秒自动换一个曲风，节奏更快；切到后台暂停轮换，回前台恢复
+ * - 点封面 / 整张卡 / 播放键：一键播放整个盲盒曲目（不换曲风）
+ * - 只有「换曲风」按钮可手动切换曲风；否则每 5 分钟自动换一次
+ * - 盲盒粒度 = 曲风 × 平台，切换时跨平台随机；一个曲风聚合多个别名歌单（歌更多）
+ * - 切到后台暂停轮换，回前台恢复
  * - 无可识别曲风来源时：优雅隐藏整块，不占位、不报错
  */
 export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: IProps) {
@@ -93,7 +94,7 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
         if (next) setCurrent(next);
     }, []);
 
-    // 自动轮换：加快切换频率；后台暂停，回前台恢复
+    // 自动轮换：每 5 分钟换一个曲风（跨平台随机）；后台暂停，回前台恢复
     useEffect(() => {
         if (!current || boxes.length < 2) return;
         let timer: ReturnType<typeof setInterval> | null = null;
@@ -149,11 +150,11 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
                 { opacity: pressed ? 0.92 : 1 },
             ]}>
             <View style={[styles.card, { backgroundColor: palette.surfaceMuted }]}>
-                {/* 左：封面（点封面换一批，阻止冒泡到整卡播放） */}
+                {/* 左：封面（点封面即播放整个盲盒；切曲风只能用「换曲风」按钮） */}
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="换一个曲风盲盒"
-                    onPress={changeOne}
+                    accessibilityLabel="播放曲风盲盒"
+                    onPress={playAll}
                     style={({ pressed }) => [
                         styles.coverWrap,
                         { opacity: pressed ? 0.75 : 1 },
