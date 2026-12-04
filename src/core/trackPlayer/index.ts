@@ -8,12 +8,15 @@ import { MusicRepeatMode } from "@/constants/repeatModeConst";
 import delay from "@/utils/delay";
 import getUrlExt from "@/utils/getUrlExt";
 import { errorLog, trace } from "@/utils/log";
+import playerFSM, { PlayEvent } from "@/core/playerStateMachine";
+import { obs } from "@/core/observability";
 import { createMediaIndexMap } from "@/utils/mediaIndexMap";
 import {
     getLocalPath,
-    isPlayableUrl,
     isSameMediaItem,
 } from "@/utils/mediaUtils";
+import { isPlayableUrl, sanitizeSource } from "@/core/trackPlayer/sourceResolver";
+import { classifyFail, backoffMs, FailKind } from "@/core/trackPlayer/recovery";
 import Network from "@/utils/network";
 import PersistStatus from "@/utils/persistStatus";
 import { getQualityOrder } from "@/utils/qualities";
@@ -1084,14 +1087,13 @@ class TrackPlayer extends EventEmitter<{
                     // 单档音质解析失败不应中断整首歌：继续尝试下一档
                     errorLog("音源解析失败", { quality, error: e });
                 }
-                // 音源必须带"可播放"的 url：
-                //  - 空壳对象 {url:""} / {url:undefined} 视同解析失败；
-                //  - 【坏链容错 v1.0.3.10】musicfree:// 等占位协议不是音频地址，
-                //    在解析阶段就判为无效源，继续降级到下一档质量，绝不让它
-                //    带着坏链走到 setTrackSource → ExoPlayer → fatal → 循环。
-                if (!isPlayableUrl(source?.url)) {
-                    source = null;
-                }
+                // 音源防腐层（P2）：统一判定 + 拦截取证。空壳源/musicfree:// 占位协议
+                // 在这里被判为无效，继续降级到下一档质量，绝不带坏链走到播放器。
+                source = sanitizeSource(source, {
+                    title: musicItem.title,
+                    quality,
+                    from: "resolveMediaSource",
+                });
                 if (source) {
                     // await 期间用户可能已切歌：此时不再改写全局音质/缓存，
                     // 直接返回 null，避免旧歌解析结果污染当前播放状态。
@@ -1251,7 +1253,11 @@ class TrackPlayer extends EventEmitter<{
             return;
         }
         this.handlingPlayFail = true;
+        // P1：状态机记录进入失败态（供 P3 恢复器/可观测性使用）
+        playerFSM.transition(PlayEvent.ERROR, "handlePlayFail");
         try {
+            // 记录失败时的播放进度，供 P3 恢复器做错误分类（起播失败 vs 中途断流）
+            let lastKnownPosition = 0;
             // 配置为「失败自动暂停」时显式暂停，避免停在 Loading 或连锁切歌。
             if (this.configService.getConfig("basic.autoStopWhenError")) {
                 try {
@@ -1271,13 +1277,13 @@ class TrackPlayer extends EventEmitter<{
             // 中途过期/断流，而非整首坏源。先尝试从断点重解析续播当前歌，
             // 成功就不切歌；只有续播失败/超限才降级为下面的切歌熔断逻辑。
             if (tryResume) {
-                let position = 0;
                 try {
-                    position = (await ReactNativeTrackPlayer.getProgress()).position ?? 0;
+                    lastKnownPosition = (await ReactNativeTrackPlayer.getProgress()).position ?? 0;
                 } catch { }
+                const position = lastKnownPosition;
                 // 至少播过 3 秒才认为是"中途断流"；起播即失败(0)不算，避免
                 // 坏源在开头反复续播。
-                if (position > 3) {
+                if (classifyFail(position) === FailKind.MIDSTREAM) {
                     const resumed = await this.resumeMidstream(position);
                     if (resumed) {
                         this.playFailSkipAt = Date.now();
@@ -1297,22 +1303,24 @@ class TrackPlayer extends EventEmitter<{
             }
 
             // 标记当前歌为失败：自动切歌时跳过它，避免坏链绕一圈又切回来。
+            // 失败集合/退避策略统一由 recovery 模块定义（P3 集中恢复器）。
             const failedItem = this.currentMusic;
             if (failedItem) {
-                this.failedTrackKeys.add(this.sourceCacheKey(failedItem));
+                const failedKey = this.sourceCacheKey(failedItem);
+                this.failedTrackKeys.add(failedKey);
+                obs.error("recovery", "标记失败歌，自动切歌将跳过", {
+                    key: failedKey,
+                    kind: classifyFail(lastKnownPosition),
+                });
             }
             // 清掉坏链缓存：避免下次重解析命中同一条坏 URL。
             this.invalidateSourceCache(failedItem);
 
             this.playFailSkipAt = Date.now();
             this.consecutiveFailSkips += 1;
-            // 指数退避 500→1000→2000→4000ms，封顶 4000（对齐上游 v1.0.0）：
-            // 连续失败时拉长间隔，抑制"请求风暴 + 通知栏抖动"。
-            const backoff = Math.min(
-                500 * Math.pow(2, this.consecutiveFailSkips - 1),
-                4000,
-            );
-            await delay(backoff);
+            // 指数退避统一走 recovery 模块（500→1000→2000→4000ms 封顶），
+            // 抑制请求风暴与通知栏抖动。
+            await delay(backoffMs(this.consecutiveFailSkips));
             await this.skipToNextSkippingFailed();
         } finally {
             this.handlingPlayFail = false;
@@ -1386,6 +1394,8 @@ class TrackPlayer extends EventEmitter<{
 
     /** 正常起播成功时重置连续失败计数（由 play 成功路径调用） */
     private markPlaySuccess() {
+        // P1：状态机记录起播成功（LOADING/ERROR → PLAYING）
+        playerFSM.transition(PlayEvent.READY, "play 成功");
         this.consecutiveFailSkips = 0;
         // 起播成功说明音源可用：清掉该歌的中途续播记录 + 失败标记，
         // 让下次 url 真正过期时仍能重新获得续播机会。

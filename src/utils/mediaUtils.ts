@@ -109,38 +109,8 @@ export function getLocalPath(mediaItem: ICommon.IMediaBase) {
 }
 
 /**
- * 判断一个音源 URL 是否是 ExoPlayer 真正能加载的。
- *
- * 【坏链容错 v1.0.3.10】音源脚本在"无版权/VIP/付费/地区限制"时会返回
- * musicfree:// 这类占位协议（并非 http），原样塞给播放器会触发
- * `unknown protocol: musicfree` 的 fatal Source error，撕扯播放状态、
- * 连带通知栏反复重建。这里在解析层就把它判为"无源"，绝不进播放器。
- *
- * 放行：http/https 网络音频、file/content 本地文件、App 内部占位源
- * （proposed-audio 起播占位 / fake-audio 队尾哨兵，二者由 App 自己塞入，
- *  生命周期极短或被当作"播完"标记，不算坏链）。
- * 拦截：其余一切（尤其是音源返回的 musicfree:// 占位协议）。
+ * 音源合法性判定已收口到防腐层（v1.0.4.0 / P2）：
+ *   @see src/core/trackPlayer/sourceResolver.ts
+ * 这里保留 re-export 以兼容既有 import，避免散落的调用点各自维护一份判定。
  */
-export function isPlayableUrl(url: unknown): boolean {
-    if (typeof url !== "string") {
-        return false;
-    }
-    const u = url.trim();
-    if (!u) {
-        return false;
-    }
-    if (/^https?:\/\//i.test(u)) {
-        return true;
-    }
-    if (/^file:\/\//i.test(u) || /^content:\/\//i.test(u)) {
-        return true;
-    }
-    // App 内部占位源显式放行
-    if (
-        u === "musicfree://proposed-audio" ||
-        u === "musicfree://fake-audio"
-    ) {
-        return true;
-    }
-    return false;
-}
+export { isPlayableUrl } from "@/core/trackPlayer/sourceResolver";

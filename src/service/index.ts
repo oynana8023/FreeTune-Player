@@ -7,6 +7,7 @@ import PlayStats from "@/core/playStats";
 import MusicSheet from "@/core/musicSheet";
 import desktopLyricBridge from "@/core/desktopLyricBridge";
 import syncNotificationButtons from "@/utils/syncNotificationButtons";
+import playerFSM, { PlayState } from "@/core/playerStateMachine";
 
 let resumeState: State | null;
 
@@ -111,6 +112,23 @@ function settleListenTime() {
 
 module.exports = async function () {
     RNTrackPlayer.addEventListener(Event.PlaybackState, evt => {
+        // P1 影子状态机：把 RNTP 的底层状态镜像到单一事实来源，
+        // 全程写入 observability，方便回放「加载→暂停」抖动的真实轨迹。
+        // 这里只做镜像，不改变任何原有控制逻辑。
+        const fsmState =
+            evt.state === State.Playing
+                ? PlayState.PLAYING
+                : evt.state === State.Buffering
+                    ? PlayState.BUFFERING
+                    : evt.state === State.Paused
+                        ? PlayState.PAUSED
+                        : evt.state === State.Stopped
+                            ? PlayState.IDLE
+                            : null;
+        if (fsmState) {
+            playerFSM.mirror(fsmState, `RNTP:${String(evt.state)}`);
+        }
+
         const nextPlaying = evt.state === State.Playing;
         if (nextPlaying && !playing) {
             playing = true;

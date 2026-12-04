@@ -8,6 +8,7 @@ import ThemeText from "@/components/base/themeText";
 import useCheckUpdate from "@/hooks/useCheckUpdate.ts";
 import useOrientation from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
+import { shareDiagnostics } from "@/utils/exportDiagnostics";
 
 /**
  * 关于页（FreeTune 二创版）
@@ -39,6 +40,11 @@ export default function AboutSetting() {
                 </ThemeText>
                 <ThemeText style={style.margin} onPress={() => checkAndShowResult(true)}>
                     点击检查更新
+                </ThemeText>
+                <ThemeText style={style.margin} onPress={() => {
+                    shareDiagnostics().catch(() => {}); 
+                }}>
+                    导出诊断日志（反馈问题时附上）
                 </ThemeText>
             </View>
             <ScrollView

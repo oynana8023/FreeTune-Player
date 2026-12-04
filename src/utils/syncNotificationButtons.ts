@@ -6,6 +6,7 @@ import Config from "@/core/appConfig";
 import MusicSheet from "@/core/musicSheet";
 import TrackPlayer from "@/core/trackPlayer";
 import { ImgAsset } from "@/constants/assetsConst";
+import { obs } from "@/core/observability";
 
 /**
  * 同步通知栏自定义按钮图标（状态反馈）：
@@ -101,6 +102,13 @@ async function applyNotificationState(
     isFavorite: boolean,
     lyricOn: boolean,
 ) {
+    // P4 可观测：记录每次真实重建（重建=整张通知重绘）。线上可据此统计
+    // 重建频率，验证"坏链根治后通知不再抖动"——从 131 次趋近于 0。
+    obs.info("notification", "通知按钮状态重建", {
+        isFavorite,
+        lyricOn,
+        playerState: TrackPlayer.currentMusic ? "hasTrack" : "idle",
+    });
     await RNTrackPlayer.updateOptions({
         icon: ImgAsset.logoTransparent,
         progressUpdateEventInterval: 1,

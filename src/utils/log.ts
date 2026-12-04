@@ -3,6 +3,7 @@ import RNFS, { readDir, readFile } from "react-native-fs";
 import pathConst from "@/constants/pathConst";
 import Config from "../core/appConfig.ts";
 import { addLog } from "@/lib/react-native-vdebug/src/log";
+import { obs } from "@/core/observability";
 
 const config = {
     transport: fileAsyncTransport,
@@ -32,6 +33,8 @@ export function trace(
     message?: any,
     level: "info" | "error" = "info",
 ) {
+    // P0 可观测性：关键路径 trace 始终进内存环形缓冲（Release 也工作）
+    obs[level === "error" ? "error" : "info"]("trace", desc, message);
     if (__DEV__) {
         console.log(desc, message);
     }
@@ -98,6 +101,10 @@ export async function getErrorLogContent() {
 }
 
 export function errorLog(desc: string, message: any) {
+    // P0 可观测性：错误始终进入内存环形缓冲（Release 也工作），
+    // 不再受 debug.errorLog 开关限制——这才是线上问题能定位的关键。
+    // 原文件落盘逻辑保留，仍由开关控制，避免 Release 频繁写盘。
+    obs.error("errorLog", desc, message);
     if (Config.getConfig("debug.errorLog")) {
         log.error({
             desc,
