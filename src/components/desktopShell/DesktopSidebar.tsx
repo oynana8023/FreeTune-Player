@@ -15,7 +15,6 @@ import { ImgAsset } from "@/constants/assetsConst";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { DESKTOP_SIDEBAR_WIDTH } from "@/constants/uiTokens";
 import { currentRouteAtom, navigateTo, ROUTE_PATH } from "@/core/router";
-import MusicSheet, { useSheetsBase } from "@/core/musicSheet";
 import TrackPlayer, { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
 import rpx from "@/utils/rpx";
@@ -91,6 +90,12 @@ const NAV_GROUPS: INavGroup[] = [
                 route: ROUTE_PATH.MUSIC_TIMELINE,
             },
             {
+                key: ROUTE_PATH.MY_SHEETS,
+                label: "我的歌单",
+                icon: "folder-music-outline",
+                route: ROUTE_PATH.MY_SHEETS,
+            },
+            {
                 key: ROUTE_PATH.STARRED_SHEETS,
                 label: "收藏歌单",
                 icon: "heart-outline",
@@ -155,12 +160,6 @@ function DesktopSidebar() {
     const musicState = useMusicState();
     const paused = musicIsPaused(musicState);
 
-    // 横屏侧栏补回「我的歌单」：与竖屏「我的」页同源，过滤掉默认「我喜欢」歌单
-    const sheets = useSheetsBase();
-    const mySheets = sheets.filter(
-        it => it.id !== MusicSheet.defaultSheet.id,
-    );
-
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
 
@@ -181,35 +180,6 @@ function DesktopSidebar() {
                 <NavItem key={item.key} item={item} />
             ))}
         </View>
-    );
-
-    // 紧凑歌单行：音符图标 + 歌单名，点击进本地歌单详情（与竖屏「我的」页一致）
-    const renderUserSheet = (sheet: IMusic.IMusicSheetItemBase) => (
-        <Pressable
-            key={sheet.id}
-            accessibilityRole="button"
-            accessibilityLabel={sheet.title ?? "未命名歌单"}
-            onPress={() =>
-                navigateTo(ROUTE_PATH.LOCAL_SHEET_DETAIL, { id: sheet.id })
-            }
-            style={({ pressed }) => [
-                styles.sheetRow,
-                { opacity: pressed ? 0.6 : 1 },
-            ]}>
-            <Icon
-                name="musical-note"
-                size={rpx(26)}
-                color={palette.textTertiary}
-            />
-            <Text
-                numberOfLines={1}
-                style={[
-                    styles.sheetRowLabel,
-                    { color: palette.textSecondary },
-                ]}>
-                {sheet.title ?? "未命名歌单"}
-            </Text>
-        </Pressable>
     );
 
     return (
@@ -259,27 +229,6 @@ function DesktopSidebar() {
                 contentContainerStyle={styles.navScrollContent}
                 showsVerticalScrollIndicator={false}>
                 {NAV_GROUPS.map(renderGroup)}
-                {/* 我的歌单：展示用户导入/自建的歌单，最多 8 条，列表整体可滚动 */}
-                <View style={styles.group}>
-                    <Text
-                        style={[
-                            styles.groupTitle,
-                            { color: palette.textTertiary },
-                        ]}>
-                        我的歌单
-                    </Text>
-                    {mySheets.length ? (
-                        mySheets.slice(0, 8).map(renderUserSheet)
-                    ) : (
-                        <Text
-                            style={[
-                                styles.sheetEmptyTip,
-                                { color: palette.textTertiary },
-                            ]}>
-                            暂无导入的歌单
-                        </Text>
-                    )}
-                </View>
             </ScrollView>
 
             {/* 底部：当前播放歌曲卡片
@@ -390,28 +339,31 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     brand: {
-        // 从 56 进一步压到 48 并整体靠右：横屏竖向空间紧张，品牌区少占空间给下方列表
+        // 品牌区保持窄（与原来 48 同高，不挤占下方导航列表空间）：
+        // logo + 名字水平居中，logo 适度放大但被限制在窄高度内
         height: 48,
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "flex-end",
-        paddingHorizontal: 14,
+        justifyContent: "center",
+        paddingHorizontal: 6,
     },
     brandIcon: {
-        width: 28,
-        height: 28,
+        width: 36,
+        height: 36,
         // 透明黄猫：不加背景色、不加边框，直接透出侧栏底色
     },
     brandTextGroup: {
-        marginLeft: 8,
+        marginLeft: 9,
     },
     brandName: {
-        fontSize: 14,
-        fontWeight: "700",
+        fontSize: 17,
+        fontWeight: "800",
+        letterSpacing: 0.5,
     },
     brandSlogan: {
-        fontSize: 9,
+        fontSize: 10,
         marginTop: 1,
+        letterSpacing: 1,
     },
     navScroll: {
         flex: 1,
@@ -424,40 +376,21 @@ const styles = StyleSheet.create({
         marginTop: 10,
     },
     groupTitle: {
-        fontSize: 10,
+        fontSize: 12,
         paddingHorizontal: 12,
         marginBottom: 4,
         letterSpacing: 1,
     },
-    // 我的歌单：紧凑单行，竖屏空间紧张时也不挤占导航
-    sheetRow: {
-        height: 32,
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        marginBottom: 1,
-    },
-    sheetRowLabel: {
-        fontSize: 13,
-        marginLeft: 10,
-        flexShrink: 1,
-    },
-    sheetEmptyTip: {
-        fontSize: 12,
-        paddingHorizontal: 12,
-        paddingTop: 2,
-    },
     navItem: {
-        height: 38,
+        height: 42,
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: 12,
         borderRadius: 10,
-        marginBottom: 1,
+        marginBottom: 2,
     },
     navLabel: {
-        fontSize: 14,
+        fontSize: 15,
         marginLeft: 14,
         flexShrink: 1,
     },

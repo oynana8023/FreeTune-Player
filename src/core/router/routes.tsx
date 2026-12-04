@@ -18,6 +18,7 @@ import RecommendSheets from "@/pages/recommendSheets";
 import SurpriseSongs from "@/pages/surpriseSongs";
 import PluginSheetDetail from "@/pages/pluginSheetDetail";
 import StarredSheets from "@/pages/starredSheets";
+import MySheets from "@/pages/mySheets";
 import MusicTimeline from "@/pages/musicTimeline";
 import History from "@/pages/history";
 import SetCustomTheme from "@/pages/setCustomTheme";
@@ -113,6 +114,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.STARRED_SHEETS,
         component: StarredSheets,
+    },
+    {
+        path: ROUTE_PATH.MY_SHEETS,
+        component: MySheets,
     },
     {
         path: ROUTE_PATH.MUSIC_TIMELINE,

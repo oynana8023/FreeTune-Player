@@ -78,6 +78,8 @@ export const ROUTE_PATH = {
     PLUGIN_SHEET_DETAIL: "plugin-sheet-detail",
     /** 收藏歌单列表（插件来源） */
     STARRED_SHEETS: "starred-sheets",
+    /** 我的歌单列表（本地歌单，桌面侧栏独立入口） */
+    MY_SHEETS: "my-sheets",
     /** 音乐时光机（听歌统计） */
     MUSIC_TIMELINE: "music-timeline",
     /** 历史记录 */
@@ -151,6 +153,7 @@ interface RouterParams extends RouterParamsBase {
     };
     "surprise-songs": undefined;
     "starred-sheets": undefined;
+    "my-sheets": undefined;
     "music-timeline": undefined;
 }
 
