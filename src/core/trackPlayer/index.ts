@@ -11,6 +11,7 @@ import { errorLog, trace } from "@/utils/log";
 import { createMediaIndexMap } from "@/utils/mediaIndexMap";
 import {
     getLocalPath,
+    isPlayableUrl,
     isSameMediaItem,
 } from "@/utils/mediaUtils";
 import Network from "@/utils/network";
@@ -98,6 +99,12 @@ class TrackPlayer extends EventEmitter<{
     private midstreamRetryAt = new Map<string, number[]>();
     private static readonly midstreamRetryWindow = 60 * 1000;
     private static readonly maxMidstreamRetry = 2;
+    /**
+     * 【坏链容错 v1.0.3.10】坏链失败去重：记录本轮播放中已确认失败的歌，
+     * 自动切歌时跳过它们，避免坏链绕一圈后又切回来形成死循环。
+     * 用户手动点播任意歌曲会清除其失败标记（尊重用户选择）。
+     */
+    private failedTrackKeys = new Set<string>();
     /**
      * 后台/锁屏快速连续切歌时，多个 play() 并发交错，可能让底层队列停在
      * proposedAudioUrl 占位源上（对应的真实音源解析因 isCurrentMusic 守卫提前
@@ -583,6 +590,9 @@ class TrackPlayer extends EventEmitter<{
 
             // 4. 更新列表状态和当前音乐
             this.setCurrentMusic(musicItem);
+            // 用户重新点播某首歌（含自动切歌选中的非失败歌）：清除其失败标记，
+            // 给它一次全新机会。坏链若仍不可播会再次被总闸/失败处理拦截。
+            this.failedTrackKeys.delete(this.sourceCacheKey(musicItem));
             await ReactNativeTrackPlayer.setQueue([{
                 ...musicItem,
                 url: TrackPlayer.proposedAudioUrl,
@@ -610,7 +620,7 @@ class TrackPlayer extends EventEmitter<{
                 // 如果有source
                 if (musicItem.source) {
                     for (let quality of qualityOrder) {
-                        if (musicItem.source[quality]?.url) {
+                        if (isPlayableUrl(musicItem.source[quality]?.url)) {
                             source = musicItem.source[quality]!;
                             this.setQuality(quality);
 
@@ -645,10 +655,12 @@ class TrackPlayer extends EventEmitter<{
                                     if (!this.isCurrentMusic(musicItem)) {
                                         return;
                                     }
-                                    // 5.4.1 获取到真实源（空壳源继续降级）
-                                    if (source?.url) {
+                                    // 5.4.1 获取到真实源（空壳源/占位协议继续降级）
+                                    if (isPlayableUrl(source?.url)) {
                                         this.setQuality(quality);
                                         break;
+                                    } else {
+                                        source = null;
                                     }
                                 } else {
                                     // 5.4.2 已经切换到其他歌曲了，
@@ -1015,10 +1027,11 @@ class TrackPlayer extends EventEmitter<{
                     } catch (e) {
                         // 单档失败继续尝试下一档
                     }
-                    // 空壳源（无有效 url）不能写进缓存，否则切歌命中后直接播放失败
-                    if (source?.url) {
+                    // 空壳源 / 占位协议（无有效可播 url）不能写进缓存，
+                    // 否则切歌命中后直接播放失败（坏链循环）
+                    if (isPlayableUrl(source?.url)) {
                         if (!getLocalPath(nextItem)) {
-                            this.putSourceCache(nextItem, source, quality);
+                            this.putSourceCache(nextItem, source!, quality);
                         }
                         break;
                     }
@@ -1071,11 +1084,12 @@ class TrackPlayer extends EventEmitter<{
                     // 单档音质解析失败不应中断整首歌：继续尝试下一档
                     errorLog("音源解析失败", { quality, error: e });
                 }
-                // 音源必须带有效 url：某些插件在质量不可用时返回 {url:""} 或
-                // {url:undefined} 这类"空壳对象"，若只判断 source 非空会误当成
-                // 成功源，导致 setTrackSource 拿到空地址 → 加载后暂停。这里把
-                // 空 url 视同解析失败，继续降级到下一档质量。
-                if (!source?.url) {
+                // 音源必须带"可播放"的 url：
+                //  - 空壳对象 {url:""} / {url:undefined} 视同解析失败；
+                //  - 【坏链容错 v1.0.3.10】musicfree:// 等占位协议不是音频地址，
+                //    在解析阶段就判为无效源，继续降级到下一档质量，绝不让它
+                //    带着坏链走到 setTrackSource → ExoPlayer → fatal → 循环。
+                if (!isPlayableUrl(source?.url)) {
                     source = null;
                 }
                 if (source) {
@@ -1113,6 +1127,18 @@ class TrackPlayer extends EventEmitter<{
 
     // 设置音源
     private async setTrackSource(track: Track, autoPlay = true) {
+        // 【坏链容错总闸 v1.0.3.10】这是所有真实音源进入 ExoPlayer 的唯一收口点。
+        // 音源脚本返回的 musicfree:// 占位协议（无版权/VIP/付费）不是合法音频地址，
+        // 塞给播放器会抛 `unknown protocol: musicfree` fatal → 状态被撕扯 → 通知栏抖动。
+        // 在这里直接拦下：非法源不入队，交给调用方的失败处理去重解析/跳过。
+        // App 自己的占位源(proposed/fake)由 isPlayableUrl 放行，不受影响。
+        if (!isPlayableUrl(track?.url)) {
+            errorLog("拦截非法音源URL(坏链总闸)", {
+                url: track?.url,
+                title: (track as IMusic.IMusicItem)?.title,
+            });
+            throw new Error(PlayFailReason.INVALID_SOURCE);
+        }
         const clonedTrack = this.patchMediaArtwork(track);
         if (!clonedTrack) {
             return;
@@ -1270,13 +1296,56 @@ class TrackPlayer extends EventEmitter<{
                 return;
             }
 
+            // 标记当前歌为失败：自动切歌时跳过它，避免坏链绕一圈又切回来。
+            const failedItem = this.currentMusic;
+            if (failedItem) {
+                this.failedTrackKeys.add(this.sourceCacheKey(failedItem));
+            }
+            // 清掉坏链缓存：避免下次重解析命中同一条坏 URL。
+            this.invalidateSourceCache(failedItem);
+
             this.playFailSkipAt = Date.now();
             this.consecutiveFailSkips += 1;
-            await delay(500);
-            await this.skipToNext();
+            // 指数退避 500→1000→2000→4000ms，封顶 4000（对齐上游 v1.0.0）：
+            // 连续失败时拉长间隔，抑制"请求风暴 + 通知栏抖动"。
+            const backoff = Math.min(
+                500 * Math.pow(2, this.consecutiveFailSkips - 1),
+                4000,
+            );
+            await delay(backoff);
+            await this.skipToNextSkippingFailed();
         } finally {
             this.handlingPlayFail = false;
         }
+    }
+
+    /**
+     * 【坏链容错 v1.0.3.10】自动切歌时跳过本轮已确认失败的歌，
+     * 防止坏链在循环/单曲队列里绕回来反复触发 fatal。
+     * 仅在自动失败处理中调用；用户手动点歌仍走 skipToNext/skipToPrevious，
+     * 尊重用户选择（手动 play 会清除该歌失败标记）。
+     */
+    private async skipToNextSkippingFailed(): Promise<void> {
+        if (this.isPlayListEmpty()) {
+            this.setCurrentMusic(null);
+            return;
+        }
+        const list = getDefaultStore().get(playListAtom);
+        // 从下一首开始，最多找完整一圈
+        for (let step = 1; step <= list.length; step++) {
+            const candidate = this.getPlayListMusicAt(this.currentIndex + step);
+            if (!candidate) {
+                break;
+            }
+            if (!this.failedTrackKeys.has(this.sourceCacheKey(candidate))) {
+                await this.play(candidate, true);
+                return;
+            }
+        }
+        // 整张列表都是坏链：不再空转，停在本曲交由用户处理
+        try {
+            await ReactNativeTrackPlayer.pause();
+        } catch { }
     }
 
     /**
@@ -1318,11 +1387,13 @@ class TrackPlayer extends EventEmitter<{
     /** 正常起播成功时重置连续失败计数（由 play 成功路径调用） */
     private markPlaySuccess() {
         this.consecutiveFailSkips = 0;
-        // 起播成功说明音源可用：清掉该歌的中途续播记录，
+        // 起播成功说明音源可用：清掉该歌的中途续播记录 + 失败标记，
         // 让下次 url 真正过期时仍能重新获得续播机会。
         const musicItem = this.currentMusic;
         if (musicItem) {
-            this.midstreamRetryAt.delete(this.sourceCacheKey(musicItem));
+            const key = this.sourceCacheKey(musicItem);
+            this.midstreamRetryAt.delete(key);
+            this.failedTrackKeys.delete(key);
         }
     }
 
@@ -1369,16 +1440,16 @@ class TrackPlayer extends EventEmitter<{
             let source = resolved?.source ?? null;
 
             // 兜底：插件没解析出，尝试歌曲内嵌的多质量源
-            if (!source?.url && musicItem.source) {
+            if (!isPlayableUrl(source?.url) && musicItem.source) {
                 for (const q of qualityOrder) {
-                    if (musicItem.source[q]?.url) {
+                    if (isPlayableUrl(musicItem.source[q]?.url)) {
                         source = musicItem.source[q]!;
                         this.setQuality(q);
                         break;
                     }
                 }
             }
-            if (!source?.url) {
+            if (!isPlayableUrl(source?.url)) {
                 return false;
             }
             // await 期间用户可能已切歌，避免把旧歌的源写回当前队列
@@ -1386,7 +1457,7 @@ class TrackPlayer extends EventEmitter<{
                 return false;
             }
 
-            const track = this.mergeTrackSource(musicItem, source) as unknown as Track;
+            const track = this.mergeTrackSource(musicItem, source!) as unknown as Track;
             // autoPlay=false：先替换队列并 seek 回断点，再统一 play，避免闪一下从头播
             await this.setTrackSource(track, false);
             const seekTo = Math.max(0, resumePosition - 0.5);

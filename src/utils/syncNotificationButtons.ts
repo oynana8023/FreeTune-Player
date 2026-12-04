@@ -59,6 +59,13 @@ const COMPACT_CAPABILITIES = [
 ];
 
 let syncing = false;
+/**
+ * 【v1.0.3.10 加固】并发合并标记：正在同步时又来新请求，不丢弃而是打标记，
+ * 当前这轮结束后用「最新状态」再合并执行一次。
+ * 修复旧版 syncing 锁「正在同步就直接 return」导致快速连点收藏/歌词时
+ * 最后一次状态被吞、图标反馈与实际不一致的问题。
+ */
+let pendingSync = false;
 /** 上次已应用的按钮状态，避免无变化时的重建（重建=通知重建，能不重建就不重建） */
 let lastAppliedKey: string | null = null;
 
@@ -113,16 +120,25 @@ async function applyNotificationState(
 export default async function syncNotificationButtons(
     force = false,
 ): Promise<void> {
-    if (syncing) return;
+    // 正在同步时不丢弃请求：打标记，当前轮结束后用最新状态合并执行。
+    // 这样快速连点收藏/歌词不会吞掉最后一次状态，图标反馈始终准确。
+    if (syncing) {
+        pendingSync = true;
+        return;
+    }
     syncing = true;
     try {
-        const { isFavorite, lyricOn } = readState();
-        const key = `${isFavorite ? 1 : 0}_${lyricOn ? 1 : 0}`;
-        if (!force && key === lastAppliedKey) {
-            return;
-        }
-        await applyNotificationState(isFavorite, lyricOn);
-        lastAppliedKey = key;
+        do {
+            pendingSync = false;
+            const { isFavorite, lyricOn } = readState();
+            const key = `${isFavorite ? 1 : 0}_${lyricOn ? 1 : 0}`;
+            if (force || key !== lastAppliedKey) {
+                await applyNotificationState(isFavorite, lyricOn);
+                lastAppliedKey = key;
+            }
+            // 期间又有新请求：循环再执行一次（读的是最新状态），
+            // 但最多两轮之间的多次变化会被合并，不会重建 N 次。
+        } while (pendingSync);
     } finally {
         syncing = false;
     }
