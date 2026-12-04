@@ -7,6 +7,8 @@ import PlayStats from "@/core/playStats";
 import MusicSheet from "@/core/musicSheet";
 import desktopLyricBridge from "@/core/desktopLyricBridge";
 import syncNotificationButtons from "@/utils/syncNotificationButtons";
+import playerFSM, { PlayState } from "@/core/playerStateMachine";
+import { obs } from "@/core/observability";
 
 let resumeState: State | null;
 
@@ -73,6 +75,12 @@ function armStallWatchdog() {
                 return;
             }
             stallRetriedFor = token;
+            // P0：记录卡住自愈事件——线上可统计"占位源卡死"发生频率，
+            // 这是判断坏链撕裂状态机 / 快切竞态的直接证据。
+            obs.warn("watchdog", "占位源卡死，看门狗自愈重解析当前歌", {
+                title: track?.title,
+                url,
+            });
             // 重试当前歌（重新走解析 + setTrackSource + play），不切下一首，杜绝连锁切歌
             await TrackPlayer.play(TrackPlayer.currentMusic, true);
         } catch (e) {
@@ -111,6 +119,23 @@ function settleListenTime() {
 
 module.exports = async function () {
     RNTrackPlayer.addEventListener(Event.PlaybackState, evt => {
+        // P1 影子状态机：把 RNTP 的底层状态镜像到单一事实来源，
+        // 全程写入 observability，方便回放「加载→暂停」抖动的真实轨迹。
+        // 这里只做镜像，不改变任何原有控制逻辑。
+        const fsmState =
+            evt.state === State.Playing
+                ? PlayState.PLAYING
+                : evt.state === State.Buffering
+                    ? PlayState.BUFFERING
+                    : evt.state === State.Paused
+                        ? PlayState.PAUSED
+                        : evt.state === State.Stopped
+                            ? PlayState.IDLE
+                            : null;
+        if (fsmState) {
+            playerFSM.mirror(fsmState, `RNTP:${String(evt.state)}`);
+        }
+
         const nextPlaying = evt.state === State.Playing;
         if (nextPlaying && !playing) {
             playing = true;
