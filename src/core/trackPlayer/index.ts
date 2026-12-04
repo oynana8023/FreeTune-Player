@@ -164,10 +164,11 @@ class TrackPlayer extends EventEmitter<{
         const repeatMode = PersistStatus.get("music.repeatMode");
         const progress = PersistStatus.get("music.progress");
         const track = PersistStatus.get("music.musicItem");
-        const quality =
-            PersistStatus.get("music.quality") ||
-            this.configService.getConfig("basic.defaultPlayQuality") ||
-            "standard";
+        // 默认播放质量统一以配置为准（默认 standard），音源恢复走 qualityOrder
+        // 降级链，不再用单一残留质量取源，避免高品质不可用时卡住不播放。
+        const defaultQuality =
+            this.configService.getConfig("basic.defaultPlayQuality") ?? "standard";
+        this.setQuality(defaultQuality);
 
         // 状态恢复
         if (rate) {
@@ -190,24 +191,45 @@ class TrackPlayer extends EventEmitter<{
                 track.isInit = true;
             }
 
-            // 异步
-            this.pluginManagerService.getByMedia(track)
-                ?.methods.getMediaSource(track, quality)
-                .then(async newSource => {
-                    track.url = newSource?.url || track.url;
-                    track.headers = newSource?.headers || track.headers;
-
-                    if (isSameMediaItem(this.currentMusic, track)) {
-                        await this.setTrackSource(track as Track, false);
-                        if (progress) {
-                            // 异步
-                            this.seekTo(progress);
-                        }
+            // 异步恢复音源。
+            // 关键修复：这里原来只用单一 quality 取源，若上次残留的质量
+            // （如 high）对当前歌曲不可用，newSource 为空，track.url 仍是旧的
+            // 失效地址 → 用户点开就"加载后暂停"；而切下一首走完整 play() 链路
+            // 带质量降级能正常播放，切回来又命中缓存，正好吻合"下一首能播、
+            // 切回也能播、就第一首卡住"的现象。改为按 qualityOrder 逐档降级，
+            // 与正常播放链路保持一致。
+            const plugin = this.pluginManagerService.getByMedia(track);
+            const startupQualityOrder = getQualityOrder(
+                this.configService.getConfig("basic.defaultPlayQuality") ?? "standard",
+                this.configService.getConfig("basic.playQualityOrder") ?? "asc",
+            );
+            (async () => {
+                for (const q of startupQualityOrder) {
+                    let newSource: IPlugin.IMediaSourceResult | null = null;
+                    try {
+                        newSource =
+                            (await plugin?.methods?.getMediaSource(track, q)) ?? null;
+                    } catch (e) {
+                        // 单档失败继续下一档
                     }
-                })
-                .catch(() => {
-                    // 插件取源失败时保留原始 url，避免产生未处理的 Promise rejection
-                });
+                    if (!newSource?.url) {
+                        continue;
+                    }
+                    // 取到可用源，写回并停止降级
+                    track.url = newSource.url;
+                    track.headers = newSource.headers || track.headers;
+                    this.setQuality(q);
+                    break;
+                }
+                if (isSameMediaItem(this.currentMusic, track)) {
+                    await this.setTrackSource(track as Track, false);
+                    if (progress) {
+                        this.seekTo(progress);
+                    }
+                }
+            })().catch(() => {
+                // 插件取源失败时保留原始 url，避免产生未处理的 Promise rejection
+            });
             this.setCurrentMusic(track);
 
             if (progress) {
@@ -565,8 +587,8 @@ class TrackPlayer extends EventEmitter<{
                                     if (!this.isCurrentMusic(musicItem)) {
                                         return;
                                     }
-                                    // 5.4.1 获取到真实源
-                                    if (source) {
+                                    // 5.4.1 获取到真实源（空壳源继续降级）
+                                    if (source?.url) {
                                         this.setQuality(quality);
                                         break;
                                     }
@@ -934,7 +956,8 @@ class TrackPlayer extends EventEmitter<{
                     } catch (e) {
                         // 单档失败继续尝试下一档
                     }
-                    if (source) {
+                    // 空壳源（无有效 url）不能写进缓存，否则切歌命中后直接播放失败
+                    if (source?.url) {
                         if (!getLocalPath(nextItem)) {
                             this.putSourceCache(nextItem, source, quality);
                         }
@@ -988,6 +1011,13 @@ class TrackPlayer extends EventEmitter<{
                 } catch (e) {
                     // 单档音质解析失败不应中断整首歌：继续尝试下一档
                     errorLog("音源解析失败", { quality, error: e });
+                }
+                // 音源必须带有效 url：某些插件在质量不可用时返回 {url:""} 或
+                // {url:undefined} 这类"空壳对象"，若只判断 source 非空会误当成
+                // 成功源，导致 setTrackSource 拿到空地址 → 加载后暂停。这里把
+                // 空 url 视同解析失败，继续降级到下一档质量。
+                if (!source?.url) {
+                    source = null;
                 }
                 if (source) {
                     // await 期间用户可能已切歌：此时不再改写全局音质/缓存，

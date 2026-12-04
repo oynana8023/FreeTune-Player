@@ -4,8 +4,10 @@ export const ImgAsset = {
     add: require("@/assets/imgs/add.png"),
     logo: require("@/assets/imgs/logo.png"),
     logoTransparent: require("@/assets/imgs/logo-transparent.png"),
-    // 黄色小猫（透明底，无边框）：侧边栏品牌位 / 通知图标统一使用
+    // 黄色小猫（透明底，无边框）：历史兼容保留
     logoCatGold: require("@/assets/imgs/logo-cat-gold.png"),
+    // 暖阳黑猫（透明底、暖光玻璃底）：侧边栏品牌位统一使用，与开屏/图标同源
+    logoCatWarm: require("@/assets/imgs/logo-cat-warm.png"),
     // 通知栏自定义按钮图标（白色单色，适配深色/浅色通知底）
     // 爱心：空心=未收藏，实心=已收藏；歌词：亮+圆点=开启，暗=关闭
     notifHeart: require("@/assets/imgs/notif_heart.png"),

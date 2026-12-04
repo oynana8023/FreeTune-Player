@@ -9,7 +9,7 @@ import rpx from "@/utils/rpx";
 import PluginManager from "@/core/pluginManager";
 import { ROUTE_PATH, useNavigate } from "@/core/router";
 
-import Banner from "./banner";
+import GenreBlindBoxCard from "./genreBlindBox";
 import SectionHeader from "./sectionHeader";
 import { CardRail, SheetCard } from "./cardRail";
 import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
@@ -48,7 +48,7 @@ type SectionRefreshProps = {
 /**
  * 首页主体（发现页）
  *
- * 结构：Banner（内含随机歌曲推荐，点击进「每日惊喜」）→
+ * 结构：曲风盲盒·随机心动（全音源通用，点封面换一批、点卡片播放）→
  * 宝藏歌单·为你推荐（横向歌单卡，右上「全部」进推荐歌单页）→
  * 音乐排行·独属于你（横向榜单卡，与歌单排版对齐，封面优先榜单 logo、
  * 缺失/默认图时回退榜单第一首歌封面；右上「全部」进排行榜页）。
@@ -132,7 +132,7 @@ export default function HomeBody() {
             }
             contentContainerStyle={styles.scrollContent}>
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
-                <Banner
+                <GenreBlindBoxCard
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />

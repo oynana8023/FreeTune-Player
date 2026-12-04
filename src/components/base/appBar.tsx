@@ -256,9 +256,12 @@ const styles = StyleSheet.create({
         alignItems: "center",
         paddingHorizontal: rpx(24),
     },
-    // 宽屏二级页统一压缩顶栏高度 rpx(88) -> rpx(58)，字号同步缩小；竖屏不变
+    // 顶部固定条：宽屏（横屏/平板/折叠）永久保持极窄。
+    // 用固定 dp 而非 rpx，避免横屏下 rpx 以短边为基准反而被放大；
+    // 二级/三级页统一生效，竖屏仍用上方 rpx(88) 的常规高度。
     containerWide: {
-        height: rpx(58),
+        height: 46,
+        paddingHorizontal: 12,
     },
     content: {
         flexDirection: "row",

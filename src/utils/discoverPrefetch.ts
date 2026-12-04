@@ -15,7 +15,8 @@ import { readEnvelope, writeCache } from "@/utils/queryCache";
 export type DiscoverCacheType =
     | "surpriseSongs"
     | "recommendSheets"
-    | "topList";
+    | "topList"
+    | "genreBlindBox";
 
 /** 统一计算发现页缓存 key（插件指纹隔离，插件变动自动失效） */
 export function getDiscoverCacheKey(type: DiscoverCacheType): string {
@@ -71,7 +72,7 @@ export function getMemoryCache<T>(key: string): T | undefined {
  * 同步、轻量，仅 3 次 MMKV 读取。
  */
 export function prefetchDiscoverData(): void {
-    (["surpriseSongs", "recommendSheets", "topList"] as const).forEach(
+    (["surpriseSongs", "recommendSheets", "topList", "genreBlindBox"] as const).forEach(
         type => {
             const key = getDiscoverCacheKey(type);
             try {
