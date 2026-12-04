@@ -1,18 +1,19 @@
 {
-  "version": "1.0.4.1",
+  "version": "1.0.4.0",
   "changeLog": [
-    "v1.0.4.1：稳态架构加固版 · 封面脏数据崩溃根治 · 崩溃兜底对标上游 v1.0.0",
+    "v1.0.4.0：稳态架构版 · 封面脏数据崩溃根治 · 崩溃兜底对标上游 v1.0.0",
     "🛡️ 图片源防腐层：封面/头像 URI 全量白名单校验，数字/非法协议一律拦截，根治原生 <Image> 数字 uri 闪退",
     "🧱 数据层双保险：音源元数据归一化，脏封面在进入状态/列表前即被清洗",
     "🔒 渲染层兜底：所有图片组件统一校验 uri，合法本地资源不受影响",
-    "🆘 崩溃兜底：错误页新增一键复制完整诊断报告（版本/设备/调用栈/最近日志），对标上游 v1.0.0",
-    "📌 本版本为覆盖安装加固版，进度与收藏不丢失"
+    "🆘 崩溃兜底：错误页新增一键复制完整诊断报告（版本/设备/调用栈/最近日志）",
+    "🔍 继承架构能力：可观测性底座 / 播放状态机 / 音源防腐层 / 集中恢复器 / 通知适配层",
+    "📌 本次为同版本覆盖修复，已安装 1.0.4.0 的用户重新下载覆盖安装即可"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.4.1"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.4.0"
   ],
   "apk": {
-    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.1/FreeTune-v1.0.4.1-arm64.apk",
-    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.1/FreeTune-v1.0.4.1-universal.apk"
+    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.0/FreeTune-v1.0.4.0-arm64.apk",
+    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.0/FreeTune-v1.0.4.0-universal.apk"
   }
 }
