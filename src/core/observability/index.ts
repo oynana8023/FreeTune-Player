@@ -11,9 +11,14 @@
  *     导出为可读文本，方便用户一键反馈或直接阅读。
  *  4. 有界：环形缓冲固定容量，超出自动淘汰最旧，绝不无限增长。
  *
+ * 能力边界（维护须知）：
+ *  - 缓冲是纯内存的，App 进程退出/崩溃后即丢失。它服务于"出问题后手动导出反馈"
+ *    与"运行期回放状态轨迹"，不覆盖 native 崩溃瞬间（那类场景仍依赖 logcat /
+ *    crash 日志）。若未来需要崩溃前落盘，应在此加异步节流写盘，而非同步写。
+ *
  * 使用：
  *   import { obs } from "@/core/observability";
- *   obs.state("PLAYING", { from: "LOADING" });
+ *   obs.state("LOADING", "PLAYING", { reason: "起播成功" });
  *   obs.error("source", "坏链被拦截", { url });
  *   const text = obs.exportText();
  */

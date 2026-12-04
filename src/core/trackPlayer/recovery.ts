@@ -10,8 +10,6 @@
  * 这是与具体音源无关的通用策略，对齐上游 MusicFree v1.0.0 的
  * failedTracks / retried / 指数退避设计。
  */
-import { obs } from "@/core/observability";
-
 export enum FailKind {
     /** 起播即失败：坏链/403/非法协议/空源 —— 不值得续播，直接换源或跳过 */
     STARTUP = "STARTUP",
@@ -60,29 +58,33 @@ class FailedTrackSet {
     }
 }
 
-/** 连续失败熔断器 */
+/** 连续失败熔断器（与重试节流合一的唯一事实来源） */
 class FailCircuit {
     private count = 0;
-    /** 连续失败达到该值即熔断停下 */
+    /** 连续失败达到该值即熔断停下，交由用户手动控制 */
     private readonly limit = 2;
 
     get value() {
         return this.count;
     }
 
-    /** 记一次失败，返回是否已触发熔断 */
-    trip(): boolean {
-        this.count += 1;
-        if (this.count >= this.limit) {
-            obs.warn("recovery", `连续失败熔断(${this.count}首)，停止自动切歌`);
-            this.count = 0;
-            return true;
-        }
-        return false;
+    get tripped(): boolean {
+        return this.count >= this.limit;
     }
 
-    /** 播放成功时重置 */
-    reset() {
+    /** 记一次失败（仅累加计数，是否熔断由 tripped 判断） */
+    increment(): number {
+        this.count += 1;
+        return this.count;
+    }
+
+    /** 读取当前连败数（供指数退避 backoffMs 使用） */
+    get consecutive(): number {
+        return this.count;
+    }
+
+    /** 熔断触发后归零，准备下一轮 */
+    reset(): void {
         this.count = 0;
     }
 }

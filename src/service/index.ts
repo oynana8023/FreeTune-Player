@@ -8,6 +8,7 @@ import MusicSheet from "@/core/musicSheet";
 import desktopLyricBridge from "@/core/desktopLyricBridge";
 import syncNotificationButtons from "@/utils/syncNotificationButtons";
 import playerFSM, { PlayState } from "@/core/playerStateMachine";
+import { obs } from "@/core/observability";
 
 let resumeState: State | null;
 
@@ -74,6 +75,12 @@ function armStallWatchdog() {
                 return;
             }
             stallRetriedFor = token;
+            // P0：记录卡住自愈事件——线上可统计"占位源卡死"发生频率，
+            // 这是判断坏链撕裂状态机 / 快切竞态的直接证据。
+            obs.warn("watchdog", "占位源卡死，看门狗自愈重解析当前歌", {
+                title: track?.title,
+                url,
+            });
             // 重试当前歌（重新走解析 + setTrackSource + play），不切下一首，杜绝连锁切歌
             await TrackPlayer.play(TrackPlayer.currentMusic, true);
         } catch (e) {

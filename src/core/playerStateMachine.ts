@@ -9,7 +9,12 @@
  *  - 为 P4 通知适配层提供稳定的"展示最小状态"。
  *
  * 本阶段是「影子状态机」：只镜像 RNTP 的播放状态，不接管播放器控制，
- * 因此对现有功能零影响。控制逻辑的迁移在 P3 恢复器中逐步完成。
+ * 因此对现有功能零影响。
+ *
+ * 当前驱动模型（避免双写失真）：
+ *  - mirror()：由 service 的 RNTP PlaybackState 事件驱动，是底层状态的唯一权威；
+ *  - note()：由业务决策（失败/成功）注入可观测事件，不改状态；
+ *  - transition()：完整转移表作为能力储备保留，供未来状态机接管控制时使用。
  */
 import { obs } from "@/core/observability";
 
@@ -110,6 +115,21 @@ class PlayerStateMachine {
         if (this.history.length > 60) this.history.shift();
         obs.state(from, to, { event, reason });
         return to;
+    }
+
+    /**
+     * 业务事件注入：只写入可观测记录，不改变底层状态。
+     *
+     * 底层状态由 RNTP 的 mirror() 唯一驱动（它才反映播放器真实在做什么）；
+     * handlePlayFail / markPlaySuccess 这类业务决策用 note 记录"发生了什么"，
+     * 避免用 transition 强行改状态、随后又被 RNTP 事件镜像覆盖导致轨迹失真。
+     */
+    note(event: PlayEvent, reason?: string) {
+        obs.info("player", `业务事件 ${event}`, {
+            state: this.currentState,
+            reason,
+            stableMs: this.stableMs,
+        });
     }
 
     /** 强制设定状态（仅用于从 RNTP 状态镜像初始化，谨慎使用） */

@@ -16,7 +16,13 @@ import {
     isSameMediaItem,
 } from "@/utils/mediaUtils";
 import { isPlayableUrl, sanitizeSource } from "@/core/trackPlayer/sourceResolver";
-import { classifyFail, backoffMs, FailKind } from "@/core/trackPlayer/recovery";
+import {
+    classifyFail,
+    backoffMs,
+    FailKind,
+    failedTracks,
+    failCircuit,
+} from "@/core/trackPlayer/recovery";
 import Network from "@/utils/network";
 import PersistStatus from "@/utils/persistStatus";
 import { getQualityOrder } from "@/utils/qualities";
@@ -90,7 +96,7 @@ class TrackPlayer extends EventEmitter<{
      * catch 反复触发，若每次都切下一首就会「一两秒换一首」直到切完整张列表。
      */
     private playFailSkipAt = 0;
-    private consecutiveFailSkips = 0;
+    // P3：连续失败计数收敛到 recovery.failCircuit（唯一事实来源），类内不再重复持有
     private handlingPlayFail = false;
     /**
      * 「播放中途停住跳下一首」根治：同一首歌在短时间窗口内的重解析续播时间戳。
@@ -102,12 +108,8 @@ class TrackPlayer extends EventEmitter<{
     private midstreamRetryAt = new Map<string, number[]>();
     private static readonly midstreamRetryWindow = 60 * 1000;
     private static readonly maxMidstreamRetry = 2;
-    /**
-     * 【坏链容错 v1.0.3.10】坏链失败去重：记录本轮播放中已确认失败的歌，
-     * 自动切歌时跳过它们，避免坏链绕一圈后又切回来形成死循环。
-     * 用户手动点播任意歌曲会清除其失败标记（尊重用户选择）。
-     */
-    private failedTrackKeys = new Set<string>();
+    // 【坏链容错 v1.0.3.10 / P3】失败歌去重收敛到 recovery.failedTracks：
+    // 自动切歌跳过失败歌，避免坏链绕回死循环；手动点播会清除其标记。
     /**
      * 后台/锁屏快速连续切歌时，多个 play() 并发交错，可能让底层队列停在
      * proposedAudioUrl 占位源上（对应的真实音源解析因 isCurrentMusic 守卫提前
@@ -325,6 +327,13 @@ class TrackPlayer extends EventEmitter<{
                 Event.PlaybackError,
                 async e => {
                     errorLog("播放出错", e.message);
+                    // P0：底层播放错误是坏链定位的头号证据，无条件写入可观测。
+                    // 记录 message/code 与当前曲目 url，线上可直接看到 403/unknown protocol。
+                    obs.error("player", "PlaybackError", {
+                        message: e.message,
+                        code: e.code,
+                        url: (await ReactNativeTrackPlayer.getActiveTrack())?.url,
+                    });
                     // WARNING: 不稳定，报错的时候有可能track已经变到下一首歌去了
                     const currentTrack =
                         await ReactNativeTrackPlayer.getActiveTrack();
@@ -595,7 +604,7 @@ class TrackPlayer extends EventEmitter<{
             this.setCurrentMusic(musicItem);
             // 用户重新点播某首歌（含自动切歌选中的非失败歌）：清除其失败标记，
             // 给它一次全新机会。坏链若仍不可播会再次被总闸/失败处理拦截。
-            this.failedTrackKeys.delete(this.sourceCacheKey(musicItem));
+            failedTracks.delete(this.sourceCacheKey(musicItem));
             await ReactNativeTrackPlayer.setQueue([{
                 ...musicItem,
                 url: TrackPlayer.proposedAudioUrl,
@@ -1253,8 +1262,8 @@ class TrackPlayer extends EventEmitter<{
             return;
         }
         this.handlingPlayFail = true;
-        // P1：状态机记录进入失败态（供 P3 恢复器/可观测性使用）
-        playerFSM.transition(PlayEvent.ERROR, "handlePlayFail");
+        // P1：业务事件注入可观测（底层态仍由 RNTP 镜像唯一驱动，避免双写失真）
+        playerFSM.note(PlayEvent.ERROR, "handlePlayFail");
         try {
             // 记录失败时的播放进度，供 P3 恢复器做错误分类（起播失败 vs 中途断流）
             let lastKnownPosition = 0;
@@ -1294,8 +1303,9 @@ class TrackPlayer extends EventEmitter<{
 
             // 连续失败上限：整张列表都是坏源时，最多自动切 2 首就停下，
             // 之后交由用户手动选择，避免把列表一次性切完。
-            if (this.consecutiveFailSkips >= 2) {
-                this.consecutiveFailSkips = 0;
+            if (failCircuit.tripped) {
+                failCircuit.reset();
+                obs.warn("recovery", "连续失败熔断，停止自动切歌，交还用户控制");
                 try {
                     await ReactNativeTrackPlayer.pause();
                 } catch { }
@@ -1307,7 +1317,7 @@ class TrackPlayer extends EventEmitter<{
             const failedItem = this.currentMusic;
             if (failedItem) {
                 const failedKey = this.sourceCacheKey(failedItem);
-                this.failedTrackKeys.add(failedKey);
+                failedTracks.add(failedKey);
                 obs.error("recovery", "标记失败歌，自动切歌将跳过", {
                     key: failedKey,
                     kind: classifyFail(lastKnownPosition),
@@ -1317,10 +1327,10 @@ class TrackPlayer extends EventEmitter<{
             this.invalidateSourceCache(failedItem);
 
             this.playFailSkipAt = Date.now();
-            this.consecutiveFailSkips += 1;
+            failCircuit.increment();
             // 指数退避统一走 recovery 模块（500→1000→2000→4000ms 封顶），
             // 抑制请求风暴与通知栏抖动。
-            await delay(backoffMs(this.consecutiveFailSkips));
+            await delay(backoffMs(failCircuit.consecutive));
             await this.skipToNextSkippingFailed();
         } finally {
             this.handlingPlayFail = false;
@@ -1345,7 +1355,7 @@ class TrackPlayer extends EventEmitter<{
             if (!candidate) {
                 break;
             }
-            if (!this.failedTrackKeys.has(this.sourceCacheKey(candidate))) {
+            if (!failedTracks.has(this.sourceCacheKey(candidate))) {
                 await this.play(candidate, true);
                 return;
             }
@@ -1394,16 +1404,16 @@ class TrackPlayer extends EventEmitter<{
 
     /** 正常起播成功时重置连续失败计数（由 play 成功路径调用） */
     private markPlaySuccess() {
-        // P1：状态机记录起播成功（LOADING/ERROR → PLAYING）
-        playerFSM.transition(PlayEvent.READY, "play 成功");
-        this.consecutiveFailSkips = 0;
+        // P1：业务事件注入可观测（底层态仍由 RNTP 镜像唯一驱动）
+        playerFSM.note(PlayEvent.READY, "play 成功");
+        failCircuit.reset();
         // 起播成功说明音源可用：清掉该歌的中途续播记录 + 失败标记，
         // 让下次 url 真正过期时仍能重新获得续播机会。
         const musicItem = this.currentMusic;
         if (musicItem) {
             const key = this.sourceCacheKey(musicItem);
             this.midstreamRetryAt.delete(key);
-            this.failedTrackKeys.delete(key);
+            failedTracks.delete(key);
         }
     }
 
