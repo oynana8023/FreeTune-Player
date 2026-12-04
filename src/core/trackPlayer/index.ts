@@ -89,6 +89,16 @@ class TrackPlayer extends EventEmitter<{
     private consecutiveFailSkips = 0;
     private handlingPlayFail = false;
     /**
+     * 「播放中途停住跳下一首」根治：同一首歌在短时间窗口内的重解析续播时间戳。
+     * key = sourceCacheKey，值 = 续播时间戳数组（毫秒）。
+     * 用时间窗口而非永久计数：同一失效 url 短时间内反复断流时，超过上限就降级
+     * 切歌，避免无限续播；但若续播成功后已正常播放一段时间、url 又过期，则窗口
+     * 滑过、允许再次续播（符合"长音频直链中途过期"的真实场景）。
+     */
+    private midstreamRetryAt = new Map<string, number[]>();
+    private static readonly midstreamRetryWindow = 60 * 1000;
+    private static readonly maxMidstreamRetry = 2;
+    /**
      * 音源缓存 TTL。设为 5 分钟：
      * - 配合「预加载下一首」——当前歌起播时就把下一首的音源解析好写入缓存，
      *   切歌时命中缓存、零网络等待。后台 JS 引擎被冻结时，网络解析无法完成，
@@ -251,7 +261,35 @@ class TrackPlayer extends EventEmitter<{
                         evt.lastIndex === 0 &&
                         evt.track?.url === TrackPlayer.fakeAudioUrl
                     ) {
-                        trace("队列末尾，播放下一首");
+                        // 根治「播一半/一大半就跳下一首」：
+                        // 队尾 fake 被激活，说明 ExoPlayer 认为上一首"播完了"。
+                        // 但带签名直链常在中途过期、或流媒体在末尾提前报结束，
+                        // 此时 lastPosition 远小于 duration —— 属于异常提前结束，
+                        // 应重解析最新 url 从断点续播当前歌，而不是切下一首。
+                        const lastPos = evt.lastPosition ?? 0;
+                        const lastDuration = (evt.lastTrack as any)?.duration ?? 0;
+                        // 仅当"确实没播完"且进度可信时尝试续播：
+                        // - 至少播了 5 秒（排除起播即失败/0 进度的抖动）
+                        // - 进度 < 90% 且有有效 duration（排除正常播放结束）
+                        const LooksTruncated =
+                            lastPos > 5 &&
+                            lastDuration > 0 &&
+                            lastPos < lastDuration * 0.9;
+
+                        if (LooksTruncated) {
+                            const resumed = await this.resumeMidstream(lastPos);
+                            if (resumed) {
+                                // 已用新 url 从断点续播当前歌，不切歌、不触发 PlayEnd
+                                return;
+                            }
+                            // 续播失败（坏源/超限）→ 落到下面的正常切歌逻辑
+                        }
+
+                        trace("队列末尾，播放下一首", {
+                            lastPos,
+                            lastDuration,
+                            truncated: LooksTruncated,
+                        });
                         this.emit(TrackPlayerEvents.PlayEnd);
                         if (
                             this.repeatMode ===
@@ -297,8 +335,9 @@ class TrackPlayer extends EventEmitter<{
 
                         // 不要在这里重试或递归调用 play()：底层播放器在坏源上
                         // 会连续抛出 PlaybackError，重试只会不断重设队列、放大
-                        // 成连锁切歌。统一交给带熔断的 handlePlayFail 处理。
-                        await this.handlePlayFail();
+                        // 成连锁切歌。统一交给带熔断的 handlePlayFail 处理；
+                        // 它内部会先尝试「重解析新 url + 断点续播」，失败才切歌。
+                        await this.handlePlayFail(true);
                     }
                 },
             );
@@ -687,7 +726,8 @@ class TrackPlayer extends EventEmitter<{
                 }
             } else if (message === PlayFailReason.INVALID_SOURCE) {
                 trace("音源为空，播放失败");
-                await this.handlePlayFail();
+                // 起播就无源，续播无意义，直接走降级切歌
+                await this.handlePlayFail(false);
             } else if (message === PlayFailReason.PLAY_LIST_IS_EMPTY) {
                 // 队列是空的，不应该出现这种情况
             } else {
@@ -1159,7 +1199,7 @@ class TrackPlayer extends EventEmitter<{
     }
 
 
-    private async handlePlayFail() {
+    private async handlePlayFail(tryResume = true) {
         // 并发保护：坏源时 PlaybackError 可能连续触发，同时进来多个失败处理。
         // 只允许一个流程执行，其余直接丢弃，避免排队式地一首首往下切。
         if (this.handlingPlayFail) {
@@ -1176,11 +1216,31 @@ class TrackPlayer extends EventEmitter<{
             }
 
             const now = Date.now();
-            // 节流：3 秒内的重复失败不再切歌。正常单曲失败只切一次；
+            // 节流：3 秒内的重复失败不再处理。正常单曲失败只切一次；
             // 坏源密集触发时被这里挡住，不会「一两秒换一首」。
             if (now - this.playFailSkipAt < 3000) {
                 return;
             }
+
+            // 根治「播一半停住跳下一首」：PlaybackError 多数是带签名直链
+            // 中途过期/断流，而非整首坏源。先尝试从断点重解析续播当前歌，
+            // 成功就不切歌；只有续播失败/超限才降级为下面的切歌熔断逻辑。
+            if (tryResume) {
+                let position = 0;
+                try {
+                    position = (await ReactNativeTrackPlayer.getProgress()).position ?? 0;
+                } catch { }
+                // 至少播过 3 秒才认为是"中途断流"；起播即失败(0)不算，避免
+                // 坏源在开头反复续播。
+                if (position > 3) {
+                    const resumed = await this.resumeMidstream(position);
+                    if (resumed) {
+                        this.playFailSkipAt = Date.now();
+                        return;
+                    }
+                }
+            }
+
             // 连续失败上限：整张列表都是坏源时，最多自动切 2 首就停下，
             // 之后交由用户手动选择，避免把列表一次性切完。
             if (this.consecutiveFailSkips >= 2) {
@@ -1191,7 +1251,7 @@ class TrackPlayer extends EventEmitter<{
                 return;
             }
 
-            this.playFailSkipAt = now;
+            this.playFailSkipAt = Date.now();
             this.consecutiveFailSkips += 1;
             await delay(500);
             await this.skipToNext();
@@ -1203,6 +1263,87 @@ class TrackPlayer extends EventEmitter<{
     /** 正常起播成功时重置连续失败计数（由 play 成功路径调用） */
     private markPlaySuccess() {
         this.consecutiveFailSkips = 0;
+        // 起播成功说明音源可用：清掉该歌的中途续播记录，
+        // 让下次 url 真正过期时仍能重新获得续播机会。
+        const musicItem = this.currentMusic;
+        if (musicItem) {
+            this.midstreamRetryAt.delete(this.sourceCacheKey(musicItem));
+        }
+    }
+
+    /**
+     * 播放中途 url 过期/断流导致「被判定结束」时的续播（核心根治逻辑）。
+     * 不强推、不切下一首：强制让旧缓存失效 → 按质量降级链重新解析最新 url →
+     * 用新源替换队列首曲 → seek 回断点继续播放。
+     *
+     * @param resumePosition 续播起的进度（秒）
+     * @returns true=已成功续播；false=重试超限/解析失败，调用方应降级为切下一首
+     */
+    private async resumeMidstream(resumePosition: number): Promise<boolean> {
+        const musicItem = this.currentMusic;
+        if (!musicItem) {
+            return false;
+        }
+        const key = this.sourceCacheKey(musicItem);
+        const now = Date.now();
+        // 清理窗口外的旧记录
+        const recent = (this.midstreamRetryAt.get(key) ?? []).filter(
+            t => now - t < TrackPlayer.midstreamRetryWindow,
+        );
+        if (recent.length >= TrackPlayer.maxMidstreamRetry) {
+            // 短时间内已连续续播多次仍失败 → 判定为坏源，交回调用方切歌
+            this.midstreamRetryAt.delete(key);
+            errorLog("中途续播重试超限，降级切歌", { key, resumePosition });
+            return false;
+        }
+        recent.push(now);
+        this.midstreamRetryAt.set(key, recent);
+
+        let resumeOk = false;
+        try {
+            // 强制丢弃旧缓存（带签名直链很可能已过期），走完整质量降级链重新取源
+            this.invalidateSourceCache(musicItem);
+            const plugin =
+                this.pluginManagerService.getByMedia(musicItem) ??
+                this.pluginManagerService.getByName(musicItem.platform);
+            const qualityOrder = getQualityOrder(
+                this.configService.getConfig("basic.defaultPlayQuality") ?? "standard",
+                this.configService.getConfig("basic.playQualityOrder") ?? "asc",
+            );
+            const resolved = await this.resolveMediaSource(musicItem, qualityOrder, plugin);
+            let source = resolved?.source ?? null;
+
+            // 兜底：插件没解析出，尝试歌曲内嵌的多质量源
+            if (!source?.url && musicItem.source) {
+                for (const q of qualityOrder) {
+                    if (musicItem.source[q]?.url) {
+                        source = musicItem.source[q]!;
+                        this.setQuality(q);
+                        break;
+                    }
+                }
+            }
+            if (!source?.url) {
+                return false;
+            }
+            // await 期间用户可能已切歌，避免把旧歌的源写回当前队列
+            if (!this.isCurrentMusic(musicItem)) {
+                return false;
+            }
+
+            const track = this.mergeTrackSource(musicItem, source) as unknown as Track;
+            // autoPlay=false：先替换队列并 seek 回断点，再统一 play，避免闪一下从头播
+            await this.setTrackSource(track, false);
+            const seekTo = Math.max(0, resumePosition - 0.5);
+            await this.seekTo(seekTo);
+            await ReactNativeTrackPlayer.play();
+            resumeOk = true;
+            trace("中途续播成功", { key, from: seekTo });
+        } catch (e) {
+            errorLog("中途续播失败", e);
+            resumeOk = false;
+        }
+        return resumeOk;
     }
 
     /**
