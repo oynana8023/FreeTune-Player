@@ -15,7 +15,7 @@ import {
     getLocalPath,
     isSameMediaItem,
 } from "@/utils/mediaUtils";
-import { isPlayableUrl, sanitizeSource } from "@/core/trackPlayer/sourceResolver";
+import { isPlayableUrl, sanitizeMediaArtwork, sanitizeSource } from "@/core/trackPlayer/sourceResolver";
 import {
     classifyFail,
     backoffMs,
@@ -1205,7 +1205,7 @@ class TrackPlayer extends EventEmitter<{
         mediaItem: ICommon.IMediaBase,
         props: Record<string, any> | undefined,
     ) {
-        return props
+        const merged = props
             ? {
                 ...mediaItem,
                 ...props,
@@ -1213,6 +1213,9 @@ class TrackPlayer extends EventEmitter<{
                 platform: mediaItem.platform,
             }
             : mediaItem;
+        // 防腐：异步补元数据（getMusicInfo）可能带回数字/脏封面，
+        // 与 resetMediaItem 形成数据层双保险，杜绝 currentMusicAtom 被污染
+        return sanitizeMediaArtwork(merged);
     }
 
     private sortByTimestampAndIndex(array: any[], newArray = false) {

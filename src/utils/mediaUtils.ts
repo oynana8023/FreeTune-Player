@@ -3,6 +3,7 @@ import {
     localPluginPlatform,
 } from "@/constants/commonConst";
 import { getMediaExtraProperty } from "./mediaExtra";
+import { sanitizeMediaArtwork } from "@/core/trackPlayer/sourceResolver";
 
 /**
  * 获取媒体资源的唯一key
@@ -71,13 +72,14 @@ export function resetMediaItem<T extends ICommon.IMediaBase>(
     if (!newObj) {
         mediaItem.platform = platform ?? mediaItem.platform;
         mediaItem[internalSerializeKey] = undefined;
-        return mediaItem;
+        // 防腐：脏封面在进入 App 的第一道关卡就被洗掉，杜绝原生 <Image> 数字 uri 崩溃
+        return sanitizeMediaArtwork(mediaItem);
     } else {
-        return {
+        return sanitizeMediaArtwork({
             ...mediaItem,
             platform: platform ?? mediaItem.platform,
             [internalSerializeKey]: undefined,
-        };
+        });
     }
 }
 

@@ -1,20 +1,18 @@
 {
-  "version": "1.0.4.0",
+  "version": "1.0.4.1",
   "changeLog": [
-    "v1.0.4.0：稳态架构重构首版 · 全链路可观测 · 坏链容错体系化",
-    "🔍 可观测性底座：关键路径全量结构化日志 + 环形缓冲 + 一键导出诊断日志（关于页入口）",
-    "🎯 播放状态机：单一事实来源，状态转移全程可回放，问题定位不再靠猜",
-    "🛡️ 音源防腐层：所有音源统一校验收口，坏链进不了播放器，拦截全程留证",
-    "⚙️ 集中恢复器：错误分类 + 指数退避 + 失败歌去重 + 熔断，失败单向流动不循环",
-    "🔔 通知适配层：按钮状态差分更新 + 并发合并，布局更稳、反馈更准",
-    "✨ 架构打磨：恢复器/状态机去重双写、补齐坏链与看门狗埋点，问题可回放可定位",
-    "📌 本版本为架构升级版，覆盖安装即可，进度与收藏不丢失"
+    "v1.0.4.1：稳态架构加固版 · 封面脏数据崩溃根治 · 崩溃兜底对标上游 v1.0.0",
+    "🛡️ 图片源防腐层：封面/头像 URI 全量白名单校验，数字/非法协议一律拦截，根治原生 <Image> 数字 uri 闪退",
+    "🧱 数据层双保险：音源元数据归一化，脏封面在进入状态/列表前即被清洗",
+    "🔒 渲染层兜底：所有图片组件统一校验 uri，合法本地资源不受影响",
+    "🆘 崩溃兜底：错误页新增一键复制完整诊断报告（版本/设备/调用栈/最近日志），对标上游 v1.0.0",
+    "📌 本版本为覆盖安装加固版，进度与收藏不丢失"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.4.0"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.4.1"
   ],
   "apk": {
-    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.0/FreeTune-v1.0.4.0-arm64.apk",
-    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.0/FreeTune-v1.0.4.0-universal.apk"
+    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.1/FreeTune-v1.0.4.1-arm64.apk",
+    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.4.1/FreeTune-v1.0.4.1-universal.apk"
   }
 }

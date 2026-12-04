@@ -1,11 +1,13 @@
 import React, { Component, ReactNode, useEffect, useState } from "react";
-import { View, StyleSheet, ScrollView, Platform } from "react-native";
+import { View, StyleSheet, ScrollView, Platform, TouchableOpacity } from "react-native";
 import DeviceInfo from "react-native-device-info";
+import Clipboard from "@react-native-clipboard/clipboard";
 import useColors from "@/hooks/useColors";
 import rpx from "@/utils/rpx";
 import LinkText from "@/components/base/linkText";
 import ThemeText from "@/components/base/themeText";
 import Text from "@/components/base/appText";
+import { obs } from "@/core/observability";
 
 interface DeviceInfoProps {
     colors: any;
@@ -113,8 +115,17 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             error,
             errorInfo,
         });
-        
-        // 这里可以添加错误日志上报
+
+        // 对标上游 v1.0.0：渲染崩溃写入可观测总线（随诊断日志一键导出）
+        try {
+            obs.error("render", "React 渲染错误被 ErrorBoundary 捕获", {
+                message: error?.message,
+                stack: error?.stack?.slice?.(0, 800),
+                componentStack: errorInfo?.componentStack?.slice?.(0, 800),
+            });
+        } catch {
+            // 可观测性本身绝不能影响错误页渲染
+        }
         console.error("ErrorBoundary caught an error:", error, errorInfo);
     }
 
@@ -134,6 +145,30 @@ interface ErrorFallbackProps {
 
 function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {
     const colors = useColors();
+    const [copied, setCopied] = useState(false);
+
+    const copyReport = () => {
+        const report = [
+            "===== FreeTune 崩溃诊断报告 =====",
+            `版本: ${DeviceInfo.getVersion()}`,
+            `构建: ${DeviceInfo.getBuildNumber()}`,
+            `时间: ${new Date().toLocaleString("zh-CN")}`,
+            `平台: ${Platform.OS} ${DeviceInfo.getSystemVersion()}`,
+            `设备: ${DeviceInfo.getBrand()} ${DeviceInfo.getModel()}`,
+            `错误: ${error?.message ?? "未知"}`,
+            `调用栈:\n${error?.stack ?? "无"}`,
+            `组件栈:\n${errorInfo?.componentStack ?? "无"}`,
+            "----- 最近诊断日志 -----",
+            obs.exportText(),
+        ].join("\n");
+        try {
+            Clipboard.setString(report);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            setCopied(false);
+        }
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -212,6 +247,16 @@ function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {
                     >
                         💌 请帮忙反馈一下这个问题吧
                     </ThemeText>
+
+                    {/* 一键复制诊断报告（对标上游 v1.0.0） */}
+                    <TouchableOpacity
+                        style={[styles.copyButton, { backgroundColor: colors.primary }]}
+                        onPress={copyReport}
+                        activeOpacity={0.8}>
+                        <Text style={styles.copyButtonText}>
+                            {copied ? "✅ 已复制诊断报告" : "📋 一键复制诊断报告（推荐）"}
+                        </Text>
+                    </TouchableOpacity>
                     
                     <View style={styles.feedbackOptions}>
                         {/* GitHub Issue */}
@@ -326,6 +371,18 @@ const styles = StyleSheet.create({
     feedbackTitle: {
         marginBottom: rpx(24),
         textAlign: "center",
+    },
+    copyButton: {
+        borderRadius: rpx(12),
+        paddingVertical: rpx(22),
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: rpx(24),
+    },
+    copyButtonText: {
+        color: "#FFFFFF",
+        fontSize: rpx(28),
+        fontWeight: "600",
     },
     feedbackOptions: {
         gap: rpx(24),

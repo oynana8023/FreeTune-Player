@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import Icon from "@/components/base/icon";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useCurrentMusic } from "@/core/trackPlayer";
+import { sanitizeImageUri } from "@/core/trackPlayer/sourceResolver";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
 
@@ -23,6 +24,8 @@ interface IProps {
 export default function ConceptTabBar({ tab, onChange, onPlayPress }: IProps) {
     const palette = useConceptPalette();
     const currentMusic = useCurrentMusic();
+    // 渲染层最后一道防线：原生 <Image> 的 uri 必须是合法字符串，否则 UI 线程直接闪退
+    const safeArtwork = sanitizeImageUri(currentMusic?.artwork);
 
     const renderItem = (
         key: TConceptTab,
@@ -77,9 +80,9 @@ export default function ConceptTabBar({ tab, onChange, onPlayPress }: IProps) {
                             opacity: pressed ? 0.85 : 1,
                         },
                     ]}>
-                    {currentMusic?.artwork ? (
+                    {safeArtwork ? (
                         <Image
-                            source={{ uri: currentMusic.artwork }}
+                            source={{ uri: safeArtwork }}
                             style={styles.discImage}
                         />
                     ) : (

@@ -8,6 +8,7 @@ import { errorLog } from "@/utils/log.ts";
 import PanelFullscreen from "@/components/panels/base/panelFullscreen.tsx";
 import { Button } from "@/components/base/button.tsx";
 import { useI18N } from "@/core/i18n";
+import { sanitizeImageUri } from "@/core/trackPlayer/sourceResolver";
 
 interface IImageViewerProps {
     // 图片路径
@@ -18,6 +19,8 @@ export default function ImageViewer(props: IImageViewerProps) {
     const { url } = props;
     const orientation = useOrientation();
     const { t } = useI18N();
+    // 防腐：原生 <Image> 的 uri 必须是合法字符串，避免脏值触发 UI 线程崩溃
+    const safeUrl = sanitizeImageUri(url) ?? "";
 
     return (
         <PanelFullscreen
@@ -41,7 +44,7 @@ export default function ImageViewer(props: IImageViewerProps) {
                         }
                 }
                 source={{
-                    uri: url,
+                    uri: safeUrl,
                 }}
             />
             <Button
