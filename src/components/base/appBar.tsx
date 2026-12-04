@@ -26,6 +26,7 @@ import Portal from "./portal";
 import ListItem from "./listItem";
 import { IIconName } from "@/components/base/icon.tsx";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import { TOP_BAR_HEIGHT, TOP_BAR_ICON_SIZE } from "@/constants/uiTokens";
 import { useBreakpoint } from "@/hooks/useOrientation";
 
 interface IAppBarProps {
@@ -120,6 +121,7 @@ export default function AppBar(props: IAppBarProps) {
                 <IconButton
                     name="arrow-left"
                     sizeType="normal"
+                    fixedSize={isWide ? TOP_BAR_ICON_SIZE : undefined}
                     color={contentColor}
                     style={globalStyle.notShrink}
                     onPress={
@@ -135,6 +137,7 @@ export default function AppBar(props: IAppBarProps) {
                             fontSize={isWide ? "subTitle" : "title"}
                             fontWeight="bold"
                             numberOfLines={1}
+                            style={isWide && styles.titleWide}
                             color={
                                 titleTextOpacity !== 1
                                     ? color(contentColor)
@@ -153,8 +156,13 @@ export default function AppBar(props: IAppBarProps) {
                         key={index}
                         name={action.icon}
                         sizeType="normal"
+                        fixedSize={isWide ? TOP_BAR_ICON_SIZE : undefined}
                         color={contentColor}
-                        style={[globalStyle.notShrink, styles.rightButton]}
+                        style={[
+                            globalStyle.notShrink,
+                            styles.rightButton,
+                            isWide && styles.rightButtonWide,
+                        ]}
                         onPress={action.onPress}
                     />
                 ))}
@@ -163,11 +171,16 @@ export default function AppBar(props: IAppBarProps) {
                     <IconButton
                         name="ellipsis-vertical"
                         sizeType="normal"
+                        fixedSize={isWide ? TOP_BAR_ICON_SIZE : undefined}
                         onLayout={evt => {
                             setMenuIconLayout(evt.nativeEvent.layout);
                         }}
                         color={contentColor}
-                        style={[globalStyle.notShrink, styles.rightButton]}
+                        style={[
+                            globalStyle.notShrink,
+                            styles.rightButton,
+                            isWide && styles.rightButtonWide,
+                        ]}
                         onPress={() => {
                             setShowMenu(true);
                         }}
@@ -257,10 +270,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: rpx(24),
     },
     // 顶部固定条：宽屏（横屏/平板/折叠）永久保持极窄。
-    // 用固定 dp 而非 rpx，避免横屏下 rpx 以短边为基准反而被放大；
-    // 二级/三级页统一生效，竖屏仍用上方 rpx(88) 的常规高度。
+    // 高度、图标、字号全部用固定 dp——这是关键：rpx 以短边为基准在横屏下会把
+    // 图标/文字放大到 50px+，把顶栏撑高、挤压内容。三者统一后顶栏才真正「极窄」。
     containerWide: {
-        height: 46,
+        height: TOP_BAR_HEIGHT,
         paddingHorizontal: 12,
     },
     content: {
@@ -269,8 +282,15 @@ const styles = StyleSheet.create({
         alignItems: "center",
         paddingHorizontal: rpx(24),
     },
+    titleWide: {
+        fontSize: 16,
+        lineHeight: 20,
+    },
     rightButton: {
         marginLeft: rpx(28),
+    },
+    rightButtonWide: {
+        marginLeft: 10,
     },
     blocker: {
         position: "absolute",

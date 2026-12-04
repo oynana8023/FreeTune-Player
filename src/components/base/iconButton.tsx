@@ -10,6 +10,8 @@ interface IIconButtonProps extends SvgProps {
     name: IIconName;
     style?: SvgProps["style"];
     sizeType?: keyof typeof iconSizeConst;
+    /** 固定像素尺寸：传入后忽略 sizeType，用于宽屏极窄顶栏（避免 rpx 被短边放大撑高） */
+    fixedSize?: number;
     fontColor?: ColorKey;
     color?: string;
     onPress?: () => void;
@@ -47,6 +49,7 @@ export function IconButtonWithGesture(props: IIconButtonProps) {
 export default function IconButton(props: IIconButtonProps) {
     const {
         sizeType = "normal",
+        fixedSize,
         fontColor = "normal",
         style,
         color,
@@ -57,7 +60,7 @@ export default function IconButton(props: IIconButtonProps) {
         ...iconProps
     } = props;
     const colors = useColors();
-    const size = iconSizeConst[sizeType];
+    const size = fixedSize ?? iconSizeConst[sizeType];
 
     const iconNode = (
         <Icon

@@ -4,7 +4,11 @@ import { useSetAtom } from "jotai";
 
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { useBreakpoint } from "@/hooks/useOrientation";
-import { MAX_CONTENT_WIDTH } from "@/constants/uiTokens";
+import {
+    MAX_CONTENT_WIDTH,
+    TOP_BAR_HEIGHT,
+    TOP_BAR_ICON_SIZE,
+} from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import Text from "@/components/base/appText";
 import Icon from "@/components/base/icon";
@@ -81,7 +85,7 @@ export default function NavBar() {
                         ]}>
                         <Icon
                             name="magnifying-glass"
-                            size={rpx(38)}
+                            size={TOP_BAR_ICON_SIZE}
                             color={palette.text}
                         />
                     </Pressable>
@@ -98,7 +102,7 @@ export default function NavBar() {
                     <Animated.View style={{ transform: [{ rotate }] }}>
                         <Icon
                             name="arrow-path"
-                            size={rpx(38)}
+                            size={isWide ? TOP_BAR_ICON_SIZE : rpx(38)}
                             color={palette.text}
                         />
                     </Animated.View>
@@ -136,7 +140,7 @@ const styles = StyleSheet.create({
     // 用固定 dp，避免 rpx 以短边为基准在横屏下把高度放大；
     // 配合隐藏问候语，标题单行，把竖向空间全部还给内容区。
     appbarWide: {
-        height: 46,
+        height: TOP_BAR_HEIGHT,
         justifyContent: "center",
         paddingTop: 0,
         paddingBottom: 0,

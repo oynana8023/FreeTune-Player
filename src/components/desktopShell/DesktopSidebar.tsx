@@ -16,6 +16,7 @@ import { useConceptPalette } from "@/constants/conceptTokens";
 import { currentRouteAtom, navigateTo, ROUTE_PATH } from "@/core/router";
 import TrackPlayer, { useCurrentMusic, useMusicState } from "@/core/trackPlayer";
 import { musicIsPaused } from "@/utils/trackUtils";
+import { TOP_BAR_HEIGHT } from "@/constants/uiTokens";
 import rpx from "@/utils/rpx";
 import { sidebarCollapsedAtom, setSidebarCollapsed } from "./sidebarAtom";
 
@@ -235,13 +236,8 @@ function DesktopSidebar() {
 
     const renderGroup = (group: INavGroup) => (
         <View key={group.title} style={styles.group}>
-            {!collapsed ? (
-                <Text style={[styles.groupTitle, { color: palette.textTertiary }]}>
-                    {group.title}
-                </Text>
-            ) : (
-                <View style={styles.groupDivider} />
-            )}
+            {/* 分组标题文字已按用户要求去掉，统一用极细分隔线区分，省空间更干净 */}
+            <View style={styles.groupDivider} />
             {group.items.map(item => (
                 <NavItem key={item.key} item={item} collapsed={collapsed} />
             ))}
@@ -279,19 +275,11 @@ function DesktopSidebar() {
                         placeholderSource={ImgAsset.logoCatWarm}
                     />
                     {!collapsed ? (
-                        <View style={styles.brandTextGroup}>
-                            <Text
-                                style={[styles.brandName, { color: palette.text }]}>
-                                Free Tune
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.brandSlogan,
-                                    { color: palette.textTertiary },
-                                ]}>
-                                听见好时光
-                            </Text>
-                        </View>
+                        <Text
+                            numberOfLines={1}
+                            style={[styles.brandName, { color: palette.text }]}>
+                            Free Tune
+                        </Text>
                     ) : null}
                 </View>
             </Pressable>
@@ -426,8 +414,9 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     brandWrap: {
-        minHeight: 84,
-        paddingVertical: 8,
+        // 与右侧顶栏等高对齐：外层 container 已加 paddingTop: insets.top，
+        // 这里只需固定顶栏高度，单点 logo 折叠/展开，整条上沿与内容区齐平。
+        height: TOP_BAR_HEIGHT,
         alignItems: "center",
         justifyContent: "center",
         borderBottomWidth: StyleSheet.hairlineWidth,
@@ -440,22 +429,15 @@ const styles = StyleSheet.create({
         paddingHorizontal: 6,
     },
     brandIcon: {
-        width: 40,
-        height: 40,
+        width: 30,
+        height: 30,
         // 暖阳黑猫透明底玻璃块，直接透出侧栏底色
     },
-    brandTextGroup: {
-        marginLeft: 9,
-    },
     brandName: {
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: "800",
         letterSpacing: 0.5,
-    },
-    brandSlogan: {
-        fontSize: 10,
-        marginTop: 1,
-        letterSpacing: 1,
+        marginLeft: 8,
     },
     navScroll: {
         flex: 1,
@@ -467,17 +449,12 @@ const styles = StyleSheet.create({
     group: {
         marginTop: 10,
     },
-    groupTitle: {
-        fontSize: 12,
-        paddingHorizontal: 12,
-        marginBottom: 4,
-        letterSpacing: 1,
-    },
     groupDivider: {
         height: StyleSheet.hairlineWidth,
         backgroundColor: "rgba(0,0,0,0.05)",
         marginHorizontal: 8,
         marginBottom: 6,
+        marginTop: 2,
     },
     navItem: {
         height: 42,

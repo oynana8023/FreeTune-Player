@@ -4,6 +4,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import Text from "@/components/base/appText";
 import { useConceptPalette } from "@/constants/conceptTokens";
 import { fontWeightConst } from "@/constants/uiConst";
+import { useBreakpoint } from "@/hooks/useOrientation";
 import rpx from "@/utils/rpx";
 
 interface IRoute {
@@ -98,6 +99,8 @@ export default function CollapsibleSourceTab({
     onExpandedChange,
 }: IProps) {
     const palette = useConceptPalette();
+    // 宽屏下 rpx 以短边为基准会把胶囊放大，改用固定紧凑尺寸，保留选项但更省空间
+    const isWide = useBreakpoint() !== "compact";
     const [innerExpanded, setInnerExpanded] = useState(false);
     const rotation = useRef(new Animated.Value(0)).current;
 
@@ -169,11 +172,15 @@ export default function CollapsibleSourceTab({
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.pillsRow}>
+                    contentContainerStyle={[
+                        styles.pillsRow,
+                        isWide && styles.pillsRowWide,
+                    ]}>
                     {single ? (
                         <View
                             style={[
                                 styles.pill,
+                                isWide && styles.pillWide,
                                 {
                                     backgroundColor: palette.accentSoft,
                                     borderColor: palette.accent,
@@ -181,12 +188,19 @@ export default function CollapsibleSourceTab({
                             ]}>
                             <Text
                                 numberOfLines={1}
-                                style={[styles.pillText, styles.pillTextActive, { color: palette.accent }]}>
+                                style={[
+                                    styles.pillText,
+                                    isWide && styles.pillTextWide,
+                                    styles.pillTextActive,
+                                    { color: palette.accent },
+                                ]}>
                                 {routes[0].title ?? "未知音源"}
                             </Text>
-                            <Text style={[styles.singleHint, { color: palette.textSecondary }]}>
-                                当前音源
-                            </Text>
+                            {!isWide && (
+                                <Text style={[styles.singleHint, { color: palette.textSecondary }]}>
+                                    当前音源
+                                </Text>
+                            )}
                         </View>
                     ) : (
                         routes.map((route, i) => {
@@ -200,6 +214,7 @@ export default function CollapsibleSourceTab({
                                     onPress={() => handleSelect(route.key)}
                                     style={({ pressed }) => [
                                         styles.pill,
+                                        isWide && styles.pillWide,
                                         {
                                             backgroundColor: active
                                                 ? palette.accentSoft
@@ -212,6 +227,7 @@ export default function CollapsibleSourceTab({
                                         numberOfLines={1}
                                         style={[
                                             styles.pillText,
+                                            isWide && styles.pillTextWide,
                                             active ? styles.pillTextActive : styles.pillTextInactive,
                                             {
                                                 color: active
@@ -263,6 +279,11 @@ const styles = StyleSheet.create({
         paddingTop: rpx(6),
         paddingBottom: rpx(4),
     },
+    // 宽屏紧凑：固定 dp，避免 rpx 以短边为基准把胶囊放大到占满一整行
+    pillsRowWide: {
+        paddingTop: 2,
+        paddingBottom: 2,
+    },
     pill: {
         flexDirection: "row",
         alignItems: "center",
@@ -272,9 +293,19 @@ const styles = StyleSheet.create({
         borderWidth: StyleSheet.hairlineWidth,
         marginRight: rpx(16),
     },
+    pillWide: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 999,
+        marginRight: 8,
+    },
     pillText: {
         fontSize: rpx(26),
         maxWidth: rpx(220),
+    },
+    pillTextWide: {
+        fontSize: 13,
+        maxWidth: 140,
     },
     pillTextActive: {
         fontWeight: fontWeightConst.bolder,

@@ -94,6 +94,16 @@ export function tintAlpha(hex: string, alpha: number): string {
  *   - 横屏 / 折叠展开 / 平板宽度超过 880dp 时，内容收拢到中心 880dp 内，
  *     左右留白均匀，观感与平板/桌面一致。
  */
+/**
+ * 宽屏极窄顶栏高度（固定 dp）。
+ * AppBar / NavBar / 侧栏品牌位三者共用同一个高度，保证「整个 App 上面一条线」对齐，
+ * 且都配合固定像素图标，不被 rpx(短边) 放大撑高——这是顶栏真正变窄且不挤压内容的关键。
+ */
+export const TOP_BAR_HEIGHT = 44;
+
+/** 极窄顶栏内的图标固定像素尺寸（避免 rpx 在横屏短边基准下被放大） */
+export const TOP_BAR_ICON_SIZE = 22;
+
 export const MAX_CONTENT_WIDTH = 880;
 
 /**
@@ -129,6 +139,8 @@ export default {
     glassCard,
     softShadow,
     tintAlpha,
+    TOP_BAR_HEIGHT,
+    TOP_BAR_ICON_SIZE,
     MAX_CONTENT_WIDTH,
     MAX_DUAL_PANE_WIDTH,
     DESKTOP_SIDEBAR_WIDTH,
