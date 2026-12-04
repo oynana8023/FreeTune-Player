@@ -99,6 +99,13 @@ class TrackPlayer extends EventEmitter<{
     private static readonly midstreamRetryWindow = 60 * 1000;
     private static readonly maxMidstreamRetry = 2;
     /**
+     * 后台/锁屏快速连续切歌时，多个 play() 并发交错，可能让底层队列停在
+     * proposedAudioUrl 占位源上（对应的真实音源解析因 isCurrentMusic 守卫提前
+     * return，没人把占位替换成真实源）。占位源无法播放 → PlaybackError，但旧逻辑
+     * 把 proposed/fake 的报错一律忽略 → 永久暂停。这里用自愈锁串行补装真实源。
+     */
+    private healingPlaceholder = false;
+    /**
      * 音源缓存 TTL。设为 5 分钟：
      * - 配合「预加载下一首」——当前歌起播时就把下一首的音源解析好写入缓存，
      *   切歌时命中缓存、零网络等待。后台 JS 引擎被冻结时，网络解析无法完成，
@@ -318,6 +325,18 @@ class TrackPlayer extends EventEmitter<{
                             // @ts-ignore
                             isInit: undefined,
                         });
+                        return;
+                    }
+
+                    // 【根治后台快速切歌卡死】队列停在占位源（真实源没来得及替换）
+                    // 时也会抛 PlaybackError，但旧逻辑把 proposed/fake 一律忽略，
+                    // 导致永久暂停。这里单独识别占位源，主动补装真实音源自愈。
+                    if (
+                        currentTrack?.url === TrackPlayer.proposedAudioUrl &&
+                        (await ReactNativeTrackPlayer.getActiveTrackIndex()) === 0
+                    ) {
+                        trace("占位源未替换，启动补装自愈", { message: e.message });
+                        await this.healStuckPlaceholder();
                         return;
                     }
 
@@ -1257,6 +1276,42 @@ class TrackPlayer extends EventEmitter<{
             await this.skipToNext();
         } finally {
             this.handlingPlayFail = false;
+        }
+    }
+
+    /**
+     * 占位源卡死自愈（后台/锁屏快速切歌专用）。
+     *
+     * 场景：连续快速点下一首时，多次 play() 交错——前一次已 setQueue 占位源
+     * （proposedAudioUrl），但其音源解析因 isCurrentMusic 守卫提前 return，
+     * 没有走到 setTrackSource 把占位换成真实源；用户停在占位上 → 静默暂停。
+     *
+     * 处理：以当前音乐为准，同步重新解析真实源（缓存命中则零网络），
+     * 替换队列首曲并从 0 播放；带并发锁，多次报错只自愈一次。
+     */
+    private async healStuckPlaceholder() {
+        if (this.healingPlaceholder) {
+            return;
+        }
+        this.healingPlaceholder = true;
+        try {
+            const musicItem = this.currentMusic;
+            if (!musicItem) {
+                return;
+            }
+            // 二次确认：仍是占位源才自愈（避免正常流程已替换后又覆盖）
+            const currentTrack =
+                await ReactNativeTrackPlayer.getActiveTrack();
+            if (
+                currentTrack?.url !== TrackPlayer.proposedAudioUrl &&
+                currentTrack?.url !== TrackPlayer.fakeAudioUrl
+            ) {
+                return;
+            }
+            trace("占位源补装自愈", { title: musicItem.title });
+            await this.play(musicItem, true);
+        } finally {
+            this.healingPlaceholder = false;
         }
     }
 

@@ -1,4 +1,4 @@
-import React, { memo } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
     Pressable,
     ScrollView,
@@ -117,7 +117,11 @@ const NAV_GROUPS: INavGroup[] = [
  * 【可折叠】两种形态：
  *  - 展开态（约 200dp）：暖阳黑猫 logo + 名字 + 分组文字导航 + 底部迷你播放条
  *  - 折叠态（约 64dp）：只保留居中图标，文字/分组标题隐藏，底部播放条收成封面+播放键
- *  点顶部折叠按钮切换，状态持久化；折叠态点击任一图标可直接跳转，长按/点折叠键展开看文字。
+ *
+ * 【v1.0.3.9 交互重构】
+ *  - 折叠按钮不再单独占位，直接点顶部 logo 品牌区即可折叠/展开（省空间、更美观）；
+ *  - 底部「当前播放」改为：图片+名字常态化显示，控制按钮默认隐藏、几秒后自动收起；
+ *    第一次点「图片+名字」展开控制按钮，第二次点才进入播放页，避免误触。
  *
  * 顶部页面标题栏（AppBar/NavBar）独立于本侧栏，永久保持极窄，与此折叠态无关。
  */
@@ -159,6 +163,9 @@ const NavItem = memo(function NavItem({
     );
 });
 
+/** 控制按钮自动收起延时 */
+const CTRL_HIDE_DELAY = 3500;
+
 function DesktopSidebar() {
     const palette = useConceptPalette();
     const insets = useSafeAreaInsets();
@@ -166,6 +173,11 @@ function DesktopSidebar() {
     const musicItem = useCurrentMusic();
     const musicState = useMusicState();
     const paused = musicIsPaused(musicState);
+
+    // 控制按钮显隐 + 「第一次展开 / 第二次进播放页」的点击计数
+    const [controlsVisible, setControlsVisible] = useState(false);
+    const tapStageRef = useRef(0);
+    const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const artwork =
         typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
@@ -175,6 +187,47 @@ function DesktopSidebar() {
             TrackPlayer.play();
         } else {
             TrackPlayer.pause();
+        }
+    };
+
+    const clearHideTimer = useCallback(() => {
+        if (hideTimerRef.current) {
+            clearTimeout(hideTimerRef.current);
+            hideTimerRef.current = null;
+        }
+    }, []);
+
+    const scheduleHide = useCallback(() => {
+        clearHideTimer();
+        hideTimerRef.current = setTimeout(() => {
+            setControlsVisible(false);
+            tapStageRef.current = 0;
+        }, CTRL_HIDE_DELAY);
+    }, [clearHideTimer]);
+
+    // 切歌后重置为「未展开」态，避免上一首残留的展开状态
+    useEffect(() => {
+        setControlsVisible(false);
+        tapStageRef.current = 0;
+        clearHideTimer();
+    }, [musicItem?.id, clearHideTimer]);
+
+    useEffect(() => () => clearHideTimer(), [clearHideTimer]);
+
+    /**
+     * 点「图片+名字」：
+     *  - 控制按钮未展开：第一次展开，并启动自动收起倒计时
+     *  - 控制按钮已展开：进入播放页
+     */
+    const onMiniInfoPress = () => {
+        if (!controlsVisible) {
+            setControlsVisible(true);
+            tapStageRef.current = 1;
+            scheduleHide();
+        } else {
+            clearHideTimer();
+            tapStageRef.current = 0;
+            navigateTo(ROUTE_PATH.MUSIC_DETAIL);
         }
     };
 
@@ -207,16 +260,20 @@ function DesktopSidebar() {
                     borderRightColor: palette.divider,
                 },
             ]}>
-            {/* 顶部：暖阳黑猫品牌位 + 折叠按钮 */}
-            <View style={styles.brandWrap}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="返回首页"
-                    onPress={() => navigateTo(ROUTE_PATH.HOME)}
-                    style={({ pressed }) => [
-                        styles.brand,
-                        { opacity: pressed ? 0.65 : 1 },
-                    ]}>
+            {/* 顶部：暖阳黑猫品牌位。点 logo 直接折叠/展开，不再单独放折叠按钮 */}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={collapsed ? "展开侧栏" : "折叠侧栏"}
+                onPress={() => {
+                    const next = !collapsed;
+                    setCollapsed(next);
+                    setSidebarCollapsed(next);
+                }}
+                style={({ pressed }) => [
+                    styles.brandWrap,
+                    { opacity: pressed ? 0.65 : 1 },
+                ]}>
+                <View style={styles.brand}>
                     <FastImage
                         style={styles.brandIcon}
                         placeholderSource={ImgAsset.logoCatWarm}
@@ -236,26 +293,8 @@ function DesktopSidebar() {
                             </Text>
                         </View>
                     ) : null}
-                </Pressable>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={collapsed ? "展开侧栏" : "折叠侧栏"}
-                    onPress={() => {
-                        const next = !collapsed;
-                        setCollapsed(next);
-                        setSidebarCollapsed(next);
-                    }}
-                    style={({ pressed }) => [
-                        styles.collapseBtn,
-                        { opacity: pressed ? 0.5 : 1 },
-                    ]}>
-                    <Icon
-                        name="bars-3"
-                        size={rpx(30)}
-                        color={palette.textTertiary}
-                    />
-                </Pressable>
-            </View>
+                </View>
+            </Pressable>
 
             {/* 中部：分组导航 */}
             <ScrollView
@@ -266,7 +305,8 @@ function DesktopSidebar() {
             </ScrollView>
 
             {/* 底部：当前播放歌曲卡片
-                折叠态收成：封面 + 播放/暂停两个按钮（竖排），保留核心控制 */}
+                图片+名字常态显示；控制按钮默认隐藏，点「图片+名字」第一次展开，
+                第二次进播放页；无操作几秒后自动收起。 */}
             <View style={styles.footer}>
                 <View
                     style={[
@@ -279,8 +319,10 @@ function DesktopSidebar() {
                     ]}>
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="打开播放页"
-                        onPress={() => navigateTo(ROUTE_PATH.MUSIC_DETAIL)}
+                        accessibilityLabel={
+                            controlsVisible ? "打开播放页" : "展开播放控制"
+                        }
+                        onPress={onMiniInfoPress}
                         style={({ pressed }) => [
                             styles.miniInfoRow,
                             collapsed && styles.miniInfoRowCollapsed,
@@ -313,12 +355,12 @@ function DesktopSidebar() {
                         ) : null}
                     </Pressable>
 
-                    <View
-                        style={[
-                            styles.miniControls,
-                            collapsed && styles.miniControlsCollapsed,
-                        ]}>
-                        {!collapsed ? (
+                    {controlsVisible ? (
+                        <View
+                            style={[
+                                styles.miniControls,
+                                collapsed && styles.miniControlsCollapsed,
+                            ]}>
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel="上一首"
@@ -333,26 +375,24 @@ function DesktopSidebar() {
                                     color={palette.text}
                                 />
                             </Pressable>
-                        ) : null}
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={paused ? "播放" : "暂停"}
-                            onPress={togglePlay}
-                            style={({ pressed }) => [
-                                styles.miniCtrlBtn,
-                                styles.miniPlayBtn,
-                                {
-                                    backgroundColor: palette.accentSoft,
-                                    opacity: pressed ? 0.6 : 1,
-                                },
-                            ]}>
-                            <Icon
-                                name={paused ? "play" : "pause"}
-                                size={rpx(32)}
-                                color={palette.accent}
-                            />
-                        </Pressable>
-                        {!collapsed ? (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={paused ? "播放" : "暂停"}
+                                onPress={togglePlay}
+                                style={({ pressed }) => [
+                                    styles.miniCtrlBtn,
+                                    styles.miniPlayBtn,
+                                    {
+                                        backgroundColor: palette.accentSoft,
+                                        opacity: pressed ? 0.6 : 1,
+                                    },
+                                ]}>
+                                <Icon
+                                    name={paused ? "play" : "pause"}
+                                    size={rpx(32)}
+                                    color={palette.accent}
+                                />
+                            </Pressable>
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel="下一首"
@@ -367,15 +407,15 @@ function DesktopSidebar() {
                                     color={palette.text}
                                 />
                             </Pressable>
-                        ) : null}
-                    </View>
+                        </View>
+                    ) : null}
                 </View>
             </View>
         </View>
     );
 }
 
-// 侧栏容器只在主题 / 当前歌曲 / 折叠状态 / 安全区变化时重渲染；
+// 侧栏容器只在主题 / 当前歌曲 / 折叠状态 / 控制显隐 / 安全区变化时重渲染；
 // 路由切换由内部 NavItem 各自订阅，容器本身稳定不动。
 export default memo(DesktopSidebar);
 
@@ -386,11 +426,10 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     brandWrap: {
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
         minHeight: 84,
         paddingVertical: 8,
+        alignItems: "center",
+        justifyContent: "center",
         borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: "rgba(0,0,0,0.04)",
     },
@@ -417,13 +456,6 @@ const styles = StyleSheet.create({
         fontSize: 10,
         marginTop: 1,
         letterSpacing: 1,
-    },
-    collapseBtn: {
-        marginTop: 4,
-        width: 40,
-        height: 22,
-        alignItems: "center",
-        justifyContent: "center",
     },
     navScroll: {
         flex: 1,

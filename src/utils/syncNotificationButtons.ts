@@ -1,4 +1,3 @@
-import { NativeModules } from "react-native";
 import RNTrackPlayer, {
     AppKilledPlaybackBehavior,
     Capability,
@@ -13,18 +12,27 @@ import { ImgAsset } from "@/constants/assetsConst";
  *  - 爱心：未收藏=空心，已收藏=实心
  *  - 歌词：关闭=暗淡细线，开启=高亮+圆点
  *
- * 【根治跳动 · 对标网易云】
- * react-native-track-player 的 updateOptions 每次都会走底层 createNotification
- * 销毁重建整张通知，这是通知卡片“跳一下”的根源。
- * FreeTune 定制了 RNTP 原生层：新增 TrackPlayerModule.updateNotificationIcons()，
- * 底层只调 setRewindIcon/setForwardIcon + invalidate() 局部刷新，不重建通知。
- * 因此这里：
- *   - 首次（native 尚未初始化按钮）走一次完整 updateOptions 建立通知；
- *   - 之后状态变化只调原生轻量方法，完全不跳。
+ * 【v1.0.3.9 根治反馈失效 + 布局跳动】
+ * 之前用「原生 setRewindIcon + invalidate 轻量换标」方案，实测从未生效：
+ * 反编译 kotlinaudio v2.1.0 确认——
+ *   - NotificationManager.setRewindIcon/setForwardIcon 只是给字段赋值，不触发任何刷新；
+ *   - invalidate() 只调 PlayerNotificationManager.invalidate() 刷 metadata/queue，
+ *     而 action 图标是在 createNotification() 时写进 Builder 后就固定的，不会重读字段。
+ * 所以点击收藏后爱心一直是空心的，歌词按钮同理 —— 用户完全拿不到状态反馈。
+ *
+ * 正确做法：状态变化时走完整 updateOptions（内部 createNotification 重建），
+ * 用新的图标重新构建通知。为避免重建带来的「跳一下 / 布局错乱」，关键在于：
+ *  1) capability 去重：kotlinaudio 会把 PLAY 与 PAUSE 都映射成同一个 PLAY_PAUSE
+ *     按钮，旧配置同时放了两者 → 通知栏出现两个播放键，切歌时状态变化让按钮
+ *     数量/位置抖动。现在只保留一个 PLAY（自适应 play/pause 图标），按钮数量固定。
+ *  2) 顺序固定 + lastAppliedKey：只有收藏/歌词状态真的变化时才重建，切歌若收藏
+ *     状态未变则完全跳过，杜绝频繁重建造成的视觉跳动。
  *
  * 借用 JumpBackward/JumpForward 两个 capability 承载这两个自定义按钮，
  * 点击只发出 remote-jump-* 事件（底层不实际快进），由 service 接管业务逻辑。
  */
+// 能力声明（媒体会话可响应的 remote 能力）：Play + Pause 都声明，
+// 保证系统媒体会话/耳机按键的播放、暂停两个事件都能正常触发。
 const CAPABILITIES = [
     Capability.Play,
     Capability.Pause,
@@ -33,17 +41,25 @@ const CAPABILITIES = [
     Capability.JumpBackward,
     Capability.JumpForward,
 ];
-
-// 原生轻量更新方法（FreeTune 定制的 RNTP）。老版本/不可用则为 null，回退到 updateOptions。
-const UpdateNotificationIconsNative =
-    NativeModules?.TrackPlayerModule?.updateNotificationIcons as
-        | ((isFavorite: boolean, lyricOn: boolean) => Promise<void>)
-        | undefined;
+// 通知展开态按钮布局顺序固定：上一首 / 播放暂停(自适应) / 下一首 / 爱心 / 歌词。
+// kotlinaudio 把 PLAY 与 PAUSE 都渲染成同一个自适应 PLAY_PAUSE 按钮，
+// 这里只放一个 PLAY，保证每次重建时按钮数量与顺序完全一致，不随状态抖动。
+const NOTIFICATION_CAPABILITIES = [
+    Capability.SkipToPrevious,
+    Capability.Play,
+    Capability.SkipToNext,
+    Capability.JumpBackward,
+    Capability.JumpForward,
+];
+// 折叠态（compact）只放核心 3 键，避免系统按 ROM 规则截断导致按钮错位。
+const COMPACT_CAPABILITIES = [
+    Capability.SkipToPrevious,
+    Capability.Play,
+    Capability.SkipToNext,
+];
 
 let syncing = false;
-/** 是否已经用完整 updateOptions 建立过通知按钮（首帧需要一次） */
-let baseInitialized = false;
-/** 上次已应用的按钮状态，避免无变化时的无谓调用 */
+/** 上次已应用的按钮状态，避免无变化时的重建（重建=通知重建，能不重建就不重建） */
 let lastAppliedKey: string | null = null;
 
 /** 读取当前收藏 / 歌词状态 */
@@ -68,8 +84,16 @@ function readState(): { isFavorite: boolean; lyricOn: boolean } {
     return { isFavorite, lyricOn };
 }
 
-/** 首次完整建立通知按钮（只在 App 生命周期内做一次） */
-async function initBaseNotification(isFavorite: boolean, lyricOn: boolean) {
+/**
+ * 用当前状态重建通知按钮。
+ * 走完整 updateOptions —— 这是 kotlinaudio v2.1.0 唯一会真正把新图标写进
+ * 通知 action 的路径。capability/顺序全部固定，所以重建后布局完全一致，
+ * 用户只会看到爱心由空心变实心，不会有按钮错位/跳动感。
+ */
+async function applyNotificationState(
+    isFavorite: boolean,
+    lyricOn: boolean,
+) {
     await RNTrackPlayer.updateOptions({
         icon: ImgAsset.logoTransparent,
         progressUpdateEventInterval: 1,
@@ -81,48 +105,23 @@ async function initBaseNotification(isFavorite: boolean, lyricOn: boolean) {
                 AppKilledPlaybackBehavior.ContinuePlayback,
         },
         capabilities: CAPABILITIES,
-        compactCapabilities: [
-            Capability.Play,
-            Capability.Pause,
-            Capability.SkipToNext,
-            Capability.SkipToPrevious,
-        ],
-        // 大视图顺序固定：上一首 / 播放暂停 / 下一首 / 爱心 / 歌词
-        notificationCapabilities: [
-            Capability.SkipToPrevious,
-            Capability.Play,
-            Capability.Pause,
-            Capability.SkipToNext,
-            Capability.JumpBackward,
-            Capability.JumpForward,
-        ],
+        compactCapabilities: COMPACT_CAPABILITIES,
+        notificationCapabilities: NOTIFICATION_CAPABILITIES,
     });
-    baseInitialized = true;
 }
 
-export default async function syncNotificationButtons(): Promise<void> {
+export default async function syncNotificationButtons(
+    force = false,
+): Promise<void> {
     if (syncing) return;
     syncing = true;
     try {
         const { isFavorite, lyricOn } = readState();
         const key = `${isFavorite ? 1 : 0}_${lyricOn ? 1 : 0}`;
-        if (key === lastAppliedKey && baseInitialized) return;
-
-        if (!baseInitialized) {
-            // 首帧：完整建立通知（这一步在 bootstrap 阶段完成，用户通常看不到）
-            await initBaseNotification(isFavorite, lyricOn);
-        } else if (UpdateNotificationIconsNative) {
-            // 常规状态变化：原生轻量换标，不重建、不跳
-            try {
-                await UpdateNotificationIconsNative(isFavorite, lyricOn);
-            } catch (e) {
-                // 原生方法异常时回退到完整更新（可能跳一次，但保证状态正确）
-                await initBaseNotification(isFavorite, lyricOn);
-            }
-        } else {
-            // 旧原生没有新方法：回退到 updateOptions（会跳，但状态正确）
-            await initBaseNotification(isFavorite, lyricOn);
+        if (!force && key === lastAppliedKey) {
+            return;
         }
+        await applyNotificationState(isFavorite, lyricOn);
         lastAppliedKey = key;
     } finally {
         syncing = false;

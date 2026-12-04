@@ -40,6 +40,16 @@ const BADGE_ICONS: Record<string, IIconName> = {
     hundred: "trophy",
 };
 
+/** 趣事行图标：同样改用线性图标 + 暖色容器，与成就徽章/整站暖阳风格一致 */
+const INSIGHT_ICONS: Record<string, IIconName> = {
+    peak: "clock-outline",
+    loop: "repeat-song",
+    longest: "heart-outline",
+    streak: "fire-outline",
+    avg: "musical-note",
+    days: "circle-stack",
+};
+
 /**
  * 音乐时光机 · 听歌统计
  *
@@ -473,7 +483,17 @@ export default function MusicTimeline() {
                                             ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.divider }
                                             : null,
                                     ]}>
-                                    <Text style={styles.insightEmoji}>{insight.emoji}</Text>
+                                    <View
+                                        style={[
+                                            styles.insightIconWrap,
+                                            { backgroundColor: palette.accentSoft },
+                                        ]}>
+                                        <Icon
+                                            name={INSIGHT_ICONS[insight.id] ?? "musical-note"}
+                                            size={rpx(30)}
+                                            color={palette.accent}
+                                        />
+                                    </View>
                                     <View style={styles.insightBody}>
                                         <Text
                                             style={[
@@ -956,10 +976,12 @@ const styles = StyleSheet.create({
         alignItems: "flex-start",
         paddingVertical: rpx(16),
     },
-    insightEmoji: {
-        fontSize: rpx(44),
+    insightIconWrap: {
         width: rpx(64),
-        textAlign: "center",
+        height: rpx(64),
+        borderRadius: rpx(18),
+        alignItems: "center",
+        justifyContent: "center",
     },
     insightBody: {
         flex: 1,

@@ -39,6 +39,8 @@ export interface IBadge {
 export interface IInsight {
     id: string;
     emoji: string;
+    /** 与暖阳 UI 一致的线性图标名（趣事行优先用线性图标，emoji 仅作人格卡兜底） */
+    icon: string;
     title: string;
     value: string;
     desc: string;
@@ -184,6 +186,7 @@ export function computeBadges(stats: IPlayStatsData): IBadge[] {
         ? Math.max(...stats.entries.map(e => e.playCount))
         : 0;
     const nightPlays = stats.hourCounts.slice(0, 6).reduce((a, b) => a + b, 0);
+    const earlyMorningPlays = stats.hourCounts.slice(6, 9).reduce((a, b) => a + b, 0);
     const maxHour = stats.hourCounts.indexOf(Math.max(...stats.hourCounts));
     const genres = extractGenres(stats.entries, 1);
 
@@ -203,17 +206,19 @@ export function computeBadges(stats: IPlayStatsData): IBadge[] {
         progress: Math.max(0, Math.min(1, progress)),
     });
 
+    // 难度梯度（v1.0.3.9 上调）：从「随手可得」改为「需要长期陪伴」，
+    // 让徽章真正有收集价值；进度按新门槛计算，未解锁也能看到成长。
     return [
-        badge("first", "第一声", "完成第一次播放", "🎵", stats.totalPlayCount >= 1, Math.min(1, stats.totalPlayCount)),
-        badge("hour", "沉浸时刻", "累计收听满 60 分钟", "⏳", minutes >= 60, minutes / 60),
-        badge("tenhour", "长情相伴", "累计收听满 600 分钟", "💞", minutes >= 600, minutes / 600),
-        badge("collector", "集曲达人", "听过 50 首不同的歌", "📚", uniqueSongs >= 50, uniqueSongs / 50),
-        badge("loop", "循环之王", "单曲播放满 10 次", "🔁", topPlay >= 10, topPlay / 10),
-        badge("streak7", "七日之约", "连续 7 天听歌", "🔥", streak >= 7, streak / 7),
-        badge("nightowl", "夜猫子", "凌晨听歌满 10 次", "🦉", nightPlays >= 10, nightPlays / 10),
-        badge("earlybird", "早起鸟", `${maxHour} 点是你的黄金时段`, "🐦", maxHour >= 6 && maxHour <= 8 && stats.totalPlayCount >= 5, stats.totalPlayCount >= 5 ? 1 : stats.totalPlayCount / 5),
-        badge("taste", "风格初现", "形成第一个音乐风格偏好", "🎨", genres.length > 0, genres.length > 0 ? 1 : 0),
-        badge("hundred", "百曲历练", "播放满 100 次", "🏅", stats.totalPlayCount >= 100, stats.totalPlayCount / 100),
+        badge("first", "初见", "累计播放满 10 次", "🎵", stats.totalPlayCount >= 10, stats.totalPlayCount / 10),
+        badge("hour", "沉浸时刻", "累计收听满 300 分钟", "⏳", minutes >= 300, minutes / 300),
+        badge("tenhour", "长情相伴", "累计收听满 1800 分钟", "💞", minutes >= 1800, minutes / 1800),
+        badge("collector", "集曲达人", "听过 200 首不同的歌", "📚", uniqueSongs >= 200, uniqueSongs / 200),
+        badge("loop", "循环之王", "单曲播放满 30 次", "🔁", topPlay >= 30, topPlay / 30),
+        badge("streak7", "月度之约", "连续 30 天听歌", "🔥", streak >= 30, streak / 30),
+        badge("nightowl", "夜猫子", "凌晨听歌满 50 次", "🦉", nightPlays >= 50, nightPlays / 50),
+        badge("earlybird", "早起鸟", "早间 6-8 点听歌满 30 次", "🐦", earlyMorningPlays >= 30, Math.min(1, earlyMorningPlays / 30)),
+        badge("taste", "风格养成", "形成 3 个音乐风格偏好", "🎨", genres.length >= 3, genres.length / 3),
+        badge("hundred", "千曲历练", "播放满 1000 次", "🏅", stats.totalPlayCount >= 1000, stats.totalPlayCount / 1000),
     ];
 }
 
@@ -243,6 +248,7 @@ export function computeInsights(stats: IPlayStatsData): IInsight[] {
     result.push({
         id: "peak",
         emoji: "🕰️",
+        icon: "clock-outline",
         title: "黄金听歌时段",
         value: hourLabel,
         desc: `${hourCounts[maxHour]} 次播放都发生在这里`,
@@ -252,6 +258,7 @@ export function computeInsights(stats: IPlayStatsData): IInsight[] {
         result.push({
             id: "loop",
             emoji: "🔁",
+            icon: "repeat-song",
             title: "你的循环之王",
             value: top.title,
             desc: `被播放了 ${top.playCount} 次，是真爱没错了`,
@@ -262,6 +269,7 @@ export function computeInsights(stats: IPlayStatsData): IInsight[] {
         result.push({
             id: "longest",
             emoji: "⏱️",
+            icon: "heart-outline",
             title: "陪伴最久的一首",
             value: longest.title,
             desc: `累计听了 ${minutesOf(longest.listenMs)} 分钟`,
@@ -271,14 +279,16 @@ export function computeInsights(stats: IPlayStatsData): IInsight[] {
     result.push({
         id: "streak",
         emoji: "🔥",
+        icon: "fire-outline",
         title: "最长连续记录",
         value: `${streak} 天`,
-        desc: streak >= 3 ? "这份坚持，值得一个赞" : "再来几天就能点亮连续徽章",
+        desc: streak >= 30 ? "三十日之约，你做到了" : `连续听满 30 天可点亮「月度之约」徽章`,
     });
 
     result.push({
         id: "avg",
         emoji: "🎼",
+        icon: "musical-note",
         title: "单次专注时长",
         value: `${avgPerPlay} 分钟`,
         desc: "每次按下播放，你平均听这么久",
@@ -288,6 +298,7 @@ export function computeInsights(stats: IPlayStatsData): IInsight[] {
         result.push({
             id: "days",
             emoji: "📅",
+            icon: "circle-stack",
             title: "音乐陪伴日",
             value: `${activeDays} 天`,
             desc: "有音乐走过的日子，都算数",

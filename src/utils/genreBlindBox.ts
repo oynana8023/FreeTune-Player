@@ -261,10 +261,43 @@ export function ensureGenreBlindBoxes(): Promise<IGenreBlindBox[]> {
         .catch(() => cached);
 }
 
-/** 洗牌取一个盲盒；excludeKey 保证「换一批」不重复 */
+/**
+ * 曲风权重（v1.0.3.9）：中文 / 华语曲风优先，国外曲风降权。
+ * 用户明确希望古风、中国风、流行、华语等中国用户偏好曲风优先出现，
+ * 拉丁、世界音乐、乡村等国外曲风降低推荐率。权重用于加权随机。
+ */
+const GENRE_WEIGHT: Record<string, number> = {
+    国风: 12, // 含古风/中国风/国潮
+    流行: 12, // 华语流行热歌
+    民谣: 9,
+    摇滚: 8,
+    治愈: 8,
+    轻音乐: 7,
+    电子: 6,
+    嘻哈: 6,
+    ACG: 5,
+    古典: 5,
+    "R&B": 3,
+    爵士: 2,
+    乡村: 2,
+    拉丁: 1,
+    世界音乐: 1,
+};
+const DEFAULT_GENRE_WEIGHT = 4;
+
+function weightOf(box: IGenreBlindBox): number {
+    return GENRE_WEIGHT[box.genre] ?? DEFAULT_GENRE_WEIGHT;
+}
+
+/**
+ * 加权随机取一个盲盒（中文曲风概率更高）。
+ * - excludeKey 保证「换一批」不重复
+ * - preferGenres 可进一步锁定某些曲风（如「换一个国风」），留作扩展
+ */
 export function pickBlindBox(
     boxes: IGenreBlindBox[],
     excludeKey?: string,
+    preferGenres?: string[],
 ): IGenreBlindBox | null {
     if (!boxes.length) return null;
     let pool = boxes;
@@ -272,5 +305,16 @@ export function pickBlindBox(
         const others = boxes.filter(b => b.key !== excludeKey);
         if (others.length) pool = others;
     }
-    return pool[Math.floor(Math.random() * pool.length)];
+    if (preferGenres?.length) {
+        const preferred = pool.filter(b => preferGenres.includes(b.genre));
+        if (preferred.length) pool = preferred;
+    }
+    const weights = pool.map(weightOf);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
 }

@@ -23,6 +23,23 @@ let stallGen = 0;
 let stallRetriedFor = "";
 let userPaused = false;
 
+/**
+ * 通知栏/锁屏切歌串行队列。
+ * 快速连点「下一首」时，若每个事件都直接调 skipToNext，多次 play() 会并发交错：
+ * 前一个刚 setQueue 占位源、音源解析却因 isCurrentMusic 守卫提前返回，队列就停在
+ * 占位源上静默暂停。这里把切歌请求串行执行，保证每次切歌都完整走到真实源替换，
+ * 从根本上消除快速连点产生的竞态。play() 内部已 catch 所有异常，队列不会卡死。
+ */
+let skipChain: Promise<void> = Promise.resolve();
+function enqueueSkip(task: () => Promise<void>): void {
+    skipChain = skipChain.then(task, task).catch(() => {});
+}
+/** 用户从系统控件主动切歌 = 想听声，重置暂停标记，让看门狗能正常兜底 */
+function onUserSkip(): void {
+    userPaused = false;
+    stallRetriedFor = "";
+}
+
 function clearStallTimer() {
     // 递增代数即让所有待触发的旧定时器作废（后台定时器无法用 clearTimeout 取消）
     stallGen++;
@@ -106,11 +123,15 @@ module.exports = async function () {
             playing = false;
             lastPlayingAt = 0;
         }
-        // 只在 Buffering（占位音频加载中）布防：这正是后台切歌卡住的形态。
-        // 不碰 Paused/Stopped——那是用户主动暂停或正常停止，绝不能误恢复。
-        if (evt.state === State.Buffering && !userPaused) {
+        // 在 Buffering / Stopped（占位音频加载中或加载失败）布防：这是后台切歌
+        // 卡住的两种形态。回调里会二次确认「仍是占位源 + 非用户暂停」才自愈，
+        // 因此这里放宽布防不会误恢复用户主动暂停（userPaused 已在 Pause 事件置位）。
+        if (
+            (evt.state === State.Buffering || evt.state === State.Stopped) &&
+            !userPaused
+        ) {
             armStallWatchdog();
-        } else if (evt.state === State.Playing || evt.state === State.Paused || userPaused) {
+        } else if (evt.state === State.Playing || userPaused) {
             clearStallTimer();
         }
     });
@@ -135,12 +156,14 @@ module.exports = async function () {
         clearStallTimer();
         TrackPlayer.pause();
     });
-    RNTrackPlayer.addEventListener(Event.RemotePrevious, () =>
-        TrackPlayer.skipToPrevious(),
-    );
-    RNTrackPlayer.addEventListener(Event.RemoteNext, () =>
-        TrackPlayer.skipToNext(),
-    );
+    RNTrackPlayer.addEventListener(Event.RemotePrevious, () => {
+        onUserSkip();
+        enqueueSkip(() => TrackPlayer.skipToPrevious());
+    });
+    RNTrackPlayer.addEventListener(Event.RemoteNext, () => {
+        onUserSkip();
+        enqueueSkip(() => TrackPlayer.skipToNext());
+    });
     RNTrackPlayer.addEventListener(
         Event.RemoteDuck,
         async ({ paused, permanent }) => {

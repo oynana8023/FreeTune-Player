@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import Icon from "@/components/base/icon";
 import Text from "@/components/base/appText";
@@ -22,13 +22,17 @@ interface IProps {
     onRefreshDone?: () => void;
 }
 
+/** 自动轮换间隔（ms）：12 秒换一个曲风，加快节奏、避免单调 */
+const AUTO_ROTATE_MS = 12000;
+
 /**
  * 曲风盲盒 · 随机心动（暖阳主题）
  *
  * 全音源通用：曲风与曲目来自 genreBlindBox 运行时适配层，
  * 不写死任何音源。冷启动读缓存秒出，后台静默刷新。
  * - 点整张卡/播放键：一键播放整个盲盒曲目
- * - 点封面：换一批（换一个曲风盲盒）
+ * - 点「换一曲风」按钮或封面：换一个曲风盲盒（中文曲风优先）
+ * - 每 12 秒自动换一个曲风，节奏更快；切到后台暂停轮换，回前台恢复
  * - 无可识别曲风来源时：优雅隐藏整块，不占位、不报错
  */
 export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: IProps) {
@@ -40,6 +44,10 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
     const dataVersion = useDiscoverDataVersion();
     const onRefreshDoneRef = useRef(onRefreshDone);
     onRefreshDoneRef.current = onRefreshDone;
+    const boxesRef = useRef(boxes);
+    boxesRef.current = boxes;
+    const currentKeyRef = useRef<string | undefined>(undefined);
+    currentKeyRef.current = current?.key;
 
     const reload = useCallback((notify = false) => {
         ensureGenreBlindBoxes()
@@ -79,10 +87,39 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
         reload(false);
     }, [reload]);
 
-    const changeOne = () => {
-        const next = pickBlindBox(boxes, current?.key);
+    /** 换一个曲风盲盒（读 ref，避免闭包持有旧状态） */
+    const changeOne = useCallback(() => {
+        const next = pickBlindBox(boxesRef.current, currentKeyRef.current);
         if (next) setCurrent(next);
-    };
+    }, []);
+
+    // 自动轮换：加快切换频率；后台暂停，回前台恢复
+    useEffect(() => {
+        if (!current || boxes.length < 2) return;
+        let timer: ReturnType<typeof setInterval> | null = null;
+        const start = () => {
+            if (timer) return;
+            timer = setInterval(() => {
+                if (AppState.currentState === "active") changeOne();
+            }, AUTO_ROTATE_MS);
+        };
+        const stop = () => {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
+        const onAppState = (state: string) => {
+            if (state === "active") start();
+            else stop();
+        };
+        start();
+        const sub = AppState.addEventListener("change", onAppState);
+        return () => {
+            stop();
+            sub.remove();
+        };
+    }, [current, boxes.length, changeOne]);
 
     const playAll = () => {
         if (current?.musicList?.length) {
@@ -131,7 +168,7 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
                     </View>
                 </Pressable>
 
-                {/* 右：曲风名 + 曲目 + 文案 + 播放键 */}
+                {/* 右：曲风名 + 曲目 + 文案 + 换曲风/播放键 */}
                 <View style={styles.info}>
                     <View style={styles.headRow}>
                         <Text
@@ -178,6 +215,27 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
                             style={[styles.desc, { color: palette.textSecondary }]}>
                             {current.desc}
                         </Text>
+                        {/* 换一曲风按钮（明确入口，用户可手动随机切换） */}
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="换一曲风"
+                            onPress={changeOne}
+                            style={({ pressed }) => [
+                                styles.changeBtn,
+                                {
+                                    borderColor: palette.divider,
+                                    opacity: pressed ? 0.6 : 1,
+                                },
+                            ]}>
+                            <Icon
+                                name="shuffle"
+                                size={rpx(26)}
+                                color={palette.accent}
+                            />
+                            <Text style={[styles.changeBtnText, { color: palette.accent }]}>
+                                换曲风
+                            </Text>
+                        </Pressable>
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel="播放整个盲盒"
@@ -279,7 +337,7 @@ const styles = StyleSheet.create({
     },
     songArtist: {
         fontSize: rpx(18),
-        fontWeight: "400",
+        fontWeight:400,
     },
     bottomRow: {
         flexDirection: "row",
@@ -289,7 +347,21 @@ const styles = StyleSheet.create({
     desc: {
         flex: 1,
         fontSize: rpx(18),
-        marginRight: rpx(12),
+        marginRight: rpx(8),
+    },
+    changeBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(8),
+        borderRadius: rpx(999),
+        borderWidth: StyleSheet.hairlineWidth,
+        marginRight: rpx(8),
+    },
+    changeBtnText: {
+        fontSize: rpx(18),
+        fontWeight: "700",
+        marginLeft: rpx(4),
     },
     playBtn: {
         width: rpx(58),
