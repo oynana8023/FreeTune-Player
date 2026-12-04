@@ -1,21 +1,18 @@
 {
-  "version": "1.0.3.9",
+  "version": "1.0.3.10",
   "changeLog": [
-    "v1.0.3.9：通知栏图标反馈根治 · 后台快切暂停 · 竖屏侧栏交互 · 曲风盲盒增强 · 顶栏极窄对齐",
-    "🎵 通知栏：点收藏爱心即时变实心、歌词按钮实时点亮；按钮布局固定，切歌不再错乱跳动",
-    "🛡️ 播放核心：根治后台/锁屏快速连点切歌后卡在占位源静默暂停，自动补装真实音源自愈",
-    "🖼️ 开屏 logo：加透明安全边距，消除系统遮罩把圆徽章切成八边形缺角",
-    "📊 音乐时光机：趣事图标换暖阳线性风格，成就勋章难度大幅提高",
-    "📱 竖屏侧栏：折叠集成到 logo，底部播放条图片+名字常驻、控制键自动收起",
-    "🎲 曲风盲盒：封面点击改播放、5 分钟自动切换、一个曲风聚合多别名歌单跨平台随机",
-    "🎨 顶栏全局极窄：图标/字号固定像素，内容不再被挤压；侧栏 logo 板块等高对齐、删分组标题",
-    "📌 本版本为独立新版本，覆盖安装即可，进度与收藏不丢失"
+    "v1.0.3.10：坏链容错热修复 · 加载暂停循环根治 · 通知栏图标反馈加固",
+    "🛡️ 坏链总闸：音源进播放器前统一校验，musicfree:// 占位协议在源头拦截，不再触发致命错误",
+    "🔁 加载暂停循环根治：失败歌自动去重跳过、指数退避，坏歌秒跳不空转、不绕回",
+    "🧹 解析层拦截：空壳/非法源在解析阶段就降级换源，坏链不进缓存反复命中",
+    "🔔 通知栏：修复收藏/歌词图标反馈竞态，快速连点不再丢失最后一次状态",
+    "📌 本版本为覆盖热修复，直接安装即可，进度与收藏不丢失"
   ],
   "download": [
-    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.9"
+    "https://github.com/oynana8023/FreeTune-Player/releases/tag/v1.0.3.10"
   ],
   "apk": {
-    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.9/FreeTune-v1.0.3.9-arm64.apk",
-    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.9/FreeTune-v1.0.3.9-universal.apk"
+    "arm64": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.10/FreeTune-v1.0.3.10-arm64.apk",
+    "universal": "https://ghfast.top/https://github.com/oynana8023/FreeTune-Player/releases/download/v1.0.3.10/FreeTune-v1.0.3.10-universal.apk"
   }
 }
