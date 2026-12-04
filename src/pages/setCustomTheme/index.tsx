@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import rpx from "@/utils/rpx";
 import AppBar from "@/components/base/appBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import globalStyle from "@/constants/globalStyle";
 import Button from "@/components/base/textButton.tsx";
@@ -15,6 +16,7 @@ export default function SetCustomTheme() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <AppBar
                 withStatusBar
                 actionComponent={

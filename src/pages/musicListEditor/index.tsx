@@ -1,4 +1,5 @@
 import AppBar from "@/components/base/appBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import StatusBar from "@/components/base/statusBar";
 import VerticalSafeAreaView from "@/components/base/verticalSafeAreaView";
 import globalStyle from "@/constants/globalStyle";
@@ -28,6 +29,7 @@ export default function MusicListEditor() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <StatusBar />
             <AppBar>{musicSheet?.title ?? i18n.t("common.sheet")}</AppBar>
             <Body />

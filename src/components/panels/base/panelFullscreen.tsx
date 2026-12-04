@@ -18,6 +18,7 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 import { useConceptPalette } from "@/constants/conceptTokens";
+import ConceptBackground from "@/components/base/conceptBackground.tsx";
 import { panelInfoStore } from "../usePanel";
 import { vh } from "@/utils/rpx.ts";
 import useOrientation from "@/hooks/useOrientation.ts";
@@ -170,12 +171,16 @@ export default function (props: IPanelFullScreenProps) {
                     style.wrapper,
                     !hasMask
                         ? {
-                            backgroundColor: palette.surface,
+                            // 暖阳主题：无遮罩的全屏面板（评论/编辑歌单等）用暖阳渐变底，
+                            // 不再用 palette.surface 的纯白，避免与其它页面的暖底色割裂
+                            backgroundColor: palette.gradient[2],
                         }
                         : null,
                     panelAnimated,
                     containerStyle,
                 ]}>
+                {/* 暖阳渐变底铺在内容之下：无遮罩面板才需要，有遮罩（如图片查看器）保持透明 */}
+                {!hasMask ? <ConceptBackground ratio={0.32} /> : null}
                 {children}
             </Animated.View>
         </>

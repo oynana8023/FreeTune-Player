@@ -1,4 +1,5 @@
 import AppBar from "@/components/base/appBar";
+import ConceptBackground from "@/components/base/conceptBackground";
 import ListItem from "@/components/base/listItem";
 import StatusBar from "@/components/base/statusBar";
 import ThemeSwitch from "@/components/base/switch";
@@ -67,6 +68,7 @@ export default function Permissions() {
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground ratio={0.3} />
             <StatusBar />
             <AppBar>{t("permissionSetting.title")}</AppBar>
             <ThemeText style={styles.description}>
